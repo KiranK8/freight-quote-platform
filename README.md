@@ -1,0 +1,132 @@
+# freight-quote-platform
+
+A freight quote system for **German domestic road freight**, priced in **EUR**.
+Customers submit a freight request on a website and immediately receive a priced
+quote, downloadable as PDF and Excel. Behind the website sits a small data platform
+that prepares reference data (postcodes, zones, distances, tariffs, surcharges) and
+feeds reporting.
+
+The company used in all documents is the placeholder **Muster Logistik GmbH**
+(defined in `config/company.yaml`).
+
+## What the system does
+1. A customer enters a freight request (RFQ): pickup and delivery postcode, goods,
+   weight, pallets or loading metres, and extras such as tail-lift or Avis.
+2. The quote API validates the request and calls the pricing engine.
+3. The pricing engine determines zone and distance, the chargeable weight, the base
+   rate and all surcharges (diesel floater, toll, extras), adds margin and VAT, and
+   rounds every amount half-up to cents.
+4. The quote is stored, shown on the website and offered as PDF and Excel.
+5. Quotes and shipments flow into reporting tables for analysis in Power BI.
+
+## Architecture in short
+```
+sources -> bronze -> silver -> ref -> pricing engine -> quote API -> website / PDF / Excel
+                                                            |
+                                                            v
+                                               quote data -> gold -> reporting
+```
+- **PostgreSQL** holds seven schemas: `bronze`, `silver`, `ref`, `quote`, `app`,
+  `gold`, `ops`.
+- **Python** loaders write source data unchanged into `bronze`.
+- **dbt** transforms `bronze` into cleaned `silver`, reference data in `ref`, and
+  reporting tables in `gold`.
+- **Airflow** schedules the pipelines.
+- The **pricing engine** (Python) is the only place where prices are calculated; the
+  browser only displays results.
+
+Details: [docs/architecture.md](docs/architecture.md)
+
+## Tech stack
+| Area | Technology | Licence |
+|---|---|---|
+| Language | Python 3.12 | open source |
+| Database | PostgreSQL 16 | open source |
+| Transformations | dbt Core | open source |
+| Scheduling | Apache Airflow | open source |
+| API | FastAPI | open source |
+| Website | React + TypeScript | open source |
+| Login | Keycloak | open source |
+| Documents | WeasyPrint (PDF), openpyxl (Excel) | open source |
+| Containers | Docker Engine + Docker Compose | open source (Docker Desktop: free for personal use, proprietary) |
+| Tests / lint | pytest, ruff | open source |
+| Reporting | Power BI Desktop | free, proprietary |
+
+## Roadmap
+| Phase | Topic | Status |
+|---|---|---|
+| 1 | Project foundation | ✅ done |
+| 2 | Database (PostgreSQL in Docker, schemas) | planned |
+| 3 | Business rules and seeds | planned |
+| 4 | Postcodes, zones, distances | planned |
+| 5 | Synthetic data | planned |
+| 6 | Ingestion and dbt | planned |
+| 7 | Pricing engine | planned |
+| 8 | Test requests (ground truth) | planned |
+| 9 | Quote API | planned |
+| 10 | Website | planned |
+| 11 | Login, downloads, security | planned |
+| 12 | Automation, email, reporting | planned |
+
+Details per phase: [docs/phases.md](docs/phases.md)
+
+## Prerequisites
+- Windows 11 with PowerShell (other systems work with equivalent commands)
+- Git
+- Python 3.12 (via the `py` launcher on Windows)
+- Docker Desktop (from phase 2)
+- Node.js LTS and npm (from phase 10)
+- About 20 GB of free disk space
+
+## Setup
+```powershell
+# 1. Clone the repository
+git clone https://github.com/<user>/freight-quote-platform.git
+cd freight-quote-platform
+
+# 2. Create and activate the virtual environment
+py -3.12 -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements-dev.txt
+
+# 3. Create the local environment file and fill in real values
+Copy-Item .env.example .env
+
+# 4. Run the checks
+ruff check .
+pytest
+```
+If activation fails with "running scripts is disabled", run once:
+`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
+## Folder overview
+| Folder | Content | Phase |
+|---|---|---|
+| `config/` | company data and business settings (YAML) | 1, 3 |
+| `sql/init/` | database initialisation scripts | 2 |
+| `data/` | local raw and processed data (not in Git) | 4-6 |
+| `data_generator/` | synthetic data generator | 5 |
+| `ground_truth/` | hand-checked reference quotes | 8 |
+| `ingestion/` | loaders into the `bronze` schema | 6 |
+| `dbt_project/` | dbt models (silver, ref, gold) | 6, 12 |
+| `pricing_engine/` | price calculation | 7 |
+| `quote_api/` | FastAPI application | 9, 11 |
+| `common/` | shared code, e.g. configuration loader | 1+ |
+| `web/` | React + TypeScript website | 10, 11 |
+| `airflow/dags/` | scheduled workflows | 12 |
+| `quotes/` | created PDF and Excel quotes (not in Git) | 11 |
+| `scripts/` | helper scripts | 1+ |
+| `tests/` | automated tests | 1+ |
+| `docs/` | architecture, phases, glossary, decisions, study notes | 1+ |
+
+## Conventions
+- **Money** is always `Decimal`, rounded half-up (`ROUND_HALF_UP`) to cents. Never `float`.
+- **No hard-coded business values.** Rates, surcharges, VAT and validity live in YAML
+  or database tables.
+- **The browser never calculates prices.** Only the API returns prices.
+- **Loads are idempotent.** Running a load twice gives the same result.
+- **No secrets in code.** Passwords live only in `.env`; `.env.example` holds placeholders.
+- **Line endings** are LF (CRLF only for `.ps1`, `.bat`, `.cmd`), enforced by `.gitattributes`.
+- **Code style**: ruff, line length 100. Tests with pytest.
+- **Every change** comes with a way to verify it.

@@ -1,0 +1,57 @@
+# --- Secrets -------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+
+# --- Python ----------------------------------------------------------------------
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Data and generated output (keep only the placeholder files) -----------------
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+quotes/*
+!quotes/README.md
+
+# --- Logs ------------------------------------------------------------------------
+logs/
+*.log
+
+# --- dbt -------------------------------------------------------------------------
+dbt_project/target/
+dbt_project/logs/
+dbt_project/dbt_packages/
+
+# --- Node / web ------------------------------------------------------------------
+node_modules/
+web/dist/
+
+# --- Airflow ---------------------------------------------------------------------
+airflow/logs/
+airflow/airflow.db
+airflow/airflow.cfg
+
+# --- OS files --------------------------------------------------------------------
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# --- Editors ---------------------------------------------------------------------
+.idea/
+*.swp
+*~
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json

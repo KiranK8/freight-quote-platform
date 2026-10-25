@@ -1,0 +1,84 @@
+# Phases
+
+The project is built in 12 phases. Each phase ends with working, tested results and
+updated documentation, including study notes in `docs/learning/`.
+
+## Phase 1: Project foundation
+- **Goal:** a clean, reproducible project setup.
+- **Deliverables:** Git repository, folder structure, Python 3.12 virtual environment,
+  pinned requirements, `pyproject.toml`, `.env.example`, `config/company.yaml`,
+  configuration loader, `.gitignore`, `.gitattributes`, `.editorconfig`, VS Code
+  settings, documentation, first tests, environment check script.
+- **Done when:** `ruff check .` and `pytest` pass, no secrets or local files are
+  tracked, and the repository is pushed to GitHub.
+
+## Phase 2: Database
+- **Goal:** PostgreSQL running locally in Docker with all schemas.
+- **Deliverables:** `docker-compose.yml`, init scripts in `sql/init/` for the database,
+  roles and the schemas `bronze`, `silver`, `ref`, `quote`, `app`, `gold`, `ops`;
+  connection test from Python.
+- **Done when:** `docker compose up` starts the database and a test confirms that all
+  seven schemas exist.
+
+## Phase 3: Business rules and seeds
+- **Goal:** all pricing rules stored as data, not code.
+- **Deliverables:** YAML/CSV seeds for rate cards, surcharges (diesel floater, toll,
+  Avis, tail-lift, ADR, pallet exchange), volumetric and loading metre factors, margin,
+  VAT and rounding rules; tables in `ref`.
+- **Done when:** the rules are loaded into the database and validated by tests.
+
+## Phase 4: Postcodes, zones, distances
+- **Goal:** every German PLZ mapped to a zone and distances between regions available.
+- **Deliverables:** postcode reference data, zone mapping, distance matrix, loaders.
+- **Done when:** any pair of valid PLZ returns a zone pair and a distance.
+
+## Phase 5: Synthetic data
+- **Goal:** realistic test data without real customer information.
+- **Deliverables:** generator for customers, freight requests and shipments, written
+  to `data/raw/`; reproducible with a fixed random seed.
+- **Done when:** the generator produces the same files on every run with the same seed.
+
+## Phase 6: Ingestion and dbt
+- **Goal:** automated path from files to clean reference data.
+- **Deliverables:** Python loaders into `bronze`, dbt models for `silver` and `ref`,
+  dbt tests, load audit in `ops`.
+- **Done when:** running loaders and `dbt build` twice gives identical results and all
+  dbt tests pass.
+
+## Phase 7: Pricing engine
+- **Goal:** correct, explainable prices.
+- **Deliverables:** Python package that computes chargeable weight, base rate,
+  surcharges, margin and VAT with `Decimal` and returns a line-by-line breakdown.
+- **Done when:** unit tests cover every rule and rounding is half-up to cents.
+
+## Phase 8: Test requests
+- **Goal:** proof that the engine calculates as a pricing expert would.
+- **Deliverables:** hand-checked reference cases in `ground_truth/` and a test that
+  compares engine results against them.
+- **Done when:** all reference cases match to the cent.
+
+## Phase 9: Quote API
+- **Goal:** prices available over HTTP.
+- **Deliverables:** FastAPI endpoints to submit a request and get or list quotes,
+  request validation, storage in the `quote` schema, OpenAPI documentation, API tests.
+- **Done when:** a request sent to the API returns a stored, correctly priced quote.
+
+## Phase 10: Website
+- **Goal:** customers can request a quote in the browser.
+- **Deliverables:** React + TypeScript app with request form, validation messages and
+  quote display; prices come only from the API.
+- **Done when:** a request entered on the website shows the same price as the API.
+
+## Phase 11: Login, downloads, security
+- **Goal:** secure access and quote documents.
+- **Deliverables:** Keycloak login for website and API, PDF (WeasyPrint) and Excel
+  (openpyxl) quote downloads, security headers, input limits, secret handling review.
+- **Done when:** only logged-in users can request quotes and download their own PDF
+  and Excel files.
+
+## Phase 12: Automation, email, reporting
+- **Goal:** the platform runs on its own and is measurable.
+- **Deliverables:** Airflow DAGs for ingestion and dbt, quote emails, `gold` reporting
+  models, Power BI report.
+- **Done when:** the pipelines run on schedule, quotes are emailed, and the Power BI
+  report shows current figures from `gold`.

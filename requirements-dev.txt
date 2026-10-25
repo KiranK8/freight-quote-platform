@@ -1,0 +1,4 @@
+# Development tools (pinned): everything in requirements.txt plus test and lint tools.
+-r requirements.txt
+pytest==9.1.1
+ruff==0.17.2

@@ -1,0 +1,17 @@
+# Company master data used on quotes, PDFs and Excel files.
+# Placeholder company: the only place where the company name is defined.
+
+name: "Muster Logistik GmbH"
+
+address:
+  street: "Musterstraße 1"
+  postal_code: "10115"   # PLZ, kept as text so leading zeros survive
+  city: "Berlin"
+  country: "DE"
+
+vat_id: "DE000000000"            # placeholder USt-IdNr.
+currency: "EUR"
+default_vat_rate: "19"           # percent, as text so it converts exactly to Decimal
+quote_validity_days: 14
+contact_email: "angebote@example.com"
+logo_path: "config/assets/logo.png"   # placeholder, file added in a later phase

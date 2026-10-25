@@ -1,0 +1,21 @@
+[project]
+name = "freight-quote-platform"
+version = "0.1.0"
+description = "Freight quote system for German domestic road freight (EUR)"
+authors = [{ name = "Kiran Kannur", email = "94697713+KiranK8@users.noreply.github.com" }]
+requires-python = ">=3.12,<3.13"
+readme = "README.md"
+# Dependencies are pinned in requirements.txt and requirements-dev.txt.
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/W = style errors and warnings, F = real bugs (unused names, undefined names),
+# I = import order, UP = modern Python syntax, B = common bug patterns
+select = ["E", "W", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
