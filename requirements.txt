@@ -1,4 +1,8 @@
 # Runtime dependencies (pinned). Later phases add packages here.
-python-dotenv==1.2.4
+python-dotenv[cli]==1.2.4
 PyYAML==6.0.3
 psycopg[binary]==3.3.6
+pydantic==2.14.1
+# dbt: transformations and seeds (dbt-postgres brings its own driver, psycopg2)
+dbt-core==1.12.6
+dbt-postgres==1.11.0

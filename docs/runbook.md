@@ -44,6 +44,22 @@ project root with the virtual environment active (`.venv\Scripts\Activate.ps1`).
 | `\x` | toggle one-column-per-line display |
 | `\q` | quit |
 
+## Business rules and dbt
+
+| Task | Command |
+|---|---|
+| Validate the YAML files only | `python -X utf8 -c "from common.rules_schema import load_rules_config; load_rules_config(); print('valid')"` |
+| Show the difference to the database | `python scripts\load_business_rules.py --dry-run` |
+| Load the rules | `python scripts\load_business_rules.py` |
+| Correction of a version in use (rare) | `python scripts\load_business_rules.py --allow-history-change` |
+| Values valid today | `SELECT rule_table, rule_code, value, value_status FROM ref.v_rules_current ORDER BY 1, 2;` |
+| Load history | `SELECT load_ts, status, rows_loaded, message FROM ops.load_log WHERE source_type = 'CONFIG' ORDER BY load_ts;` |
+| dbt check / seeds / tests | `.\scripts\dbt.ps1 debug` · `seed` · `test` |
+| Recreate seed tables after a type change | `.\scripts\dbt.ps1 seed --full-refresh` |
+| dbt documentation | `.\scripts\dbt.ps1 docs generate`, `.\scripts\dbt.ps1 docs serve --port 8080 --host 127.0.0.1` (stop with Ctrl+C) |
+
+Changing a rule: [how_to_change_a_rule.md](how_to_change_a_rule.md).
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
@@ -63,6 +79,14 @@ project root with the virtual environment active (`.venv\Scripts\Activate.ps1`).
 | psql shows `freight-#` and waits | missing `;` | type `;` and Enter |
 | Changes to `POSTGRES_INITDB_ARGS` have no effect | only applied when the volume is created | backup, `.\scripts\reset_db.ps1` |
 | Disk filling up | old backups, Docker images | delete old files in `backups\`; `docker system df` |
+| Loader: "The configuration files are invalid" | YAML mistake | the list names file, key and problem; fix and rerun |
+| Loader: "REFUSED ... (marked !!)" | a value of a version in use was changed | end the version and add a new one (how_to_change_a_rule.md) |
+| Loader: `duplicate key` / `line N` | key written twice or wrong indentation | fix the YAML at that line (spaces, no tabs) |
+| `Env var required but not provided` (dbt) | dbt started directly | use `.\scripts\dbt.ps1 ...` |
+| dbt: `password authentication failed for user "dbt_runner"` | `.env` changed | `python scripts\create_db_users.py` |
+| Seed tables in a schema like `silver_ref` | macro `generate_schema_name` missing | restore `dbt_project/macros/generate_schema_name.sql` |
+| `api_user`: permission denied on a dbt table | table created without the `role_transform` session role | check `SELECT tableowner FROM pg_tables WHERE schemaname = 'ref'`; must be `role_transform` |
+| Umlauts shown as `?` or `Ã¼` | CSV saved by Excel, or console code page | edit CSVs in VS Code (UTF-8); console display does not affect the data |
 
 ## Safety rules
 - `docker compose down -v` deletes all database data. Use `reset_db.ps1` instead; it asks

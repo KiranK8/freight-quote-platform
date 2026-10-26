@@ -1,0 +1,38 @@
+# Terms printed on every quote, in German (de) and English (en).
+# DRAFT - NEEDS LEGAL REVIEW before quotes are sent to real customers.
+# Loaded into ref.quote_terms by scripts/load_business_rules.py.
+#
+# HOW TO CHANGE SAFELY
+# - Every term needs both languages; term numbers decide the order on the quote.
+# - Changes apply to quotes created after the next load; quotes already sent keep the
+#   text of their PDF. Check with --dry-run, load, then review a sample quote.
+# - Use plain text; quotes "..." are needed when a text contains a colon.
+
+status: ASSUMPTION
+source_note: Draft wording, to be reviewed by legal before use
+
+terms:
+  - term_no: 1
+    de: "Alle Preise verstehen sich in Euro netto zuzüglich der gesetzlichen Umsatzsteuer."
+    en: "All prices are in euro, net, plus statutory VAT."
+  - term_no: 2
+    de: "Das Angebot beruht auf den übermittelten Sendungsdaten. Abweichungen bei Gewicht, Maßen, Anzahl oder Packmitteln führen zu einer Neuberechnung."
+    en: "This quote is based on the shipment data provided. Differences in weight, dimensions, quantity or packaging lead to a recalculation."
+  - term_no: 3
+    de: "Der Dieselzuschlag richtet sich nach dem Dieselfloater des Monats vor dem Abholtag."
+    en: "The diesel surcharge follows the diesel floater of the month before the pickup date."
+  - term_no: 4
+    de: "Das Angebot ist bis zu dem angegebenen Datum gültig."
+    en: "This quote is valid until the date stated."
+  - term_no: 5
+    de: "Wir arbeiten ausschließlich auf Grundlage der Allgemeinen Deutschen Spediteurbedingungen (ADSp) in der jeweils neuesten Fassung."
+    en: "We work exclusively under the German Freight Forwarders' Standard Terms and Conditions (ADSp), latest version."
+  - term_no: 6
+    de: "Eine Warenversicherung wird nur auf ausdrücklichen Wunsch und gegen gesonderte Berechnung eingedeckt."
+    en: "Cargo insurance is only arranged on explicit request and charged separately."
+  - term_no: 7
+    de: "Wartezeiten und Zusatzleistungen werden nach der jeweils gültigen Preisliste berechnet."
+    en: "Waiting time and additional services are charged according to the price list in force."
+  - term_no: 8
+    de: "Es gelten die vertraglich vereinbarten Zahlungsbedingungen."
+    en: "Payment terms are as agreed in the contract."

@@ -1,0 +1,173 @@
+version: 2
+
+seeds:
+  - name: charge_type
+    description: >
+      One kind of charge that can appear as a line on a quote (base freight, surcharges,
+      extra services, insurance). The VAT treatment of INSURANCE (vat_applicable) is an
+      assumption and must be confirmed by a tax advisor.
+    config:
+      column_types:
+        charge_code: text
+        name_de: text
+        name_en: text
+        category: text
+        vat_applicable: boolean
+        sort_order: integer
+        is_active: boolean
+    columns:
+      - name: charge_code
+        description: Code of the charge, e.g. BASE_FREIGHT, DIESEL
+        data_tests: [unique, not_null]
+      - name: name_de
+        description: German name printed on quotes
+        data_tests: [not_null]
+      - name: name_en
+        description: English name printed on quotes
+        data_tests: [not_null]
+      - name: category
+        description: FREIGHT, DISCOUNT, SURCHARGE, ACCESSORIAL or INSURANCE
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [FREIGHT, DISCOUNT, SURCHARGE, ACCESSORIAL, INSURANCE]
+      - name: vat_applicable
+        description: Whether VAT is added to this charge
+        data_tests: [not_null]
+      - name: sort_order
+        description: Order of the lines on a quote
+        data_tests: [unique, not_null]
+      - name: is_active
+        description: Whether the charge can be used for new quotes
+        data_tests: [not_null]
+
+  - name: charge_alias
+    description: >
+      Alternative spellings of charges in requests, contracts and invoices, mapped to a
+      charge code. Matching uses normalized_name (lower case, trimmed, umlauts kept).
+    config:
+      column_types:
+        raw_name: text
+        normalized_name: text
+        charge_code: text
+        language: text
+    columns:
+      - name: raw_name
+        description: Spelling as it appears in documents, e.g. Dieselfloater
+        data_tests: [unique, not_null]
+      - name: normalized_name
+        description: raw_name in lower case without surrounding spaces; unique
+        data_tests: [unique, not_null]
+      - name: charge_code
+        description: Charge the alias stands for
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('charge_type')
+                field: charge_code
+      - name: language
+        description: Language of the spelling (de or en)
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [de, en]
+
+  - name: packaging_type
+    description: >
+      One kind of packaging with its standard dimensions. Empty dimensions mean no
+      fixed size (the request must state them). Heights and tare weights are assumptions.
+    config:
+      column_types:
+        code: text
+        name_de: text
+        name_en: text
+        length_cm: numeric(8,1)
+        width_cm: numeric(8,1)
+        max_height_cm: numeric(8,1)
+        tare_kg: numeric(12,3)
+        default_stackable: boolean
+        counts_as_pallet: boolean
+    columns:
+      - name: code
+        description: Packaging code, e.g. EUP
+        data_tests: [unique, not_null]
+      - name: name_de
+        description: German name
+        data_tests: [not_null]
+      - name: name_en
+        description: English name
+        data_tests: [not_null]
+      - name: length_cm
+        description: Standard length in cm; empty = no fixed size
+      - name: width_cm
+        description: Standard width in cm; empty = no fixed size
+      - name: max_height_cm
+        description: Highest loaded height accepted, in cm
+      - name: tare_kg
+        description: Weight of the empty packaging in kg
+      - name: default_stackable
+        description: Assumed stackable unless the request says otherwise
+        data_tests: [not_null]
+      - name: counts_as_pallet
+        description: Counts as a pallet place (pallet exchange, pallet prices)
+        data_tests: [not_null]
+
+  - name: packaging_alias
+    description: >
+      Alternative spellings of packaging in requests and documents, mapped to a
+      packaging code. Matching uses normalized_name.
+    config:
+      column_types:
+        raw_name: text
+        normalized_name: text
+        packaging_code: text
+    columns:
+      - name: raw_name
+        description: Spelling as it appears in documents, e.g. EUR-Pal.
+        data_tests: [unique, not_null]
+      - name: normalized_name
+        description: raw_name in lower case without surrounding spaces; unique
+        data_tests: [unique, not_null]
+      - name: packaging_code
+        description: Packaging the alias stands for
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('packaging_type')
+                field: code
+
+  - name: service_level
+    description: >
+      Delivery speed or appointment the customer can order. Transit days are
+      assumptions for German domestic road freight.
+    config:
+      column_types:
+        code: text
+        name_de: text
+        name_en: text
+        transit_days: smallint
+        charge_code: text
+    columns:
+      - name: code
+        description: Service level code, e.g. STANDARD
+        data_tests: [unique, not_null]
+      - name: name_de
+        description: German name
+        data_tests: [not_null]
+      - name: name_en
+        description: English name
+        data_tests: [not_null]
+      - name: transit_days
+        description: Planned working days from pickup to delivery
+        data_tests: [not_null]
+      - name: charge_code
+        description: Extra charge for this service level; empty = no extra charge
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('charge_type')
+                field: charge_code

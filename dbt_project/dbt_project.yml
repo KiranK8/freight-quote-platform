@@ -1,0 +1,30 @@
+# dbt project of the freight quote platform.
+# Run dbt through scripts\dbt.ps1, which loads .env and points dbt to this folder.
+
+name: freight_platform
+version: "0.1.0"
+config-version: 2
+profile: freight_platform
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+analysis-paths: ["analyses"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+flags:
+  send_anonymous_usage_stats: false   # no usage data leaves this computer
+  version_check: false                # versions are pinned in requirements.txt
+
+# Seeds (phase 3): reference lists from CSV files, all in schema ref.
+seeds:
+  freight_platform:
+    +schema: ref
+    # Descriptions from seeds/_seeds.yml become COMMENT ON in the database.
+    +persist_docs:
+      relation: true
+      columns: true

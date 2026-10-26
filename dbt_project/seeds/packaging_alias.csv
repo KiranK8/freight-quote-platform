@@ -1,0 +1,24 @@
+raw_name,normalized_name,packaging_code
+EUR-Palette,eur-palette,EUP
+Europalette,europalette,EUP
+EPAL,epal,EUP
+EUR-Pal.,eur-pal.,EUP
+EP,ep,EUP
+Euro pallet,euro pallet,EUP
+EUR pallet,eur pallet,EUP
+Halbpalette,halbpalette,HALF_PAL
+Half pallet,half pallet,HALF_PAL
+Industriepalette,industriepalette,IND_PAL
+Industrial pallet,industrial pallet,IND_PAL
+Gitterbox,gitterbox,GITTERBOX
+Gitterboxpalette,gitterboxpalette,GITTERBOX
+Mesh box,mesh box,GITTERBOX
+Einwegpalette,einwegpalette,ONE_WAY
+One-way pallet,one-way pallet,ONE_WAY
+Karton,karton,CARTON
+Paket,paket,CARTON
+Colli,colli,CARTON
+Carton,carton,CARTON
+Parcel,parcel,CARTON
+Sonstiges,sonstiges,OTHER
+Other,other,OTHER

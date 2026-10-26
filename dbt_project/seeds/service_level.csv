@@ -1,0 +1,5 @@
+code,name_de,name_en,transit_days,charge_code
+STANDARD,Standard,Standard,2,
+EXPRESS,Express,Express,1,EXPRESS
+FIXED_DAY,Fixtermin (Tag),Fixed delivery day,2,FIXED_DAY
+FIXED_TIME,Fixtermin (Uhrzeit),Fixed delivery time,2,FIXED_TIME

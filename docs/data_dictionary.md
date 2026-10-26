@@ -29,6 +29,8 @@ tools show them.
 | Foreign keys | only between migration-owned tables, always `ON DELETE RESTRICT` |
 | Change tracking | `created_at` / `updated_at`; `updated_at` set by trigger on `quote.rfq` and `quote.quote` |
 | Validity periods | `valid_from` (first day valid) and optional `valid_to` (first day **no longer** valid); `CHECK (valid_to IS NULL OR valid_to > valid_from)`; key includes `valid_from` |
+| Size bands (weight, ldm) | a band covers values **over** `from_value` **up to and including** `to_value`: `(from, to]`, as in "bis 500 kg"; `to_value` empty = no upper limit |
+| Rule value status | `value_status` `ASSUMPTION` (default, still to be confirmed) or `CONFIRMED`, plus free-text `source_note` on every business rule table |
 
 ## Validity periods and the price-date lookup
 
@@ -46,12 +48,13 @@ ORDER BY valid_from DESC
 LIMIT 1
 ```
 
-- Tables with only `valid_from` (`ref.company_profile`, `ref.margin_policy`,
-  `ref.vat_rate`): a version applies until the next version of the same code starts.
-  Overlaps cannot occur: the key forbids two versions with the same start.
-- Tables with `valid_from` and `valid_to` (`ref.conversion_rule`): periods of the same
-  code must not overlap. An automated test fails if two rows of the same code have
-  overlapping periods.
+- Tables with only `valid_from` (`ref.company_profile`): a version applies until the
+  next version starts. Overlaps cannot occur: the key forbids two versions with the
+  same start.
+- Tables with `valid_from` and `valid_to` (`ref.conversion_rule`, `ref.margin_policy`,
+  `ref.vat_rate`, `ref.service_type_rule`, `ref.history_rule`): periods of the same
+  code must not overlap. The loader validates this before writing, and an automated
+  test fails if two rows of the same code have overlapping periods.
 - **The same convention applies to ALL tables with validity periods**, including the
   dbt-built `ref` tables of phase 6 (`ref.tariff`, `ref.tariff_line`, `ref.ftl_rate`,
   `ref.surcharge_rule`, `ref.cost_rate`, `ref.customer_contract`, and any other table
@@ -71,9 +74,13 @@ LIMIT 1
 
 | Owner | Tables |
 |---|---|
-| SQL migrations (phase 2) | all of `ops`, `bronze`, `app`, `quote`; `ref.company_profile`, `ref.conversion_rule`, `ref.margin_policy`, `ref.vat_rate`, `ref.quote_settings`, `ref.quote_terms`, `ref.distance_cache` |
-| dbt seeds (phases 3-4) | `ref.charge_type`, `ref.charge_alias`, `ref.packaging_type`, `ref.service_level`, `ref.depot`, `ref.tariff_zone_map` |
-| dbt models (phase 6) | all of `silver`; `ref.customer`, `ref.customer_contact`, `ref.customer_alias`, `ref.customer_contract`, `ref.service_type_rule`, `ref.postal_code`, `ref.depot_coverage`, `ref.tariff`, `ref.tariff_line`, `ref.ftl_rate`, `ref.surcharge_rule`, `ref.diesel_index`, `ref.diesel_floater_band`, `ref.toll_rate`, `ref.cost_rate`, `ref.history_rule`, `ref.lane_price_history`, `ref.lane_price_history_detail` |
+| SQL migrations (phases 2-3) | all of `ops`, `bronze`, `app`, `quote`; `ref.company_profile`, `ref.conversion_rule`, `ref.margin_policy`, `ref.vat_rate`, `ref.quote_settings`, `ref.quote_terms`, `ref.distance_cache`, `ref.service_type_rule`, `ref.history_rule`, `ref.history_weight_band`, view `ref.v_rules_current`. The `ref` rule tables are filled from `config/*.yaml` by `scripts/load_business_rules.py` |
+| dbt seeds (phases 3-4) | `ref.charge_type`, `ref.charge_alias`, `ref.packaging_type`, `ref.packaging_alias`, `ref.service_level`, `ref.depot`, `ref.tariff_zone_map` |
+| dbt models (phase 6) | all of `silver`; `ref.customer`, `ref.customer_contact`, `ref.customer_alias`, `ref.customer_contract`, `ref.postal_code`, `ref.depot_coverage`, `ref.tariff`, `ref.tariff_line`, `ref.ftl_rate`, `ref.surcharge_rule`, `ref.diesel_index`, `ref.diesel_floater_band`, `ref.toll_rate`, `ref.cost_rate`, `ref.lane_price_history`, `ref.lane_price_history_detail` |
+
+`ref.service_type_rule` and `ref.history_rule` were planned as dbt models (phase 6) and
+moved to migration ownership in phase 3: they are parameters set by people, not data
+derived from sources (decision 22).
 | dbt models (phase 12) | all of `gold` |
 
 Migration-owned tables never have foreign keys into dbt-owned tables, because dbt
@@ -102,16 +109,16 @@ Run logs, load audit, the migration history and items that need a human decision
 
 ### ops.load_log
 - **Owner:** SQL migrations · **Phase:** 2 (filled from phase 6)
-- **Grain:** one attempt to load one source file into bronze
+- **Grain:** one attempt to load one source file into bronze, or one load of the configuration files into `ref` (`source_type` `CONFIG`, from phase 3)
 - **Primary key:** `load_id`
-- **Extra rule:** a file hash can have at most one `SUCCESS` row (partial unique index), so the same file is never loaded twice
+- **Extra rule:** a bronze file hash can have at most one `SUCCESS` row (partial unique index), so the same file is never loaded twice. Configuration loads (`CONFIG`) are excluded since V010: they synchronise `ref` with the YAML files and may legitimately be repeated
 
 | Column | Type | Null | Default | Rule | Meaning |
 |---|---|---|---|---|---|
 | load_id | uuid | no | `gen_random_uuid()` | | Unique id of this load attempt; copied to every bronze row it writes |
 | file_name | text | no | | | Name of the source file |
 | file_hash | char(64) | no | | SHA-256 hex | SHA-256 of the file content; identifies the same file under any name |
-| source_type | text | no | | `CUSTOMER`, `CONTRACT_TEXT`, `TARIFF_EXCEL`, `FTL_RATE`, `SURCHARGE`, `SHIPMENT_HISTORY`, `DIESEL_INDEX`, `TOLL_RATE`, `POSTAL_CODE` | Kind of source; decides the target bronze table |
+| source_type | text | no | | `CUSTOMER`, `CONTRACT_TEXT`, `TARIFF_EXCEL`, `FTL_RATE`, `SURCHARGE`, `SHIPMENT_HISTORY`, `DIESEL_INDEX`, `TOLL_RATE`, `POSTAL_CODE`, `CONFIG` | Kind of source; decides the target bronze table (`CONFIG` = business rule YAML files, V009) |
 | rows_loaded | integer | yes | | `>= 0` | Number of rows written; empty while the load is running |
 | status | text | no | `'STARTED'` | `STARTED`, `SUCCESS`, `FAILED`, `SKIPPED_DUPLICATE` | Result of the load |
 | message | text | yes | | | Error text or remark |
@@ -351,16 +358,18 @@ a file load, so `load_id` has no foreign key: the API creates one id per request
 
 | Column | Type | Null | Default | Rule | Meaning |
 |---|---|---|---|---|---|
-| rule_code | text | no | | upper-case code | Code, e.g. `KG_PER_M3`, `KG_PER_LDM`, `LDM_PER_EURO_PALLET` |
+| rule_code | text | no | | upper-case code | Code, e.g. `CBM_TO_KG`, `LDM_TO_KG`, `TRUCK_LDM` |
 | value | numeric(12,4) | no | | `> 0` | Factor value |
 | unit | text | no | | | Unit of the factor, e.g. `kg/m3` |
 | description | text | no | | | What the factor is used for |
 | valid_from | date | no | `current_date` | | First day the factor applies |
 | valid_to | date | yes | | `IS NULL OR > valid_from` | First day the factor no longer applies; empty = open-ended |
+| value_status | text | no | `'ASSUMPTION'` | `ASSUMPTION`, `CONFIRMED` | Whether the value is confirmed (V009) |
+| source_note | text | yes | | | Where the value comes from or who confirmed it (V009) |
 
 ### ref.margin_policy
 - **Owner:** SQL migrations (filled by Python) · **Phase:** 2 (filled in phase 3)
-- **Grain:** one version of the margin policy of one service type, valid from a date until the next version starts
+- **Grain:** one version of the margin policy of one service type, valid for the period `[valid_from, valid_to)`
 - **Primary key:** `(service_type, valid_from)`
 
 | Column | Type | Null | Default | Rule | Meaning |
@@ -370,10 +379,13 @@ a file load, so `load_id` has no foreign key: the API creates one id per request
 | max_auto_quote_eur | numeric(12,2) | no | | `> 0` | Net amount above which a quote needs approval |
 | approval_role | text | no | `'ANALYST'` | `ANALYST`, `ADMIN` | Role that may approve exceptions |
 | valid_from | date | no | `current_date` | | First day the policy applies |
+| valid_to | date | yes | | `IS NULL OR > valid_from` | First day the policy no longer applies; empty = open-ended (V009) |
+| value_status | text | no | `'ASSUMPTION'` | `ASSUMPTION`, `CONFIRMED` | Whether the value is confirmed (V009) |
+| source_note | text | yes | | | Where the value comes from or who confirmed it (V009) |
 
 ### ref.vat_rate
 - **Owner:** SQL migrations (filled by Python) · **Phase:** 2 (filled in phase 3)
-- **Grain:** one VAT rate of one country, valid from a date until the next version starts
+- **Grain:** one VAT rate of one country, valid for the period `[valid_from, valid_to)`
 - **Primary key:** `(country, valid_from)`
 
 | Column | Type | Null | Default | Rule | Meaning |
@@ -381,6 +393,9 @@ a file load, so `load_id` has no foreign key: the API creates one id per request
 | country | char(2) | no | | ISO code | Country |
 | valid_from | date | no | | | First day the rate applies |
 | rate | numeric(6,2) | no | | `0..100` | VAT rate in percent |
+| valid_to | date | yes | | `IS NULL OR > valid_from` | First day the rate no longer applies; empty = open-ended (V009) |
+| value_status | text | no | `'ASSUMPTION'` | `ASSUMPTION`, `CONFIRMED` | Whether the value is confirmed (V009) |
+| source_note | text | yes | | | Where the value comes from or who confirmed it (V009) |
 
 ### ref.quote_settings
 - **Owner:** SQL migrations (filled by Python) · **Phase:** 2 (filled in phase 3)
@@ -389,9 +404,11 @@ a file load, so `load_id` has no foreign key: the API creates one id per request
 
 | Column | Type | Null | Default | Rule | Meaning |
 |---|---|---|---|---|---|
-| key | text | no | | `^[a-z][a-z0-9_]*$` | Setting name, e.g. `quote_validity_days` |
+| key | text | no | | `^[a-z][a-z0-9_]*$` | Setting name, e.g. `validity_days` |
 | value | text | no | | | Setting value as text |
 | description | text | no | | | What the setting controls |
+| value_status | text | no | `'ASSUMPTION'` | `ASSUMPTION`, `CONFIRMED` | Whether the value is confirmed (V009) |
+| source_note | text | yes | | | Where the value comes from or who confirmed it (V009) |
 
 ### ref.quote_terms
 - **Owner:** SQL migrations (filled by Python) · **Phase:** 2 (filled in phase 3)
@@ -418,6 +435,75 @@ a file load, so `load_id` has no foreign key: the API creates one id per request
 | method | text | no | | `HAVERSINE`, `OSRM` | How it was calculated (straight line with factor, or road routing) |
 | computed_at | timestamptz | no | `now()` | | When it was calculated |
 
+### ref.service_type_rule
+- **Owner:** SQL migrations (filled from `config/business_rules.yaml`) · **Phase:** 3 (V009)
+- **Grain:** one version of the limits of one service type
+- **Primary key:** `(service_type, valid_from)`
+- **Use:** the engine tests service types by `priority` (1 first) and takes the first whose limits the shipment fits (chargeable kg and ldm)
+
+| Column | Type | Null | Default | Rule | Meaning |
+|---|---|---|---|---|---|
+| service_type | text | no | | `GROUPAGE`, `PART_LOAD`, `FTL` | GROUPAGE, PART_LOAD or FTL |
+| max_chargeable_kg | numeric(12,3) | no | | `> 0` | Highest chargeable weight (kg) this service type accepts |
+| max_ldm | numeric(12,3) | no | | `> 0` | Highest number of loading metres this service type accepts |
+| priority | smallint | no | | `> 0` | Order of testing: 1 is tried first |
+| valid_from | date | no | | | First day the limits apply |
+| valid_to | date | yes | | `IS NULL OR > valid_from` | First day the limits no longer apply; empty = open-ended |
+| value_status | text | no | `'ASSUMPTION'` | `ASSUMPTION`, `CONFIRMED` | ASSUMPTION (still to be confirmed) or CONFIRMED |
+| source_note | text | yes | | | Where the value comes from or who confirmed it |
+
+### ref.history_rule
+- **Owner:** SQL migrations (filled from `config/business_rules.yaml`) · **Phase:** 3 (V009)
+- **Grain:** one version of the rules for comparing a new price with past shipments; one version valid at a time
+- **Primary key:** `rule_id`; `valid_from` unique
+- **Extra rule:** `0 < low_percentile < high_percentile < 100`
+
+| Column | Type | Null | Default | Rule | Meaning |
+|---|---|---|---|---|---|
+| rule_id | text | no | | upper-case code | Id of this rule version, e.g. `HIST_2026` |
+| lookback_months | smallint | no | | `1..60` | How many months of past shipments are compared |
+| min_shipments | integer | no | | `>= 1` | Fewest comparable shipments needed; below this the check is `NO_HISTORY` |
+| low_percentile | numeric(5,2) | no | | see extra rule | Lower percentile of the normal range, e.g. 10 (p10) |
+| high_percentile | numeric(5,2) | no | | see extra rule | Upper percentile of the normal range, e.g. 90 (p90) |
+| compare_measure | text | no | | `NET_BASE_PER_100KG`, `NET_BASE_PER_LDM`, `NET_BASE_PER_KM` | Price measure compared |
+| valid_from | date | no | | unique | First day the rule applies |
+| valid_to | date | yes | | `IS NULL OR > valid_from` | First day the rule no longer applies; empty = open-ended |
+| value_status | text | no | `'ASSUMPTION'` | `ASSUMPTION`, `CONFIRMED` | ASSUMPTION (still to be confirmed) or CONFIRMED |
+| source_note | text | yes | | | Where the value comes from or who confirmed it |
+
+### ref.history_weight_band
+- **Owner:** SQL migrations (filled from `config/business_rules.yaml`) · **Phase:** 3 (V009)
+- **Grain:** one size band of one service type within one history rule version
+- **Primary key:** `(rule_id, service_type, band_code)`; FK `rule_id` to `ref.history_rule`
+- **Band meaning:** `(from_value, to_value]`: over `from_value`, up to and including `to_value`
+
+| Column | Type | Null | Default | Rule | Meaning |
+|---|---|---|---|---|---|
+| rule_id | text | no | | FK `ref.history_rule` | History rule version the band belongs to |
+| service_type | text | no | | `GROUPAGE`, `PART_LOAD`, `FTL` | GROUPAGE, PART_LOAD or FTL |
+| band_code | text | no | | upper-case code | Band name, e.g. `KG_0500` or `LDM_06_08` |
+| measure | text | no | | `KG`, `LDM` | KG (chargeable weight) or LDM (loading metres) |
+| from_value | numeric(12,3) | no | | `>= 0` | Lower limit, not included (band starts above it) |
+| to_value | numeric(12,3) | yes | | `IS NULL OR > from_value` | Upper limit, included; empty = no upper limit |
+
+### View ref.v_rules_current
+- **Owner:** SQL migrations · **Phase:** 3 (V009)
+- **Grain:** one rule value valid today (Europe/Berlin), one row per `rule_table` + `rule_code`
+- **Content:** `conversion_rule` (by code), `service_type_rule` (`<TYPE>.MAX_CHARGEABLE_KG`, `.MAX_LDM`, `.PRIORITY`), `margin_policy` (`<TYPE>.MIN_MARGIN_PCT`, `.MAX_AUTO_QUOTE_EUR`, `.APPROVAL_ROLE`), `vat_rate` (by country), `history_rule` (`RULE_ID`, `LOOKBACK_MONTHS`, ...), `quote_settings` (by key, no validity)
+- **Columns:** `rule_table`, `rule_code`, `value` (text), `unit`, `valid_from`, `valid_to`, `value_status`, `source_note`
+
+### dbt seeds in ref (phase 3)
+- **Owner:** dbt seeds (`dbt_project/seeds/*.csv`, types and tests in `seeds/_seeds.yml`) · **Phase:** 3
+- **Tables are owned by** `role_transform`; `role_api` reads them (V002 default privileges)
+
+| Table | Grain | Key | Columns |
+|---|---|---|---|
+| ref.charge_type | one kind of charge on a quote | `charge_code` | `charge_code` text, `name_de` text, `name_en` text, `category` text (`FREIGHT`, `DISCOUNT`, `SURCHARGE`, `ACCESSORIAL`, `INSURANCE`), `vat_applicable` boolean, `sort_order` integer (unique), `is_active` boolean |
+| ref.charge_alias | one spelling of a charge | `raw_name`; `normalized_name` unique | `raw_name` text, `normalized_name` text (= lower(trim(raw_name))), `charge_code` text (-> charge_type), `language` text (`de`, `en`) |
+| ref.packaging_type | one kind of packaging | `code` | `code` text, `name_de` text, `name_en` text, `length_cm` numeric(8,1), `width_cm` numeric(8,1), `max_height_cm` numeric(8,1), `tare_kg` numeric(12,3) (empty = no fixed size), `default_stackable` boolean, `counts_as_pallet` boolean |
+| ref.packaging_alias | one spelling of a packaging | `raw_name`; `normalized_name` unique | `raw_name` text, `normalized_name` text, `packaging_code` text (-> packaging_type) |
+| ref.service_level | one delivery speed or appointment | `code` | `code` text, `name_de` text, `name_en` text, `transit_days` smallint, `charge_code` text (-> charge_type; empty = no extra charge) |
+
 ### dbt-owned ref tables (columns defined in their phase)
 
 | Table | Owner | Phase | Purpose |
@@ -425,6 +511,7 @@ a file load, so `load_id` has no foreign key: the API creates one id per request
 | ref.charge_type | dbt seed | 3 | List of charge codes (base freight, diesel, toll, Avis, tail-lift, ...) |
 | ref.charge_alias | dbt seed | 3 | Alternative spellings of charges in source files, mapped to charge codes |
 | ref.packaging_type | dbt seed | 3 | Packaging codes (Euro pallet, industrial pallet, parcel, ...) with standard dimensions |
+| ref.packaging_alias | dbt seed | 3 | Alternative spellings of packaging in requests and source files, mapped to packaging codes |
 | ref.service_level | dbt seed | 3 | Service levels (standard, express, fixed date, ...) |
 | ref.depot | dbt seed | 4 | Company depots with postcode and location |
 | ref.tariff_zone_map | dbt seed | 4 | Postcode areas mapped to tariff zones |
@@ -432,7 +519,6 @@ a file load, so `load_id` has no foreign key: the API creates one id per request
 | ref.customer_contact | dbt model | 6 | Contact persons per customer |
 | ref.customer_alias | dbt model | 6 | Alternative customer names used in source files |
 | ref.customer_contract | dbt model | 6 | Contract terms per customer (tariff, discounts, validity) |
-| ref.service_type_rule | dbt model | 6 | Rules that decide groupage, part load or FTL from weight and ldm |
 | ref.postal_code | dbt model | 6 | Cleaned German postcodes with coordinates |
 | ref.depot_coverage | dbt model | 6 | Which depot serves which postcode area |
 | ref.tariff | dbt model | 6 | Tariff headers (name, validity, customer or standard) |
@@ -443,7 +529,6 @@ a file load, so `load_id` has no foreign key: the API creates one id per request
 | ref.diesel_floater_band | dbt model | 6 | Diesel price bands mapped to surcharge percentages |
 | ref.toll_rate | dbt model | 6 | Toll rates per vehicle class |
 | ref.cost_rate | dbt model | 6 | Internal cost rates for margin calculation |
-| ref.history_rule | dbt model | 6 | Rules for the historical price check (sample size, look-back) |
 | ref.lane_price_history | dbt model | 6 | Historical price statistics per lane (from-zone to to-zone) |
 | ref.lane_price_history_detail | dbt model | 6 | Historical shipments behind each lane statistic |
 

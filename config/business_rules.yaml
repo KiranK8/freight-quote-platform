@@ -1,0 +1,237 @@
+# Business rules for freight pricing (parameters).
+# Loaded into the ref tables by scripts/load_business_rules.py after validation.
+#
+# HOW TO CHANGE A VALUE SAFELY
+# 1. Never overwrite a value that is already in use (its valid_from is today or earlier):
+#    old quotes must stay recalculable with the values of their price date.
+# 2. Instead, end the current version and add a new one:
+#      - set valid_to of the current version to the first day of the new value
+#      - add a new version with that day as valid_from and valid_to: null
+#    Periods are [valid_from, valid_to): the start day counts, the end day does not.
+# 3. Set status to ASSUMPTION until the value is confirmed, then CONFIRMED, and
+#    always say in source_note where the value comes from or who confirmed it.
+# 4. Numbers use a dot as decimal separator (2.4, not 2,4); dates are YYYY-MM-DD.
+# 5. Check: python scripts/load_business_rules.py --dry-run   (shows the difference)
+#    Load:  python scripts/load_business_rules.py
+#    Then run the tests and commit the change. Details: docs/how_to_change_a_rule.md
+
+# ---------------------------------------------------------------------------
+# Conversion factors used to turn dimensions into chargeable weight.
+conversion_rules:
+  CBM_TO_KG:
+    unit: kg/m3
+    description: Volume weight - each cubic metre counts as this many kg
+    versions:
+      - valid_from: 2026-01-01
+        valid_to: null
+        value: 250
+        status: ASSUMPTION
+        source_note: Common groupage factor; to be confirmed by pricing
+  LDM_TO_KG:
+    unit: kg/ldm
+    description: Loading metre weight - each loading metre counts as this many kg
+    versions:
+      - valid_from: 2026-01-01
+        valid_to: null
+        value: 1500
+        status: ASSUMPTION
+        source_note: Common market value (1500-1850); to be confirmed by pricing
+  LDM_DIVISOR:
+    unit: m
+    description: Inner truck width; floor area (m2) divided by this gives loading metres
+    versions:
+      - valid_from: 2026-01-01
+        valid_to: null
+        value: 2.4
+        status: ASSUMPTION
+        source_note: Standard trailer inner width; to be confirmed by operations
+  TRUCK_LDM:
+    unit: ldm
+    description: Loading metres of a full standard trailer
+    versions:
+      - valid_from: 2026-01-01
+        valid_to: null
+        value: 13.6
+        status: ASSUMPTION
+        source_note: Standard semi-trailer 13.6 m; to be confirmed by operations
+  TRUCK_MAX_KG:
+    unit: kg
+    description: Maximum payload of a full truck
+    versions:
+      - valid_from: 2026-01-01
+        valid_to: null
+        value: 24000
+        status: ASSUMPTION
+        source_note: Typical payload of a 40 t truck; to be confirmed by operations
+  GROUPAGE_ROUND_KG:
+    unit: kg
+    description: Groupage chargeable weight is rounded up to a multiple of this
+    versions:
+      - valid_from: 2026-01-01
+        valid_to: null
+        value: 100
+        status: ASSUMPTION
+        source_note: Tariffs priced per 100 kg; to be confirmed by pricing
+  STACKABLE_LDM_FACTOR:
+    unit: factor
+    description: Loading metres of stackable goods are multiplied by this factor
+    versions:
+      - valid_from: 2026-01-01
+        valid_to: null
+        value: 0.5
+        status: ASSUMPTION
+        source_note: Two layers per floor space; to be confirmed by operations
+
+# ---------------------------------------------------------------------------
+# Limits deciding the service type. The engine tries priority 1 first and takes the
+# first service type whose limits the shipment fits (chargeable kg AND ldm).
+service_type_rules:
+  GROUPAGE:
+    versions:
+      - valid_from: 2026-01-01
+        valid_to: null
+        max_chargeable_kg: 3000
+        max_ldm: 6
+        priority: 1
+        status: ASSUMPTION
+        source_note: Working limits for groupage; to be confirmed by pricing
+  PART_LOAD:
+    versions:
+      - valid_from: 2026-01-01
+        valid_to: null
+        max_chargeable_kg: 15000
+        max_ldm: 11
+        priority: 2
+        status: ASSUMPTION
+        source_note: Working limits for part loads; to be confirmed by pricing
+  FTL:
+    versions:
+      - valid_from: 2026-01-01
+        valid_to: null
+        max_chargeable_kg: 24000
+        max_ldm: 13.6
+        priority: 3
+        status: ASSUMPTION
+        source_note: Full standard trailer; to be confirmed by operations
+
+# ---------------------------------------------------------------------------
+# Minimum margin per service type and the amount above which a quote needs approval.
+margin_policy:
+  GROUPAGE:
+    versions:
+      - valid_from: 2026-01-01
+        valid_to: null
+        min_margin_pct: 12
+        max_auto_quote_eur: 5000
+        approval_role: ANALYST
+        status: ASSUMPTION
+        source_note: Working target; to be confirmed by management
+  PART_LOAD:
+    versions:
+      - valid_from: 2026-01-01
+        valid_to: null
+        min_margin_pct: 10
+        max_auto_quote_eur: 5000
+        approval_role: ANALYST
+        status: ASSUMPTION
+        source_note: Working target; to be confirmed by management
+  FTL:
+    versions:
+      - valid_from: 2026-01-01
+        valid_to: null
+        min_margin_pct: 8
+        max_auto_quote_eur: 5000
+        approval_role: ANALYST
+        status: ASSUMPTION
+        source_note: Working target; to be confirmed by management
+
+# ---------------------------------------------------------------------------
+# VAT (Umsatzsteuer) standard rate, in percent.
+vat_rates:
+  DE:
+    versions:
+      - valid_from: 2007-01-01
+        valid_to: 2020-07-01
+        rate: 19
+        status: CONFIRMED
+        source_note: "Standard rate 19 % from 01.01.2007 (para. 12 (1) UStG)"
+      - valid_from: 2020-07-01
+        valid_to: 2021-01-01
+        rate: 16
+        status: CONFIRMED
+        source_note: "Temporary reduction 01.07.-31.12.2020 (Zweites Corona-Steuerhilfegesetz)"
+      - valid_from: 2021-01-01
+        valid_to: null
+        rate: 19
+        status: CONFIRMED
+        source_note: "Standard rate 19 % again from 01.01.2021 (para. 12 (1) UStG)"
+
+# ---------------------------------------------------------------------------
+# General quote settings (no validity periods; a change applies from the next load).
+quote_settings:
+  validity_days:
+    value: 14
+    description: Days a quote can be accepted after its price date
+    status: ASSUMPTION
+    source_note: Working value; to be confirmed by management
+  quote_prefix:
+    value: Q
+    description: Prefix of quote ids (Q-2026-000123); fixed in the database, a change needs a migration
+    status: CONFIRMED
+    source_note: Defined by quote.next_quote_id() and the quote_id check (migration V007)
+  currency:
+    value: EUR
+    description: Currency of all prices
+    status: CONFIRMED
+    source_note: German domestic freight is invoiced in EUR
+  money_rounding:
+    value: HALF_UP_CENT
+    description: Every money amount is rounded half-up to whole cents
+    status: CONFIRMED
+    source_note: Project rule (Decimal, ROUND_HALF_UP)
+  auto_quote_enabled:
+    value: true
+    description: Quotes within the margin policy are shown to the customer without manual approval
+    status: ASSUMPTION
+    source_note: Working value; to be confirmed by management
+  guest_price_mode:
+    value: STANDARD_TARIFF_ONLY
+    description: Users without customer account always get the standard tariff, never contract prices
+    status: ASSUMPTION
+    source_note: Working value; to be confirmed by management
+
+# ---------------------------------------------------------------------------
+# Comparison of a new price with past shipments of the same lane and size band.
+# Bands cover values over "from" up to and including "to": (from, to].
+history_rules:
+  versions:
+    - rule_id: HIST_2026
+      valid_from: 2026-01-01
+      valid_to: null
+      lookback_months: 12
+      min_shipments: 5
+      low_percentile: 10
+      high_percentile: 90
+      compare_measure: NET_BASE_PER_100KG
+      status: ASSUMPTION
+      source_note: Working values; to be confirmed by pricing
+      weight_bands:
+        GROUPAGE:
+          measure: KG
+          bands:
+            - {code: KG_0500, from: 0, to: 500}
+            - {code: KG_1000, from: 500, to: 1000}
+            - {code: KG_1500, from: 1000, to: 1500}
+            - {code: KG_2000, from: 1500, to: 2000}
+            - {code: KG_2500, from: 2000, to: 2500}
+            - {code: KG_3000, from: 2500, to: 3000}
+        PART_LOAD:
+          measure: LDM
+          bands:
+            - {code: LDM_00_08, from: 0, to: 8}
+            - {code: LDM_08_10, from: 8, to: 10}
+            - {code: LDM_10_11, from: 10, to: 11}
+        FTL:
+          measure: LDM
+          bands:
+            - {code: FTL_ALL, from: 0, to: null}

@@ -1,5 +1,18 @@
 # Company master data used on quotes, PDFs and Excel files.
 # Placeholder company: the only place where the company name is defined.
+# Loaded into ref.company_profile by scripts/load_business_rules.py.
+#
+# HOW TO CHANGE SAFELY
+# - A correction of the current data before it is used: edit the values, keep valid_from.
+#   (Once valid_from is today or earlier, the loader refuses changes; see below.)
+# - A real change (new address, new bank, new managing director): set valid_from to the
+#   first day the new data applies and edit the values. The loader keeps the old version
+#   in ref.company_profile, so older quotes still show the data valid at their date.
+# - Empty fields: null (filled in when known). Check with
+#   python scripts/load_business_rules.py --dry-run, then load without --dry-run.
+# Currency, VAT rates and quote validity are business rules: config/business_rules.yaml.
+
+valid_from: 2026-01-01
 
 name: "Muster Logistik GmbH"
 
@@ -10,8 +23,13 @@ address:
   country: "DE"
 
 vat_id: "DE000000000"            # placeholder USt-IdNr.
-currency: "EUR"
-default_vat_rate: "19"           # percent, as text so it converts exactly to Decimal
-quote_validity_days: 14
 contact_email: "angebote@example.com"
+phone: null
+website: null
+register_court: null             # Registergericht
+register_no: null                # Handelsregisternummer (HRB)
+managing_director: null          # Geschäftsführer
+iban: null
+bic: null
+bank_name: null
 logo_path: "config/assets/logo.png"   # placeholder, file added in a later phase

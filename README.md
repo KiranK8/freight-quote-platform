@@ -42,7 +42,8 @@ Details: [docs/architecture.md](docs/architecture.md)
 |---|---|---|
 | Language | Python 3.12 | open source |
 | Database | PostgreSQL 16 (Docker image `postgres:16.15-bookworm`), driver psycopg 3 | open source |
-| Transformations | dbt Core | open source |
+| Transformations | dbt Core 1.12 with dbt-postgres | open source |
+| Configuration validation | Pydantic 2 | open source |
 | Scheduling | Apache Airflow | open source |
 | API | FastAPI | open source |
 | Website | React + TypeScript | open source |
@@ -57,7 +58,7 @@ Details: [docs/architecture.md](docs/architecture.md)
 |---|---|---|
 | 1 | Project foundation | ✅ done |
 | 2 | Database (PostgreSQL in Docker, schemas, roles, core tables) | ✅ done |
-| 3 | Business rules and seeds | planned |
+| 3 | Business rules and reference lists (YAML, loader, dbt seeds) | ✅ done |
 | 4 | Postcodes, zones, distances | planned |
 | 5 | Synthetic data | planned |
 | 6 | Ingestion and dbt | planned |
@@ -99,12 +100,44 @@ docker compose up -d
 python scripts\migrate.py
 python scripts\create_db_users.py
 
-# 5. Run the checks
+# 5. Load the business rules and the reference lists
+python scripts\load_business_rules.py
+.\scripts\dbt.ps1 seed
+
+# 6. Run the checks
 ruff check .
 pytest
+.\scripts\dbt.ps1 test
 ```
 If activation fails with "running scripts is disabled", run once:
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
+
+## Business rules
+Parameters (conversion factors, service type limits, margins, VAT, quote settings,
+historical price check) live in `config/business_rules.yaml`, company data in
+`config/company.yaml`, quote terms in `config/quote_terms.yaml`. Every value has a
+validity period and a status (`ASSUMPTION` or `CONFIRMED`).
+
+| Task | Command |
+|---|---|
+| Show what would change | `python scripts\load_business_rules.py --dry-run` |
+| Load (validated, one transaction, logged) | `python scripts\load_business_rules.py` |
+| Values valid today | `SELECT * FROM ref.v_rules_current;` |
+
+Values already in use are never overwritten: end the version and add a new one
+([docs/how_to_change_a_rule.md](docs/how_to_change_a_rule.md)). All values:
+[docs/business_rules.md](docs/business_rules.md); still to confirm:
+[docs/open_questions.md](docs/open_questions.md).
+
+## dbt
+dbt connects as `dbt_runner`; always run it through `scripts\dbt.ps1`, which loads `.env`.
+
+| Task | Command |
+|---|---|
+| Check installation and connection | `.\scripts\dbt.ps1 debug` |
+| Load the reference lists (seeds) into `ref` | `.\scripts\dbt.ps1 seed` |
+| Run the data tests | `.\scripts\dbt.ps1 test` |
+| Documentation site | `.\scripts\dbt.ps1 docs generate`, then `.\scripts\dbt.ps1 docs serve --port 8080 --host 127.0.0.1` |
 
 ## Database
 PostgreSQL runs in Docker as container `freight-db`, reachable only from this computer
@@ -147,14 +180,14 @@ Design and diagrams: [docs/data_dictionary.md](docs/data_dictionary.md),
 ## Folder overview
 | Folder | Content | Phase |
 |---|---|---|
-| `config/` | company data and business settings (YAML) | 1, 3 |
+| `config/` | company data, business rules, quote terms (YAML) | 1, 3 |
 | `sql/migrations/` | versioned database migrations (`V###__name.sql`) | 2+ |
 | `backups/` | database backups (not in Git) | 2+ |
 | `data/` | local raw and processed data (not in Git) | 4-6 |
 | `data_generator/` | synthetic data generator | 5 |
 | `ground_truth/` | hand-checked reference quotes | 8 |
 | `ingestion/` | loaders into the `bronze` schema | 6 |
-| `dbt_project/` | dbt models (silver, ref, gold) | 6, 12 |
+| `dbt_project/` | dbt project: seeds (reference lists), later models (silver, ref, gold) | 3, 6, 12 |
 | `pricing_engine/` | price calculation | 7 |
 | `quote_api/` | FastAPI application | 9, 11 |
 | `common/` | shared code, e.g. configuration loader | 1+ |

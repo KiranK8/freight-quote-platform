@@ -11,6 +11,7 @@ from common.config import (
     ConfigError,
     load_company,
     load_env,
+    load_yaml,
 )
 
 
@@ -19,12 +20,15 @@ def test_company_name_present():
     assert company["name"].strip() != ""
 
 
-def test_company_currency_is_eur():
-    assert load_company()["currency"] == "EUR"
+def test_currency_is_eur():
+    assert load_yaml("business_rules")["quote_settings"]["currency"]["value"] == "EUR"
 
 
-def test_company_default_vat_rate_is_19():
-    assert Decimal(str(load_company()["default_vat_rate"])) == Decimal("19")
+def test_current_german_vat_rate_is_19():
+    versions = load_yaml("business_rules")["vat_rates"]["DE"]["versions"]
+    current = [v for v in versions if v["valid_to"] is None]
+    assert len(current) == 1
+    assert Decimal(str(current[0]["rate"])) == Decimal("19")
 
 
 def test_env_example_contains_all_required_keys():
@@ -42,5 +46,5 @@ def test_load_env_reports_missing_value(tmp_path):
 
 def test_load_company_reports_missing_field(tmp_path):
     (tmp_path / "company.yaml").write_text('name: "Test GmbH"\n', encoding="utf-8")
-    with pytest.raises(ConfigError, match="currency"):
+    with pytest.raises(ConfigError, match="valid_from"):
         load_company(tmp_path)

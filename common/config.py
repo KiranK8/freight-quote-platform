@@ -35,15 +35,13 @@ REQUIRED_ENV_KEYS = (
 
 # Dotted keys point into nested YAML sections, e.g. "address.city".
 REQUIRED_COMPANY_KEYS = (
+    "valid_from",
     "name",
     "address.street",
     "address.postal_code",
     "address.city",
     "address.country",
     "vat_id",
-    "currency",
-    "default_vat_rate",
-    "quote_validity_days",
     "contact_email",
     "logo_path",
 )

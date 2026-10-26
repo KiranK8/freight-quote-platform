@@ -1,0 +1,17 @@
+charge_code,name_de,name_en,category,vat_applicable,sort_order,is_active
+BASE_FREIGHT,Grundfracht,Base freight,FREIGHT,true,10,true
+MIN_CHARGE,Mindestfracht,Minimum charge,FREIGHT,true,20,true
+DISCOUNT,Rabatt,Discount,DISCOUNT,true,30,true
+DIESEL,Dieselzuschlag,Diesel surcharge,SURCHARGE,true,40,true
+TOLL,Mautzuschlag,Toll surcharge,SURCHARGE,true,50,true
+ADR,Gefahrgutzuschlag,Dangerous goods surcharge,SURCHARGE,true,60,true
+ISLAND,Inselzuschlag,Island surcharge,SURCHARGE,true,70,true
+AVIS,Avisierung,Delivery notification,ACCESSORIAL,true,80,true
+TAIL_LIFT_PICKUP,Hebebühne Abholung,Tail lift at pickup,ACCESSORIAL,true,90,true
+TAIL_LIFT_DELIVERY,Hebebühne Zustellung,Tail lift at delivery,ACCESSORIAL,true,100,true
+PALLET_EXCHANGE,Palettentausch,Pallet exchange,ACCESSORIAL,true,110,true
+EXPRESS,Expresszuschlag,Express surcharge,ACCESSORIAL,true,120,true
+FIXED_DAY,Fixtermin (Tag),Fixed delivery day,ACCESSORIAL,true,130,true
+FIXED_TIME,Fixtermin (Uhrzeit),Fixed delivery time,ACCESSORIAL,true,140,true
+WAITING_TIME,Wartezeit,Waiting time,ACCESSORIAL,true,150,true
+INSURANCE,Warenversicherung,Cargo insurance,INSURANCE,true,160,true

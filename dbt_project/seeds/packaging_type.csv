@@ -1,0 +1,8 @@
+code,name_de,name_en,length_cm,width_cm,max_height_cm,tare_kg,default_stackable,counts_as_pallet
+EUP,Europalette,Euro pallet,120,80,220,25,false,true
+HALF_PAL,Halbpalette,Half pallet,80,60,220,10,false,true
+IND_PAL,Industriepalette,Industrial pallet,120,100,220,30,false,true
+GITTERBOX,Gitterboxpalette,Mesh box pallet,124,83,97,85,true,true
+ONE_WAY,Einwegpalette,One-way pallet,120,80,220,15,false,true
+CARTON,Karton,Carton,,,,,true,false
+OTHER,Sonstiges Packstück,Other package,,,,,false,false

@@ -26,11 +26,18 @@ updated documentation, including study notes in `docs/learning/`.
   identical row counts. ✅ done
 
 ## Phase 3: Business rules and seeds
-- **Goal:** all pricing rules stored as data, not code.
-- **Deliverables:** YAML/CSV seeds for rate cards, surcharges (diesel floater, toll,
-  Avis, tail-lift, ADR, pallet exchange), volumetric and loading metre factors, margin,
-  VAT and rounding rules; tables in `ref`.
-- **Done when:** the rules are loaded into the database and validated by tests.
+- **Goal:** all business rules and reference lists stored as data, not code, with
+  history and a visible status (assumption or confirmed).
+- **Deliverables:** migrations V009 (rule tables, status, `ref.v_rules_current`) and
+  V010 (repeatable config loads); `config/business_rules.yaml`, `company.yaml`,
+  `quote_terms.yaml`; Pydantic validation (`common/rules_schema.py`); loader
+  `scripts/load_business_rules.py` (diff, dry run, history protection, one transaction,
+  load log); dbt project with seeds `charge_type`, `charge_alias`, `packaging_type`,
+  `packaging_alias`, `service_level` and dbt tests; unit and database tests; documents
+  `business_rules.md`, `how_to_change_a_rule.md`, `open_questions.md`.
+  Prices themselves (tariffs, diesel floater, toll) follow in phase 6.
+- **Done when:** the rules load idempotently, changes to versions in use are refused,
+  `pytest`, `dbt test` and ruff pass. ✅ done
 
 ## Phase 4: Postcodes, zones, distances
 - **Goal:** every German PLZ mapped to a zone and distances between regions available.

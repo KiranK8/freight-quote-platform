@@ -1,0 +1,64 @@
+raw_name,normalized_name,charge_code,language
+Frachtkosten,frachtkosten,BASE_FREIGHT,de
+Grundfracht,grundfracht,BASE_FREIGHT,de
+Fracht,fracht,BASE_FREIGHT,de
+Frachtpreis,frachtpreis,BASE_FREIGHT,de
+Base freight,base freight,BASE_FREIGHT,en
+Freight,freight,BASE_FREIGHT,en
+Freight charge,freight charge,BASE_FREIGHT,en
+Rabatt,rabatt,DISCOUNT,de
+Nachlass,nachlass,DISCOUNT,de
+Kundenrabatt,kundenrabatt,DISCOUNT,de
+Discount,discount,DISCOUNT,en
+Mindestfracht,mindestfracht,MIN_CHARGE,de
+Mindestpreis,mindestpreis,MIN_CHARGE,de
+Minimum charge,minimum charge,MIN_CHARGE,en
+Dieselzuschlag,dieselzuschlag,DIESEL,de
+Dieselfloater,dieselfloater,DIESEL,de
+Treibstoffzuschlag,treibstoffzuschlag,DIESEL,de
+Kraftstoffzuschlag,kraftstoffzuschlag,DIESEL,de
+Fuel surcharge,fuel surcharge,DIESEL,en
+Diesel surcharge,diesel surcharge,DIESEL,en
+Maut,maut,TOLL,de
+Mautzuschlag,mautzuschlag,TOLL,de
+Lkw-Maut,lkw-maut,TOLL,de
+Toll,toll,TOLL,en
+Toll surcharge,toll surcharge,TOLL,en
+Avisierung,avisierung,AVIS,de
+Telefonavis,telefonavis,AVIS,de
+Avis,avis,AVIS,de
+Delivery notification,delivery notification,AVIS,en
+Hebebühne Abholung,hebebühne abholung,TAIL_LIFT_PICKUP,de
+Ladebordwand Abholung,ladebordwand abholung,TAIL_LIFT_PICKUP,de
+Tail lift pickup,tail lift pickup,TAIL_LIFT_PICKUP,en
+Hebebühne,hebebühne,TAIL_LIFT_DELIVERY,de
+Ladebordwand,ladebordwand,TAIL_LIFT_DELIVERY,de
+Hebebühne Zustellung,hebebühne zustellung,TAIL_LIFT_DELIVERY,de
+Tail lift,tail lift,TAIL_LIFT_DELIVERY,en
+Tail lift delivery,tail lift delivery,TAIL_LIFT_DELIVERY,en
+Palettentausch,palettentausch,PALLET_EXCHANGE,de
+Tauschpaletten,tauschpaletten,PALLET_EXCHANGE,de
+Pallet exchange,pallet exchange,PALLET_EXCHANGE,en
+Gefahrgutzuschlag,gefahrgutzuschlag,ADR,de
+Gefahrgut,gefahrgut,ADR,de
+ADR,adr,ADR,en
+Dangerous goods surcharge,dangerous goods surcharge,ADR,en
+Inselzuschlag,inselzuschlag,ISLAND,de
+Island surcharge,island surcharge,ISLAND,en
+Versicherung,versicherung,INSURANCE,de
+Warenversicherung,warenversicherung,INSURANCE,de
+Transportversicherung,transportversicherung,INSURANCE,de
+Insurance,insurance,INSURANCE,en
+Cargo insurance,cargo insurance,INSURANCE,en
+Fixtermin,fixtermin,FIXED_DAY,de
+Termin,termin,FIXED_DAY,de
+Fixed day delivery,fixed day delivery,FIXED_DAY,en
+Fixzeit,fixzeit,FIXED_TIME,de
+Zeitfenster,zeitfenster,FIXED_TIME,de
+Fixed time delivery,fixed time delivery,FIXED_TIME,en
+Express,express,EXPRESS,de
+Expresszuschlag,expresszuschlag,EXPRESS,de
+Express surcharge,express surcharge,EXPRESS,en
+Wartezeit,wartezeit,WAITING_TIME,de
+Standgeld,standgeld,WAITING_TIME,de
+Waiting time,waiting time,WAITING_TIME,en
