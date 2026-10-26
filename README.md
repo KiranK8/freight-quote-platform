@@ -41,7 +41,7 @@ Details: [docs/architecture.md](docs/architecture.md)
 | Area | Technology | Licence |
 |---|---|---|
 | Language | Python 3.12 | open source |
-| Database | PostgreSQL 16 | open source |
+| Database | PostgreSQL 16 (Docker image `postgres:16.15-bookworm`), driver psycopg 3 | open source |
 | Transformations | dbt Core | open source |
 | Scheduling | Apache Airflow | open source |
 | API | FastAPI | open source |
@@ -56,7 +56,7 @@ Details: [docs/architecture.md](docs/architecture.md)
 | Phase | Topic | Status |
 |---|---|---|
 | 1 | Project foundation | ✅ done |
-| 2 | Database (PostgreSQL in Docker, schemas) | planned |
+| 2 | Database (PostgreSQL in Docker, schemas, roles, core tables) | ✅ done |
 | 3 | Business rules and seeds | planned |
 | 4 | Postcodes, zones, distances | planned |
 | 5 | Synthetic data | planned |
@@ -91,20 +91,65 @@ python -m pip install --upgrade pip
 pip install -r requirements-dev.txt
 
 # 3. Create the local environment file and fill in real values
+#    (one strong password per database user)
 Copy-Item .env.example .env
 
-# 4. Run the checks
+# 4. Start the database, create the structure and the login users
+docker compose up -d
+python scripts\migrate.py
+python scripts\create_db_users.py
+
+# 5. Run the checks
 ruff check .
 pytest
 ```
 If activation fails with "running scripts is disabled", run once:
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
+## Database
+PostgreSQL runs in Docker as container `freight-db`, reachable only from this computer
+on `127.0.0.1:5432` (port from `.env`). Data lives in the Docker volume `freight_pgdata`.
+
+| Task | Command |
+|---|---|
+| Start / status / log | `docker compose up -d` · `docker compose ps` · `docker compose logs db --tail 50` |
+| Stop / start again (data kept) | `docker compose stop` · `docker compose start` |
+| Migration status / apply | `python scripts\migrate.py --status` · `python scripts\migrate.py` |
+| Create or update login users | `python scripts\create_db_users.py` |
+| Database tests | `pytest -m db -v` |
+| Backup / restore test | `.\scripts\backup_db.ps1` · `.\scripts\restore_db.ps1` |
+| Delete everything and start fresh | `.\scripts\reset_db.ps1` (asks you to type RESET, backs up first) |
+| SQL console | `docker exec -it freight-db psql -U <admin user> -d freight` |
+
+**Structure changes** are made only through new files in `sql/migrations/`
+(`V###__name.sql`); an applied migration is never edited.
+
+**DBeaver**: new PostgreSQL connection with host `127.0.0.1` (not `localhost`, which
+is slow on Windows), port `5432`, database `freight`, the admin user and password from
+`.env`; allow the driver download. Column descriptions appear under Properties → Columns,
+the ER diagram via right-click on a schema → View Diagram.
+
+**Database users** (least privilege, details in [docs/decisions.md](docs/decisions.md)):
+
+| Login user | Group role | May |
+|---|---|---|
+| `ingest_writer` | `role_ingest` | insert and read `bronze`, write `ops.load_log` |
+| `dbt_runner` | `role_transform` | read `bronze`, build `silver`, `ref`, `gold` |
+| `api_user` | `role_api` | read `ref`, read and write `quote` and `app` |
+| `report_reader` | `role_report` | read `gold` only |
+
+Design and diagrams: [docs/data_dictionary.md](docs/data_dictionary.md),
+[docs/data_model.md](docs/data_model.md), daily operation and troubleshooting:
+[docs/runbook.md](docs/runbook.md).
+
+![ER diagram of schema quote](docs/images/erd_quote.png)
+
 ## Folder overview
 | Folder | Content | Phase |
 |---|---|---|
 | `config/` | company data and business settings (YAML) | 1, 3 |
-| `sql/init/` | database initialisation scripts | 2 |
+| `sql/migrations/` | versioned database migrations (`V###__name.sql`) | 2+ |
+| `backups/` | database backups (not in Git) | 2+ |
 | `data/` | local raw and processed data (not in Git) | 4-6 |
 | `data_generator/` | synthetic data generator | 5 |
 | `ground_truth/` | hand-checked reference quotes | 8 |
@@ -118,7 +163,7 @@ If activation fails with "running scripts is disabled", run once:
 | `quotes/` | created PDF and Excel quotes (not in Git) | 11 |
 | `scripts/` | helper scripts | 1+ |
 | `tests/` | automated tests | 1+ |
-| `docs/` | architecture, phases, glossary, decisions, study notes | 1+ |
+| `docs/` | architecture, phases, glossary, decisions, data dictionary, runbook, study notes | 1+ |
 
 ## Conventions
 - **Money** is always `Decimal`, rounded half-up (`ROUND_HALF_UP`) to cents. Never `float`.
@@ -128,5 +173,8 @@ If activation fails with "running scripts is disabled", run once:
 - **Loads are idempotent.** Running a load twice gives the same result.
 - **No secrets in code.** Passwords live only in `.env`; `.env.example` holds placeholders.
 - **Line endings** are LF (CRLF only for `.ps1`, `.bat`, `.cmd`), enforced by `.gitattributes`.
+- **Database structure** changes only through new migration files; every table has one
+  owner (migrations, dbt seeds or dbt models).
+- **Validity periods** include the start day and exclude the end day (`[valid_from, valid_to)`).
 - **Code style**: ruff, line length 100. Tests with pytest.
 - **Every change** comes with a way to verify it.

@@ -13,12 +13,17 @@ updated documentation, including study notes in `docs/learning/`.
   tracked, and the repository is pushed to GitHub.
 
 ## Phase 2: Database
-- **Goal:** PostgreSQL running locally in Docker with all schemas.
-- **Deliverables:** `docker-compose.yml`, init scripts in `sql/init/` for the database,
-  roles and the schemas `bronze`, `silver`, `ref`, `quote`, `app`, `gold`, `ops`;
-  connection test from Python.
-- **Done when:** `docker compose up` starts the database and a test confirms that all
-  seven schemas exist.
+- **Goal:** PostgreSQL running locally in Docker with all schemas, roles and the
+  migration-owned tables.
+- **Deliverables:** `docker-compose.yml`; data dictionary and ER diagrams; migration
+  runner `scripts/migrate.py` with migrations `sql/migrations/V001`-`V008` (extensions,
+  the schemas `bronze`, `silver`, `ref`, `quote`, `app`, `gold`, `ops`, group roles and
+  privileges, ops/bronze/ref settings/app/quote tables, indexes); login users via
+  `scripts/create_db_users.py`; database integration tests; backup, restore-test and
+  reset scripts; runbook.
+- **Done when:** `docker compose up -d` starts a healthy database, `migrate.py` applies
+  all migrations exactly once, `pytest -m db` passes, and a backup restores with
+  identical row counts. ✅ done
 
 ## Phase 3: Business rules and seeds
 - **Goal:** all pricing rules stored as data, not code.

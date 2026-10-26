@@ -1,5 +1,6 @@
 # sql
 
-Plain SQL scripts for the PostgreSQL database.
+Plain SQL for the PostgreSQL database.
 
-- Phase 2: database setup scripts in `init/`
+- `migrations/`: versioned migrations applied by `scripts/migrate.py` (phase 2 onwards)
+- `init/`: not used (see its README)

@@ -25,6 +25,9 @@ data/processed/*
 quotes/*
 !quotes/README.md
 
+# --- Database backups (contain all data) -----------------------------------------
+backups/
+
 # --- Logs ------------------------------------------------------------------------
 logs/
 *.log

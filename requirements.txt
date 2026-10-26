@@ -1,3 +1,4 @@
 # Runtime dependencies (pinned). Later phases add packages here.
 python-dotenv==1.2.4
 PyYAML==6.0.3
+psycopg[binary]==3.3.6

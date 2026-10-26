@@ -1,0 +1,36 @@
+# Local infrastructure. Values come from .env (see .env.example).
+# Start: docker compose up -d     Stop: docker compose stop
+
+name: freight-quote-platform
+
+services:
+  db:
+    # Pinned to an exact version: upgrades are a deliberate change of this line.
+    image: postgres:16.15-bookworm
+    container_name: freight-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER missing in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD missing in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB missing in .env}
+      # UTF-8 database with German sorting rules (umlauts sort correctly).
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale-provider=icu --icu-locale=de-DE"
+      TZ: Europe/Berlin
+      PGTZ: Europe/Berlin
+    ports:
+      # Bound to 127.0.0.1: reachable only from this computer, not from the network.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - freight_pgdata:/var/lib/postgresql/data
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  freight_pgdata:
+    # Fixed name, so the volume is not prefixed with the project name.
+    name: freight_pgdata

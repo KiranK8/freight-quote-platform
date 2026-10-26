@@ -19,3 +19,8 @@ select = ["E", "W", "F", "I", "UP", "B"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+# Unknown markers are errors, so a typo in a marker name cannot silently skip tests.
+addopts = "--strict-markers"
+markers = [
+    "db: needs the running PostgreSQL database (docker compose up -d); run with: pytest -m db",
+]
