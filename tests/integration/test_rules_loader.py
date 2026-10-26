@@ -194,6 +194,7 @@ def test_current_rules_view_has_one_row_per_code(admin_db):
         "vat_rate",
         "history_rule",
         "quote_settings",
+        "zone_band",
     }
 
 

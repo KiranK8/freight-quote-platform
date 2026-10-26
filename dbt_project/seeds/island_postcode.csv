@@ -1,0 +1,41 @@
+plz,island,sea,connection,surcharge_applies,value_status,note
+25980,Sylt,NORTH,FERRY,true,ASSUMPTION,Westerland Rantum Sylt-Ost; rail car shuttle treated as ferry
+25992,Sylt,NORTH,FERRY,true,ASSUMPTION,List; rail car shuttle treated as ferry
+25996,Sylt,NORTH,FERRY,true,ASSUMPTION,Wenningstedt; rail car shuttle treated as ferry
+25997,Sylt,NORTH,FERRY,true,ASSUMPTION,Hörnum; rail car shuttle treated as ferry
+25999,Sylt,NORTH,FERRY,true,ASSUMPTION,Kampen; rail car shuttle treated as ferry
+25938,Föhr,NORTH,FERRY,true,ASSUMPTION,Wyk auf Föhr and 11 villages
+25946,Amrum,NORTH,FERRY,true,ASSUMPTION,Nebel Norddorf Wittdün
+25849,Pellworm,NORTH,FERRY,true,ASSUMPTION,
+27498,Helgoland,NORTH,FERRY,true,ASSUMPTION,
+27499,Neuwerk,NORTH,FERRY,true,ASSUMPTION,Part of Hamburg; ferry or tidal flats
+26548,Norderney,NORTH,FERRY,true,ASSUMPTION,
+26571,Juist,NORTH,FERRY,true,ASSUMPTION,
+26757,Borkum,NORTH,FERRY,true,ASSUMPTION,
+26465,Langeoog,NORTH,FERRY,true,ASSUMPTION,
+26474,Spiekeroog,NORTH,FERRY,true,ASSUMPTION,
+26486,Wangerooge,NORTH,FERRY,true,ASSUMPTION,
+26579,Baltrum,NORTH,FERRY,true,ASSUMPTION,
+25859,Hallig Hooge,NORTH,FERRY,true,ASSUMPTION,Halligen
+25863,Hallig Langeneß,NORTH,FERRY,true,ASSUMPTION,Halligen
+25869,Hallig Gröde,NORTH,FERRY,true,ASSUMPTION,Halligen
+18565,Hiddensee,BALTIC,FERRY,true,ASSUMPTION,
+23769,Fehmarn,BALTIC,BRIDGE,false,ASSUMPTION,Fehmarnsund bridge
+18528,Rügen,BALTIC,BRIDGE,false,ASSUMPTION,Bergen auf Rügen; Rügendamm and Rügenbrücke (dam and bridge)
+18546,Rügen,BALTIC,BRIDGE,false,ASSUMPTION,Sassnitz; Rügendamm and Rügenbrücke (dam and bridge)
+18551,Rügen,BALTIC,BRIDGE,false,ASSUMPTION,Glowe Lohme Sagard; Rügendamm and Rügenbrücke (dam and bridge)
+18556,Rügen,BALTIC,BRIDGE,false,ASSUMPTION,Altenkirchen Dranske Wiek; Rügendamm and Rügenbrücke (dam and bridge)
+18569,Rügen,BALTIC,BRIDGE,false,ASSUMPTION,Gingst Schaprode Ummanz; added after checking GeoNames place names
+18573,Rügen,BALTIC,BRIDGE,false,ASSUMPTION,Altefähr Rambin Samtens; Rügendamm and Rügenbrücke (dam and bridge)
+18574,Rügen,BALTIC,BRIDGE,false,ASSUMPTION,Garz Gustow Poseritz; Rügendamm and Rügenbrücke (dam and bridge)
+18581,Rügen,BALTIC,BRIDGE,false,ASSUMPTION,Putbus; Rügendamm and Rügenbrücke (dam and bridge)
+18586,Rügen,BALTIC,BRIDGE,false,ASSUMPTION,Baabe Göhren Sellin; Rügendamm and Rügenbrücke (dam and bridge)
+18609,Rügen,BALTIC,BRIDGE,false,ASSUMPTION,Binz; Rügendamm and Rügenbrücke (dam and bridge)
+17406,Usedom,BALTIC,BRIDGE,false,ASSUMPTION,Usedom Stolpe Rankwitz
+17419,Usedom,BALTIC,BRIDGE,false,ASSUMPTION,Ahlbeck Garz Kamminke Zirchow
+17424,Usedom,BALTIC,BRIDGE,false,ASSUMPTION,Heringsdorf
+17429,Usedom,BALTIC,BRIDGE,false,ASSUMPTION,Bansin Benz Pudagla
+17449,Usedom,BALTIC,BRIDGE,false,ASSUMPTION,Karlshagen Peenemünde Trassenheide
+17454,Usedom,BALTIC,BRIDGE,false,ASSUMPTION,Zinnowitz
+17459,Usedom,BALTIC,BRIDGE,false,ASSUMPTION,Koserow Loddin Ückeritz Zempin
+23999,Poel,BALTIC,DAM,false,ASSUMPTION,Insel Poel; dam

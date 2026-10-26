@@ -40,9 +40,17 @@ updated documentation, including study notes in `docs/learning/`.
   `pytest`, `dbt test` and ruff pass. ✅ done
 
 ## Phase 4: Postcodes, zones, distances
-- **Goal:** every German PLZ mapped to a zone and distances between regions available.
-- **Deliverables:** postcode reference data, zone mapping, distance matrix, loaders.
-- **Done when:** any pair of valid PLZ returns a zone pair and a distance.
+- **Goal:** every German postcode located, distances between postcodes and the tariff
+  zone of every shipment available.
+- **Deliverables:** GeoNames download and loader into `bronze.raw_postal_code`; first dbt
+  models (`silver.postal_code_place`, `ref.postal_code`, `ref.plz_area_centroid`,
+  `ref.depot_coverage`); seeds `depot`, `depot_catchment`, `island_postcode`,
+  `tariff_zone_map` (generated); rules `DETOUR_FACTOR`, `MIN_DISTANCE_KM`, zone bands
+  (V011); `pricing_engine/geo.py` (normalize, lookup with fallback, distance with cache,
+  zone by the relation rule); tests, plausibility report, zone map picture,
+  `docs/geography.md`.
+- **Done when:** any pair of valid postcodes returns a distance and a zone (20457 ->
+  80331 = 764 km, zone 7), `pytest` and `dbt build` pass. ✅ done
 
 ## Phase 5: Synthetic data
 - **Goal:** realistic test data without real customer information.

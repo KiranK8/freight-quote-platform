@@ -1,0 +1,69 @@
+version: 2
+
+models:
+  - name: postal_code_place
+    description: >
+      One typed row per GeoNames row (a place or city district within a postcode), from
+      the latest load of bronze.raw_postal_code. Empty strings become NULL.
+    columns:
+      - name: plz
+        description: Postcode
+        data_tests: [not_null]
+      - name: place
+        description: Place or district name
+        data_tests: [not_null]
+      - name: state
+        description: >
+          Federal state (Bundesland); empty for 87491 Jungholz, an Austrian village with a
+          German postcode (warning only, see docs/open_questions.md)
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: state_code
+        description: Federal state code, e.g. HH, BY
+      - name: district
+        description: Administrative district (Regierungsbezirk), may be empty
+      - name: county
+        description: County or independent city (Kreis)
+      - name: county_code
+        description: County code
+      - name: lat
+        description: Latitude in degrees (WGS84)
+        data_tests: [not_null]
+      - name: lon
+        description: Longitude in degrees (WGS84)
+        data_tests: [not_null]
+      - name: accuracy
+        description: GeoNames accuracy of the coordinates (1 estimated, 4 place, 6 centroid; empty unknown)
+      - name: source_row
+        description: Row number in the source file
+        data_tests: [not_null]
+      - name: load_id
+        description: Load the row comes from (ops.load_log)
+        data_tests: [not_null]
+
+  - name: postal_code_located
+    description: >
+      One row per postcode that has at least one located place (GeoNames place with a
+      coordinate accuracy). Names, centroid and main city come only from located places,
+      so organisation names of large customer postcodes cannot appear (decision 39).
+    columns:
+      - name: plz
+        description: Postcode
+        data_tests: [unique, not_null]
+      - name: primary_city
+        description: Located place name that starts the most other names, else the first listed
+        data_tests: [not_null]
+      - name: all_places
+        description: Names of the located places, sorted
+      - name: lat
+        description: Latitude of the centroid of the located places
+        data_tests: [not_null]
+      - name: lon
+        description: Longitude of the centroid of the located places
+        data_tests: [not_null]
+      - name: accuracy
+        description: Lowest GeoNames accuracy among the located places
+      - name: place_count
+        description: Number of located places

@@ -60,6 +60,33 @@ project root with the virtual environment active (`.venv\Scripts\Activate.ps1`).
 
 Changing a rule: [how_to_change_a_rule.md](how_to_change_a_rule.md).
 
+## Geography
+
+| Task | Command |
+|---|---|
+| Load the newest GeoNames download | `python -m ingestion.loaders.geonames` (or give the zip path) |
+| Rebuild postcodes and areas, run all dbt tests | `.\scripts\dbt.ps1 build` |
+| Postcode areas that do not exist | `.\scripts\dbt.ps1 show --select missing_plz2_areas` |
+| Show the zone map | `python scripts\generate_zone_map.py --check` |
+| Distance plausibility | `python scripts\geo_plausibility_report.py` |
+| Redraw the zone map picture | `python scripts\plot_zone_map.py` |
+
+### Refresh GeoNames (quarterly)
+1. Download https://download.geonames.org/export/zip/DE.zip to
+   `data\raw\geonames\<YYYY-MM-DD>\DE.zip` (browser or `curl -L --fail -o ...`).
+2. `.\scripts\backup_db.ps1`
+3. `python -m ingestion.loaders.geonames` (an unchanged file is skipped).
+4. `.\scripts\dbt.ps1 build`: silver and ref are rebuilt from the latest load; review
+   warnings (e.g. postcodes without state) and test failures.
+5. Compare: number of postcodes, new or removed postcodes, island postcodes still present.
+6. The distance cache is refreshed automatically after a GeoNames reload: `dbt build`
+   updates `ref.postal_code_source` to the new load, and every cached distance from an
+   older load is recomputed and overwritten on its next use (decision 38). No manual step.
+7. If `assert_zone_map_matches_calculation` warns, areas would move between zones.
+   Regenerate the zone map **only if the business agrees** (it changes prices):
+   `python scripts\generate_zone_map.py`, review `git diff`, then
+   `.\scripts\dbt.ps1 seed --select tariff_zone_map`.
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
@@ -87,6 +114,14 @@ Changing a rule: [how_to_change_a_rule.md](how_to_change_a_rule.md).
 | Seed tables in a schema like `silver_ref` | macro `generate_schema_name` missing | restore `dbt_project/macros/generate_schema_name.sql` |
 | `api_user`: permission denied on a dbt table | table created without the `role_transform` session role | check `SELECT tableowner FROM pg_tables WHERE schemaname = 'ref'`; must be `role_transform` |
 | Umlauts shown as `?` or `Ã¼` | CSV saved by Excel, or console code page | edit CSVs in VS Code (UTF-8); console display does not affect the data |
+| GeoNames download fails | proxy or firewall | open the URL in the browser and save the file to `data\raw\geonames\<date>\DE.zip` |
+| GeoNames loader: "do not have 12 columns" | file format changed | check `readme.txt` in the zip; adjust the loader before loading |
+| GeoNames loader: "Skipped: already loaded" | same file hash as an earlier load | expected; download a newer file to refresh |
+| dbt build: tests on postcodes fail, later models SKIP | bad or unexpected source data | read the failing test's rows (`dbt show` or psql), fix the rule or document the case |
+| dbt warning `not_null_postal_code_state` (1 row) | 87491 Jungholz (Austrian village, German postcode) | known, see docs/open_questions.md |
+| `UnknownPostcode` for a real postcode | postcode area missing in GeoNames | check the download date; new areas appear after a refresh |
+| `permission denied for table distance_cache` (DELETE) | api_user may read, insert and update, not delete | not needed: stale rows are overwritten automatically; delete as admin only to clean up |
+| `ref.postal_code_source names no postcode load` | dbt models not built after a load | `.\scripts\dbt.ps1 build` |
 
 ## Safety rules
 - `docker compose down -v` deletes all database data. Use `reset_db.ps1` instead; it asks

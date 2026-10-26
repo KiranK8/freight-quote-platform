@@ -81,6 +81,24 @@ conversion_rules:
         value: 0.5
         status: ASSUMPTION
         source_note: Two layers per floor space; to be confirmed by operations
+  DETOUR_FACTOR:
+    unit: factor
+    description: Road km = straight-line km between postcode centroids x this factor
+    versions:
+      - valid_from: 2026-01-01
+        valid_to: null
+        value: 1.25
+        status: ASSUMPTION
+        source_note: Typical ratio road/straight line in Germany; to be confirmed by pricing
+  MIN_DISTANCE_KM:
+    unit: km
+    description: Smallest distance charged, for the same or neighbouring postcodes
+    versions:
+      - valid_from: 2026-01-01
+        valid_to: null
+        value: 5
+        status: ASSUMPTION
+        source_note: Working value; to be confirmed by pricing
 
 # ---------------------------------------------------------------------------
 # Limits deciding the service type. The engine tries priority 1 first and takes the
@@ -167,6 +185,27 @@ vat_rates:
         source_note: "Standard rate 19 % again from 01.01.2021 (para. 12 (1) UStG)"
 
 # ---------------------------------------------------------------------------
+# Tariff zones by road km. A band covers over km_from up to and including km_to:
+# (km_from, km_to]. Distances are whole km, so zone 1 = 0-100 km, zone 2 = 101-200 km.
+# The last band has no upper limit (km_to: null). Zone numbers start at 1 and increase.
+zone_bands:
+  STANDARD:
+    versions:
+      - valid_from: 2026-01-01
+        valid_to: null
+        status: ASSUMPTION
+        source_note: Working zone bands of the standard tariff; to be confirmed by pricing
+        bands:
+          - {zone: 1, km_from: 0, km_to: 100}
+          - {zone: 2, km_from: 100, km_to: 200}
+          - {zone: 3, km_from: 200, km_to: 300}
+          - {zone: 4, km_from: 300, km_to: 400}
+          - {zone: 5, km_from: 400, km_to: 500}
+          - {zone: 6, km_from: 500, km_to: 650}
+          - {zone: 7, km_from: 650, km_to: 800}
+          - {zone: 8, km_from: 800, km_to: null}
+
+# ---------------------------------------------------------------------------
 # General quote settings (no validity periods; a change applies from the next load).
 quote_settings:
   validity_days:
@@ -214,7 +253,10 @@ history_rules:
       high_percentile: 90
       compare_measure: NET_BASE_PER_100KG
       status: ASSUMPTION
-      source_note: Working values; to be confirmed by pricing
+      source_note: >-
+        Working values; to be confirmed by pricing. PART_LOAD bands 0-8, 8-10, 10-11 ldm
+        decided by the project owner on 2026-10-26 (a part load can be under 6 ldm when it
+        is over 3000 kg)
       weight_bands:
         GROUPAGE:
           measure: KG

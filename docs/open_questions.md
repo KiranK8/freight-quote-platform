@@ -19,7 +19,6 @@ Current list of values and their status in the database:
 | `TRUCK_LDM`, `TRUCK_MAX_KG` (with operations) | 13.6 ldm, 24,000 kg | Standard trailer and payload? |
 | Service type limits | GROUPAGE 3,000 kg / 6 ldm; PART_LOAD 15,000 kg / 11 ldm; FTL 24,000 kg / 13.6 ldm | Limits between groupage, part load and FTL? |
 | History rule | 12 months, min 5 shipments, p10/p90, base per 100 kg | Comparison settings for the price check? |
-| PART_LOAD history bands | 0-8, 8-10, 10-11 ldm | First band from 0 (planned 6-8) so heavy short part loads have a band - agreed? |
 | Charge alias "Hebebühne", "Ladebordwand", "Tail lift" | TAIL_LIFT_DELIVERY | Without detail, count as delivery tail lift? |
 | Packaging alias "Colli" | CARTON | Treat a "Colli" as a carton? |
 | Packaging max height and tare (with operations) | 220 cm; EUP 25 kg, HALF_PAL 10, IND_PAL 30, GITTERBOX 85 (97 cm), ONE_WAY 15 | Correct for our network? |
@@ -48,10 +47,38 @@ Current list of values and their status in the database:
 | `validity_days` | 14 | How long quotes are valid? |
 | `auto_quote_enabled` | true | Show prices automatically when inside the policy? |
 | `guest_price_mode` | STANDARD_TARIFF_ONLY | What do visitors without customer account see? |
-| Company data | placeholder "Muster Logistik GmbH", empty phone, bank, website | Real company data before going live. |
+| Company data | placeholder company in `config/company.yaml`, empty phone, bank, website | Real company data before going live. |
 
 ## Technical decisions for later
 
 | Item | Current state | Question |
 |---|---|---|
 | dbt generation | dbt Core 1.12.6 (v1 line); dbt announces a separate "v2" | Evaluate v2 (features, licence, migration effort) before phase 6 or 12. |
+
+## Geography (phase 4)
+
+| Item | Current value | Question | Who |
+|---|---|---|---|
+| `DETOUR_FACTOR` | 1.25 | Plausibility report: 0.99-1.09 x real road km; too high where a straight motorway exists. Keep, adjust, or plan real routing (OSRM)? | Pricing |
+| `MIN_DISTANCE_KM` | 5 km | Smallest distance charged? | Pricing |
+| Zone bands STANDARD | 0-100, 101-200, ..., 651-800, over 800 km | Are these the bands of our price list? | Pricing |
+| Depot catchment HAM | PLZ2 20-25 | Which areas does the depot serve directly (affects the zone rule)? | Operations via pricing |
+| Island list | 40 postcodes; 18569 (Rügen west) added after checking; Rügen recorded as BRIDGE | Complete? Surcharge only for ferry islands? | Operations via pricing |
+| Postcode 17440 | not in the island list | Mixed postcode: Krummin, Lütow, Sauzin, Zemitz are on Usedom, Lassan and Kröslin on the mainland. How to treat? | Operations |
+| PO-box and large customer postcodes | 2,642 postcodes have no located place (most are large customers, some ordinary, e.g. 24159 Kiel); they use the area centre with `location_accuracy` PLZ3/PLZ2_CENTROID and carry no names of their own (decision 39) | Freight cannot be delivered to a PO box: should these postcodes be refused, or reviewed like other fallback locations? A reliable list would be needed to tell them apart. | Pricing, operations |
+| Main city of multi-village postcodes | first listed place (25938 -> Nieblum, not Wyk auf Föhr) | Is the city shown on quotes important enough to maintain manually? | Pricing |
+| Fallback locations | PLZ3/PLZ2 area centroid with accuracy flag | Should quotes with a fallback location always go to review? (planned for phase 7) | Pricing |
+
+## For phase 7 (pricing engine)
+
+| Item | Proposal to decide in phase 7 |
+|---|---|
+| Review rule for postcode locations | Refine "fallback location -> review" to: `location_accuracy` **PLZ2_CENTROID: always review**; **PLZ3_CENTROID: review only if the shipment's road km is within 15 km of a zone band edge** (the area centre could put it in the neighbouring zone); **`review_required`: always review** (e.g. 87491). To be decided in phase 7. |
+
+## Decided (kept for reference)
+
+| Item | Decision | Date |
+|---|---|---|
+| PART_LOAD history bands | 0-8, 8-10, 10-11 ldm: a part load can be under 6 ldm when it is over 3000 kg (recorded in the `source_note` of `HIST_2026`) | 2026-10-26 |
+| 87491 Jungholz | Out of scope for automatic quotes, always manual review (seed `ref.postcode_exception`, decision 40; the check follows in phase 7). Whether and on which terms we deliver stays a case-by-case review (customs, VAT). | 2026-10-26 |
+| `ref.distance_cache.road_km` | Kept as informational, computed at the time (V012, decision 38) | 2026-10-26 |

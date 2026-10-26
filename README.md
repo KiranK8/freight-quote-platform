@@ -6,8 +6,8 @@ quote, downloadable as PDF and Excel. Behind the website sits a small data platf
 that prepares reference data (postcodes, zones, distances, tariffs, surcharges) and
 feeds reporting.
 
-The company used in all documents is the placeholder **Muster Logistik GmbH**
-(defined in `config/company.yaml`).
+The company used in all documents is a placeholder whose name and data are defined
+only in `config/company.yaml`.
 
 ## What the system does
 1. A customer enters a freight request (RFQ): pickup and delivery postcode, goods,
@@ -59,7 +59,7 @@ Details: [docs/architecture.md](docs/architecture.md)
 | 1 | Project foundation | ✅ done |
 | 2 | Database (PostgreSQL in Docker, schemas, roles, core tables) | ✅ done |
 | 3 | Business rules and reference lists (YAML, loader, dbt seeds) | ✅ done |
-| 4 | Postcodes, zones, distances | planned |
+| 4 | Postcodes, zones, distances (GeoNames, zone map, geo module) | ✅ done |
 | 5 | Synthetic data | planned |
 | 6 | Ingestion and dbt | planned |
 | 7 | Pricing engine | planned |
@@ -100,9 +100,12 @@ docker compose up -d
 python scripts\migrate.py
 python scripts\create_db_users.py
 
-# 5. Load the business rules and the reference lists
+# 5. Load the business rules, the postcodes and build the reference data
 python scripts\load_business_rules.py
-.\scripts\dbt.ps1 seed
+#    download https://download.geonames.org/export/zip/DE.zip
+#    to data\raw\geonames\<YYYY-MM-DD>\DE.zip, then:
+python -m ingestion.loaders.geonames
+.\scripts\dbt.ps1 build
 
 # 6. Run the checks
 ruff check .
@@ -211,3 +214,27 @@ Design and diagrams: [docs/data_dictionary.md](docs/data_dictionary.md),
 - **Validity periods** include the start day and exclude the end day (`[valid_from, valid_to)`).
 - **Code style**: ruff, line length 100. Tests with pytest.
 - **Every change** comes with a way to verify it.
+
+## Geography
+Postcodes from GeoNames, one centroid per postcode, distance = straight line x detour
+factor, tariff zones from the Hamburg depot (zone map) or by distance, island flags.
+Details and the zone map picture: [docs/geography.md](docs/geography.md).
+
+| Task | Command |
+|---|---|
+| Load a downloaded GeoNames file (skips a file already loaded) | `python -m ingestion.loaders.geonames` |
+| Rebuild postcodes, areas and test everything | `.\scripts\dbt.ps1 build` |
+| Show the zone map (no change) | `python scripts\generate_zone_map.py --check` |
+| Regenerate the zone map (only with business approval) | `python scripts\generate_zone_map.py`, then `.\scripts\dbt.ps1 seed --select tariff_zone_map` |
+| Distance plausibility report | `python scripts\geo_plausibility_report.py` |
+| Zone map picture | `python scripts\plot_zone_map.py` -> `docs/images/zone_map.png` |
+
+**Refreshing the postcodes (quarterly):** download `DE.zip` into a new date folder, load
+it, `.\scripts\dbt.ps1 build`, review the warnings (cached distances refresh
+automatically), and regenerate the zone map only if the business agrees
+(`docs/runbook.md`).
+
+## Data sources and attribution
+Postcode data © GeoNames (https://www.geonames.org), licensed under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Changes: one centroid per postcode and
+per postcode area, zones and distances derived. Details: [docs/sources/geonames.md](docs/sources/geonames.md).

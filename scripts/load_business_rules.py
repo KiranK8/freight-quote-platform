@@ -152,6 +152,12 @@ SPECS: tuple[TableSpec, ...] = (
         keep_removed=True,
     ),
     TableSpec("ref.quote_terms", ("term_no", "language"), ("text",), None),
+    TableSpec(
+        "ref.zone_band",
+        ("tariff_id", "zone", "valid_from"),
+        ("km_from", "km_to", "valid_to", "value_status", "source_note"),
+        ("tariff_id", "zone"),
+    ),
 )
 
 
@@ -257,6 +263,14 @@ def desired_rows(cfg: RulesConfig) -> dict[str, list[dict]]:
             rows["ref.quote_terms"].append(
                 {"term_no": term.term_no, "language": language, "text": getattr(term, language)}
             )
+    for tariff, rule in br.zone_bands.items():
+        for v in rule.versions:
+            for band in v.bands:
+                rows["ref.zone_band"].append(
+                    {"tariff_id": tariff, "zone": band.zone, "km_from": band.km_from}
+                    | {"km_to": band.km_to}
+                    | meta(v)
+                )
     return rows
 
 

@@ -54,6 +54,8 @@ CONVERSION_RANGES: dict[str, tuple[Decimal, Decimal]] = {
     "TRUCK_MAX_KG": (Decimal("10000"), Decimal("40000")),
     "GROUPAGE_ROUND_KG": (Decimal("1"), Decimal("1000")),
     "STACKABLE_LDM_FACTOR": (Decimal("0.1"), Decimal("1")),
+    "DETOUR_FACTOR": (Decimal("1"), Decimal("2")),
+    "MIN_DISTANCE_KM": (Decimal("1"), Decimal("50")),
 }
 
 
@@ -323,6 +325,51 @@ class HistoryRules(_Model):
     versions: list[HistoryVersion] = Field(min_length=1)
 
 
+class ZoneBand(_Model):
+    """A zone covers road km over km_from up to and including km_to: (km_from, km_to]."""
+
+    zone: StrictInt = Field(ge=1)
+    km_from: StrictInt = Field(ge=0)
+    km_to: StrictInt | None
+
+
+class ZoneBandVersion(Version):
+    bands: list[ZoneBand] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _contiguous(self) -> ZoneBandVersion:
+        bands = self.bands
+        if bands[0].km_from != 0:
+            raise ValueError(f"the first zone must start at 0 km (starts at {bands[0].km_from})")
+        for i, band in enumerate(bands, start=1):
+            if band.zone != i:
+                raise ValueError(
+                    "zone numbers must be 1, 2, 3, ... in order "
+                    f"(position {i} has zone {band.zone})"
+                )
+            if band.km_to is not None and band.km_to <= band.km_from:
+                raise ValueError(f"zone {band.zone}: km_to must be greater than km_from")
+        for earlier, later in zip(bands, bands[1:], strict=False):
+            if earlier.km_to is None:
+                raise ValueError(f"zone {earlier.zone} has no upper limit but is not the last zone")
+            if later.km_from != earlier.km_to:
+                kind = "gap" if later.km_from > earlier.km_to else "overlap"
+                raise ValueError(
+                    f"{kind} between zone {earlier.zone} (up to {earlier.km_to} km) and zone "
+                    f"{later.zone} (from {later.km_from} km); km_from must equal the previous km_to"
+                )
+        if bands[-1].km_to is not None:
+            raise ValueError(
+                f"the last zone ({bands[-1].zone}) must be open-ended (km_to: null), "
+                "otherwise long distances have no zone"
+            )
+        return self
+
+
+class ZoneBandRule(_Model):
+    versions: list[ZoneBandVersion] = Field(min_length=1)
+
+
 class BusinessRules(_Model):
     conversion_rules: dict[str, ConversionRule]
     service_type_rules: dict[ServiceType, ServiceTypeRule]
@@ -330,6 +377,7 @@ class BusinessRules(_Model):
     vat_rates: dict[Annotated[str, Field(pattern=r"^[A-Z]{2}$")], VatRule]
     quote_settings: QuoteSettings
     history_rules: HistoryRules
+    zone_bands: dict[Code, ZoneBandRule]
 
     @model_validator(mode="after")
     def _cross_checks(self) -> BusinessRules:
@@ -412,6 +460,12 @@ class BusinessRules(_Model):
                         f"{last} but the {stype} limit is {limit} {band_set.measure.lower()}; "
                         "the bands must cover the whole service type"
                     )
+
+        # Zone bands: the standard tariff is required; versions per tariff without gap/overlap.
+        if "STANDARD" not in self.zone_bands:
+            raise ValueError("zone_bands: the tariff STANDARD is missing")
+        for tariff, rule in self.zone_bands.items():
+            check_periods(rule.versions, f"zone_bands.{tariff}")
         return self
 
 

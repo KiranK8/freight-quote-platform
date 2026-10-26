@@ -2,3 +2,5 @@
 -r requirements.txt
 pytest==9.1.1
 ruff==0.17.2
+# Pictures for the documentation (e.g. docs/images/zone_map.png)
+matplotlib==3.11.2

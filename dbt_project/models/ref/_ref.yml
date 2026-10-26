@@ -1,0 +1,129 @@
+version: 2
+
+models:
+  - name: postal_code
+    description: >
+      One row per German postcode in GeoNames. Postcodes with located places have their
+      own centroid and names (location_accuracy EXACT); postcodes without any located
+      place (mostly large customer postcodes) get the PLZ3 or PLZ2 area centre and the
+      area's main city, no names of their own (decision 39). Source: GeoNames (CC BY 4.0).
+    columns:
+      - name: plz
+        description: Postcode (5 digits)
+        data_tests: [unique, not_null]
+      - name: primary_city
+        description: >
+          Main place from located places (name that starts the most other names, else the
+          first listed); for postcodes without located places the area's main city
+        data_tests: [not_null]
+      - name: all_places
+        description: Names of the located places, sorted; empty if the postcode has none
+      - name: state
+        description: >
+          Federal state (most frequent among the places); empty for 87491 Jungholz
+          (Austrian village with a German postcode)
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: county
+        description: County or independent city (most frequent among the places)
+      - name: lat
+        description: Latitude of the postcode centroid, or of the area centre (see location_accuracy)
+        data_tests: [not_null]
+      - name: lon
+        description: Longitude of the postcode centroid, or of the area centre (see location_accuracy)
+        data_tests: [not_null]
+      - name: location_accuracy
+        description: EXACT (own located places), PLZ3_CENTROID or PLZ2_CENTROID (area centre)
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [EXACT, PLZ3_CENTROID, PLZ2_CENTROID]
+      - name: plz2
+        description: First two digits (postcode area)
+        data_tests: [not_null]
+      - name: plz3
+        description: First three digits
+        data_tests: [not_null]
+      - name: is_island
+        description: Postcode is on an island (seed island_postcode)
+        data_tests: [not_null]
+      - name: island_surcharge
+        description: Island surcharge applies (island reached by ferry)
+        data_tests: [not_null]
+      - name: review_required
+        description: Never an automatic quote, always manual review (seed postcode_exception)
+        data_tests: [not_null]
+      - name: review_reason
+        description: Reason code for the review, e.g. OUT_OF_SCOPE_AUTO_QUOTE
+      - name: accuracy
+        description: Lowest GeoNames accuracy among the located places; empty if none
+      - name: has_located_place
+        description: At least one GeoNames place of the postcode has a coordinate accuracy
+        data_tests: [not_null]
+      - name: place_count
+        description: Number of located places (0 if none)
+
+  - name: plz_area_centroid
+    description: >
+      Centroid of every PLZ3 and PLZ2 area: the average of the centroids of its postcodes
+      with located places. Used as location of postcodes without located places and as
+      area point of the zone map.
+    columns:
+      - name: level
+        description: PLZ3 or PLZ2
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [PLZ2, PLZ3]
+      - name: area
+        description: First two or three digits of the postcodes
+        data_tests: [not_null]
+      - name: lat
+        description: Latitude of the area centroid
+        data_tests: [not_null]
+      - name: lon
+        description: Longitude of the area centroid
+        data_tests: [not_null]
+      - name: postcode_count
+        description: Number of postcodes used for the centroid (those with a located place)
+      - name: main_city
+        description: City with the most of these postcodes in the area
+
+  - name: depot_coverage
+    description: Which depot serves which postcode area (first two digits) directly.
+    columns:
+      - name: plz2
+        description: Postcode area
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('postal_code')
+                field: plz2
+      - name: depot_id
+        description: Depot serving the area
+        data_tests: [not_null]
+      - name: depot_name
+        description: Depot name
+      - name: depot_plz
+        description: Postcode of the depot (its coordinates come from ref.postal_code)
+
+  - name: postal_code_source
+    description: >
+      The GeoNames load behind ref.postal_code (exactly one row). Cached distances from
+      another load are recomputed by the geo module (decision 38).
+    columns:
+      - name: load_id
+        description: Load id in ops.load_log of the postcode data in use
+        data_tests: [unique, not_null]
+      - name: loaded_at
+        description: When that file was loaded into bronze
+      - name: source_file
+        description: File the postcodes come from
+      - name: source_rows
+        description: Number of rows of that load

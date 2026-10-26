@@ -20,6 +20,18 @@ flags:
   send_anonymous_usage_stats: false   # no usage data leaves this computer
   version_check: false                # versions are pinned in requirements.txt
 
+# Models (from phase 4): the folder decides the schema; built as tables.
+models:
+  freight_platform:
+    +materialized: table
+    +persist_docs:
+      relation: true
+      columns: true
+    silver:
+      +schema: silver
+    ref:
+      +schema: ref
+
 # Seeds (phase 3): reference lists from CSV files, all in schema ref.
 seeds:
   freight_platform:

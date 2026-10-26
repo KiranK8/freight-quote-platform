@@ -171,3 +171,190 @@ seeds:
               arguments:
                 to: ref('charge_type')
                 field: charge_code
+
+  - name: island_postcode
+    description: >
+      Postcodes on German islands. surcharge_applies is true only where a ferry (or the
+      Sylt rail car shuttle) is needed; bridges and dams need no island surcharge.
+      Every postcode was checked against the GeoNames place names (phase 4).
+    config:
+      column_types:
+        plz: text
+        island: text
+        sea: text
+        connection: text
+        surcharge_applies: boolean
+        value_status: text
+        note: text
+    columns:
+      - name: plz
+        description: Postcode on the island
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('postal_code')
+                field: plz
+      - name: island
+        description: Name of the island
+        data_tests: [not_null]
+      - name: sea
+        description: NORTH (North Sea) or BALTIC (Baltic Sea)
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [NORTH, BALTIC]
+      - name: connection
+        description: How trucks reach the island (FERRY, BRIDGE or DAM)
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [FERRY, BRIDGE, DAM]
+      - name: surcharge_applies
+        description: Whether the island surcharge (charge ISLAND) applies
+        data_tests: [not_null]
+      - name: value_status
+        description: ASSUMPTION or CONFIRMED
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ASSUMPTION, CONFIRMED]
+      - name: note
+        description: Places and remarks
+
+  - name: depot
+    description: >
+      Company depots. Coordinates are never stored here; they always come from the
+      depot's postcode in ref.postal_code.
+    config:
+      column_types:
+        depot_id: text
+        name: text
+        plz: text
+    columns:
+      - name: depot_id
+        description: Depot code, e.g. HAM
+        data_tests: [unique, not_null]
+      - name: name
+        description: Depot name
+        data_tests: [not_null]
+      - name: plz
+        description: Postcode of the depot
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('postal_code')
+                field: plz
+
+  - name: depot_catchment
+    description: >
+      Postcode areas (first two digits) a depot collects from and delivers to directly.
+      Each area belongs to at most one depot. Status: ASSUMPTION.
+    config:
+      column_types:
+        depot_id: text
+        plz2: text
+    columns:
+      - name: depot_id
+        description: Depot serving the area
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('depot')
+                field: depot_id
+      - name: plz2
+        description: First two digits of the postcodes in the area
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('postal_code')
+                field: plz2
+
+  - name: tariff_zone_map
+    description: >
+      Zone map of the STANDARD tariff: zone of each postcode area (first two digits),
+      calculated once from the depot by scripts/generate_zone_map.py (area centroid,
+      haversine x detour factor, zone bands). A fixed appendix of the price list: it
+      changes only when it is regenerated on purpose. km_from_depot and main_city are
+      information only.
+    config:
+      column_types:
+        tariff_id: text
+        plz2_from: text
+        plz2_to: text
+        zone: smallint
+        km_from_depot: integer
+        main_city: text
+    columns:
+      - name: tariff_id
+        description: Tariff the map belongs to
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [STANDARD]
+      - name: plz2_from
+        description: First postcode area of the range (two digits)
+        data_tests: [not_null]
+      - name: plz2_to
+        description: Last postcode area of the range (two digits, included)
+        data_tests: [not_null]
+      - name: zone
+        description: Tariff zone of the area
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7, 8]
+                quote: false
+      - name: km_from_depot
+        description: Road km from the depot to the area centroid when the map was generated
+      - name: main_city
+        description: City with the most postcodes in the area (information)
+
+  - name: postcode_exception
+    description: >
+      Postcodes that need special handling in the quote process. REVIEW_ALWAYS: never an
+      automatic quote, always manual review (the check is implemented in phase 7).
+    config:
+      column_types:
+        plz: text
+        handling: text
+        reason: text
+        value_status: text
+        note: text
+    columns:
+      - name: plz
+        description: Postcode
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('postal_code')
+                field: plz
+      - name: handling
+        description: REVIEW_ALWAYS (no automatic quote)
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [REVIEW_ALWAYS]
+      - name: reason
+        description: Reason code shown to the reviewer, e.g. OUT_OF_SCOPE_AUTO_QUOTE
+        data_tests: [not_null]
+      - name: value_status
+        description: ASSUMPTION or CONFIRMED
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ASSUMPTION, CONFIRMED]
+      - name: note
+        description: Explanation

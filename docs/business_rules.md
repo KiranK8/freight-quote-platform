@@ -18,6 +18,7 @@ Hamburg 20457 -> München 80331.
 
 | Step | What happens | Rules |
 |---|---|---|
+| 0 | Check both postcodes, distance and tariff zone (see [geography.md](geography.md)) | `ref.postal_code`, `DETOUR_FACTOR`, `MIN_DISTANCE_KM`, `ref.zone_band`, `ref.tariff_zone_map`, `ref.depot_coverage`, `ref.island_postcode` |
 | 1 | Recognise packaging and charges in the request | `ref.packaging_alias`, `ref.packaging_type`, `ref.charge_alias` |
 | 2 | Volume weight | `CBM_TO_KG` |
 | 3 | Loading metres | `LDM_DIVISOR`, `STACKABLE_LDM_FACTOR` |
@@ -43,7 +44,31 @@ Hamburg 20457 -> München 80331.
 | `TRUCK_LDM` | 13.6 | ldm | ASSUMPTION | Loading metres of a full standard trailer | 7 | 1.6 <= 13.6: fits | Operations via pricing |
 | `TRUCK_MAX_KG` | 24000 | kg | ASSUMPTION | Maximum payload of a full truck | 7 | 2,400 <= 24,000: fits | Operations via pricing |
 
+| `DETOUR_FACTOR` | 1.25 | factor | ASSUMPTION | Road km = straight-line km between postcode centroids x this factor | 0 | 20457 -> 80331: 611.250 km x 1.25 = 764 km (real about 775) | Pricing |
+| `MIN_DISTANCE_KM` | 5 | km | ASSUMPTION | Smallest distance charged (same or neighbouring postcodes) | 0 | 20457 -> 20457: 0 km -> 5 km | Pricing |
+
 **Chargeable weight of the example:** max(1,450 real; 1,440 volume; 2,400 ldm) = **2,400 kg**.
+
+## Zone bands (`ref.zone_band`, tariff STANDARD)
+
+| Zone | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| Road km (upper value included) | 0-100 | 101-200 | 201-300 | 301-400 | 401-500 | 501-650 | 651-800 | over 800 |
+
+Status ASSUMPTION, confirms: pricing. **Used in step 0:** a shipment gets its zone by the
+relation rule: one end in the depot catchment (PLZ2 20-25) -> zone map entry of the other
+end's area; both ends -> zone 1; neither -> band of its own road km.
+Example: 20457 -> 80331 = zone map entry of area 80 (756 km from the depot) = **zone 7**.
+Details: [geography.md](geography.md).
+
+## Geography lists
+
+| List | Content | Status | Confirms |
+|---|---|---|---|
+| `ref.depot` | HAM, Depot Hamburg, 22113 | - | Management |
+| `ref.depot_catchment` | HAM serves PLZ2 20-25 directly | ASSUMPTION | Operations via pricing |
+| `ref.tariff_zone_map` | zone of each of the 96 PLZ2 areas from the depot (generated once) | follows the bands | Pricing (part of the price list) |
+| `ref.island_postcode` | 40 island postcodes; surcharge only where a ferry is needed | ASSUMPTION | Operations via pricing |
 
 ## Service types (`ref.service_type_rule`)
 
@@ -107,7 +132,7 @@ Confirms: finance/tax (already confirmed by law; review on every legal change).
 | Service type | Measure | Bands |
 |---|---|---|
 | GROUPAGE | kg | 0-500, 500-1000, 1000-1500, 1500-2000, 2000-2500, 2500-3000 |
-| PART_LOAD | ldm | 0-8, 8-10, 10-11 |
+| PART_LOAD | ldm | 0-8, 8-10, 10-11 (decided 2026-10-26: a part load can be under 6 ldm when over 3000 kg) |
 | FTL | ldm | one band, no upper limit |
 
 **Used in step 9:** the new price per 100 kg is compared with p10 and p90 of past
@@ -115,7 +140,7 @@ shipments on the same lane and band: `WITHIN`, `ABOVE`, `BELOW` or `NO_HISTORY`.
 Example: 2,400 kg falls into the band 2000-2500 kg.
 
 ## Company profile (`ref.company_profile`)
-From `config/company.yaml`: name **Muster Logistik GmbH** (placeholder), address,
+From `config/company.yaml` (the only place the company name is written): name (placeholder), address,
 VAT id, contact e-mail, logo path; phone, website, register, managing director and bank
 details are still empty. Used in step 12 (letterhead and footer). Confirms: management.
 

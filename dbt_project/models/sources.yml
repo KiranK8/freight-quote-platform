@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: Raw data exactly as received (loaded by the Python loaders in ingestion/).
+    schema: bronze
+    tables:
+      - name: raw_postal_code
+        description: >
+          GeoNames postcode file for Germany, one row per file row, all columns as text.
+          Loaded by ingestion/loaders/geonames.py; one load id per loaded file.
