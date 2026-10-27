@@ -29,3 +29,12 @@ About 4 % of the lines differ from the shipment's net total:
 
 ## Ground truth
 `data/ground_truth/invoices_clean.csv` (correct and invoiced net), `planted_issues.csv`.
+
+## How it is read (phase 6)
+- **Catalogue** `invoices`: logical key `invoices:<YYYY-MM>`, csv, `;`, locale de.
+- **Bronze:** `bronze.raw_invoice`.
+- **silver.invoice_line:** typed, gross = net + VAT checked.
+- **silver.invoice_check:** invoice net vs the shipment's agreed net total, with a reason
+  guess (FORGOTTEN_DISCOUNT, DOUBLE_SURCHARGE, MANUAL_REDUCTION, UNEXPLAINED); every
+  difference goes to the review queue (entity INVOICE). Not published to ref (reporting
+  in phase 12).

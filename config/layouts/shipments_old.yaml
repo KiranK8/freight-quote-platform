@@ -1,0 +1,28 @@
+# Fixed-width layout of the old system's shipment export (shipments_YYYY-MM.txt,
+# 2024-11 to 2025-04). Windows code page 1252, CRLF, one header line, columns
+# separated by one space. start = first character (1 = first), width = characters.
+# Values are taken with the padding removed.
+header_lines: 1
+columns:
+  - {name: SENDNR, start: 1, width: 12}
+  - {name: DATUM, start: 14, width: 9}
+  - {name: KUNDE, start: 24, width: 44}
+  - {name: VONPLZ, start: 69, width: 7}
+  - {name: NACHPLZ, start: 77, width: 8}
+  - {name: ART, start: 86, width: 4}
+  - {name: SERV, start: 91, width: 5}
+  - {name: PAL, start: 97, width: 4}
+  - {name: VP, start: 102, width: 3}
+  - {name: KG, start: 106, width: 7}
+  - {name: CBM, start: 114, width: 8}
+  - {name: LDM, start: 123, width: 6}
+  - {name: FPKG, start: 130, width: 7}
+  - {name: ZO, start: 138, width: 3}
+  - {name: FRACHT, start: 142, width: 10}
+  - {name: RABATT, start: 153, width: 9}
+  - {name: DIESEL, start: 163, width: 9}
+  - {name: MAUT, start: 173, width: 9}
+  - {name: NEBENKOSTEN, start: 183, width: 80}
+  - {name: VERS, start: 264, width: 8}
+  - {name: NETTO, start: 273, width: 10}
+  - {name: KOSTEN, start: 284, width: 10}

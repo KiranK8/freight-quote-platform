@@ -67,10 +67,17 @@ updated documentation, including study notes in `docs/learning/`.
 
 ## Phase 6: Ingestion and dbt
 - **Goal:** automated path from files to clean reference data.
-- **Deliverables:** Python loaders into `bronze`, dbt models for `silver` and `ref`,
-  dbt tests, load audit in `ops`.
-- **Done when:** running loaders and `dbt build` twice gives identical results and all
-  dbt tests pass.
+- **Deliverables:** two bronze levels (raw rows, cells and paragraphs; located values with
+  lineage and confidence; V014-V016); source catalogue `config/sources.yaml` with layouts;
+  load framework and layout extractors (`ingestion/`); dbt macros, 24 silver models with
+  `dq_status` / `dq_reasons`, customer snapshot (SCD2), 17 ref models with enforced
+  contracts, price history; review queue sync; pipeline command; reconciliation with the
+  ground truth; `docs/pipeline.md`, `docs/data_quality.md`, report
+  `docs/reports/phase-06-reconciliation.md`.
+- **Done when:** the pipeline runs twice with identical results, all tests pass, and the
+  reconciliation meets its targets (reference data 100 %, shipments >= 99.5 %, planted
+  issues >= 95 % per type, false alarms <= 0.5 %, 4711 history row 13.90 / 14.60 / 15.40).
+  ✅ done
 
 ## Phase 7: Pricing engine
 - **Goal:** correct, explainable prices.

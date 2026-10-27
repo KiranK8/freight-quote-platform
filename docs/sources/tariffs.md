@@ -43,3 +43,19 @@ shipment up to 100 kg, rounding to full 100 kg above, chargeable weight rule.
 
 ## Ground truth
 `data/ground_truth/tariffs.csv`, `tariff_lines.csv`, `planted_issues.csv`.
+
+## How it is read (phase 6)
+- **Catalogue** `tariffs`: logical key `tariff:<file name>`, reader `xlsx_cells`.
+- **Bronze:** `bronze.raw_excel_cell`, every non-empty cell (1,674 cells in 7 files).
+- **Extractor** `tariff` (`ingestion/extractors/tariff.py`): finds every price table
+  (zones as column headers "Zone 7"/"Z7" or as row labels; bracket labels as ranges,
+  with thousands dots or "bis 30 kg pauschal"; optional Einheit column; two tables per
+  sheet; merged title cells; empty columns) with the nearest validity text, the
+  footnotes and the minimum charge -> `bronze.extracted_tariff`,
+  `bronze.extracted_tariff_line` (cell addresses in `refs`).
+- **silver.tariff / tariff_line:** identity from the file name, validity from the text,
+  overlap adjusted (`VALIDITY_OVERLAP_ADJUSTED`), brackets (from, to] with gaps closed
+  (`BRACKET_GAP_CLOSED`), unit from the Einheit column / label / footnote, "15,02" (text)
+  and 15.8 (number) both read correctly, "auf Anfrage" -> `on_request`.
+- **ref.tariff, ref.tariff_line.** Example: `Tarif 2026!I19` = 15.8 -> `STD-20260101/7/2000`,
+  (2000, 2500] kg, PER_100KG, 15.80.

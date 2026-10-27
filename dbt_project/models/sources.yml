@@ -2,10 +2,71 @@ version: 2
 
 sources:
   - name: bronze
-    description: Raw data exactly as received (loaded by the Python loaders in ingestion/).
+    description: >
+      Raw data exactly as received (ingestion/). Level 1 (raw_*) is written by the loaders,
+      level 2 (extracted_*) by the layout extractors; all values are text.
     schema: bronze
     tables:
       - name: raw_postal_code
         description: >
           GeoNames postcode file for Germany, one row per file row, all columns as text.
-          Loaded by ingestion/loaders/geonames.py; one load id per loaded file.
+          Loaded by the load framework (source geonames); one load id per loaded file.
+      - name: raw_customer
+        description: Customer master data exports (new ERP CSV and old system fixed width).
+      - name: raw_shipment_history
+        description: Past shipments with the amounts charged (old and new file layout).
+      - name: raw_invoice
+        description: Invoice lines, one per shipment.
+      - name: raw_diesel_index
+        description: Monthly diesel price.
+      - name: raw_diesel_floater_band
+        description: Diesel floater table.
+      - name: raw_excel_cell
+        description: Every non-empty cell of every Excel file.
+      - name: raw_document_block
+        description: Every paragraph, PDF line and table cell of every document.
+      - name: extracted_tariff
+        description: Price tables found by the tariff extractor.
+      - name: extracted_tariff_line
+        description: Prices found by the tariff extractor.
+      - name: extracted_ftl_rate
+        description: Full truck load rates found by the rates extractor.
+      - name: extracted_part_load_rate
+        description: Part load rates found by the rates extractor.
+      - name: extracted_surcharge
+        description: Surcharge catalogue rows found by the surcharge extractor.
+      - name: extracted_subcontractor
+        description: Subcontractors found by the cost extractor.
+      - name: extracted_cost_rate
+        description: Groupage purchase prices found by the cost extractor.
+      - name: extracted_ftl_cost
+        description: FTL purchase prices found by the cost extractor.
+      - name: extracted_cost_extra
+        description: Extra costs found by the cost extractor.
+      - name: extracted_toll_rate
+        description: Toll rates found by the toll extractor.
+      - name: extracted_contract_term
+        description: Contract terms found by the contract extractor, with evidence.
+
+  - name: ops
+    description: Load and extraction logs (lineage of every bronze row).
+    schema: ops
+    tables:
+      - name: v_file_version
+        description: >
+          Every successfully loaded file version; is_latest marks the version silver uses.
+      - name: extraction_log
+        description: Every extractor run on a loaded file.
+
+  - name: rules
+    description: >
+      Business rules maintained in config/business_rules.yaml and loaded into ref by
+      scripts/load_business_rules.py (migration-owned tables, not dbt models).
+    schema: ref
+    tables:
+      - name: conversion_rule
+      - name: service_type_rule
+      - name: zone_band
+      - name: history_rule
+      - name: history_weight_band
+      - name: margin_policy

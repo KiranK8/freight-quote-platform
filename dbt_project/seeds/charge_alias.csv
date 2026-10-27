@@ -62,3 +62,13 @@ Express surcharge,express surcharge,EXPRESS,en
 Wartezeit,wartezeit,WAITING_TIME,de
 Standgeld,standgeld,WAITING_TIME,de
 Waiting time,waiting time,WAITING_TIME,en
+HB,hb,TAIL_LIFT_DELIVERY,de
+HB Abholung,hb abholung,TAIL_LIFT_PICKUP,de
+PT,pt,PALLET_EXCHANGE,de
+FTG,ftg,FIXED_DAY,de
+FZT,fzt,FIXED_TIME,de
+Fixtag,fixtag,FIXED_DAY,de
+EXP,exp,EXPRESS,de
+Insel,insel,ISLAND,de
+Gefahrgutzuschlag (ADR),gefahrgutzuschlag (adr),ADR,de
+Versicherungsprämie,versicherungsprämie,INSURANCE,de

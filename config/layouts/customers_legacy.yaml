@@ -1,0 +1,16 @@
+# Fixed-width layout of the old system's customer export (customers_legacy.txt).
+# Windows code page 1252, CRLF, one header line, columns separated by one space.
+# start = first character (1 = first), width = characters. Values are taken with the
+# padding removed.
+header_lines: 1
+columns:
+  - {name: KUNDNR, start: 1, width: 7}
+  - {name: PLZ, start: 9, width: 9}
+  - {name: ORT, start: 19, width: 26}
+  - {name: NAME1, start: 46, width: 42}
+  - {name: STRASSE, start: 89, width: 30}
+  - {name: TELEFON, start: 120, width: 18}
+  - {name: ZZIEL, start: 139, width: 6}
+  - {name: KDGRP, start: 146, width: 6}
+  - {name: KREDIT, start: 153, width: 10}
+  - {name: ST, start: 164, width: 2}

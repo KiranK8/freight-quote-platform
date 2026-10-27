@@ -18,5 +18,8 @@ $project = Join-Path $root "dbt_project"
 if (-not (Test-Path $envFile)) { throw ".env not found. Copy .env.example to .env and fill in the values." }
 if (-not (Test-Path $dbt)) { throw "dbt not installed in .venv. Run: pip install -r requirements-dev.txt" }
 
+# dbt prints some characters (e.g. arrows in unit test diffs) that the Windows console
+# code page cannot show; UTF-8 output avoids logging errors.
+$env:PYTHONIOENCODING = "utf-8"
 & $dotenv -f $envFile run -- $dbt @args --project-dir $project --profiles-dir $project
 exit $LASTEXITCODE

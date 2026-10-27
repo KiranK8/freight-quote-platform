@@ -60,9 +60,9 @@
       "rows": 4083
     },
     "data/ground_truth/lane_history_expected.csv": {
-      "sha256": "0d9e0c54b6d1dce0e6de34cdbf0f99a4807628983513af7e3ea25f658794c918",
-      "bytes": 12135,
-      "rows": 163
+      "sha256": "cdfc33ff3c1e9db63f4d23509d6872b4067ac19ca589850cb9f28e2d058d0fa3",
+      "bytes": 14774,
+      "rows": 158
     },
     "data/ground_truth/part_load_rates.csv": {
       "sha256": "0fc61875ce9361b9da4fc4b02b846416ef232b59132f42513d32383ef0a6f356",

@@ -1,0 +1,252 @@
+# Source catalogue: every source file the loader knows (phase 6).
+# Read by ingestion/catalogue.py (validated with Pydantic) before anything is loaded.
+#
+# Per source:
+#   source_type    kind of source in ops.load_log
+#   folder         folder relative to data/raw (or the --data-root given to the loader)
+#   pattern        regular expression for the file name (whole name); named groups
+#                  (?P<name>...) can be used in logical_key
+#   recursive      also look in sub-folders (GeoNames: one folder per download date)
+#   logical_key    logical file identity; the same key with new content = a new version
+#   reader         csv, fixed_width, xlsx_cells, document (docx_text or pdf_text_tables
+#                  by file extension), geonames_zip
+#   encoding       text encoding of csv and fixed-width files
+#   delimiter      csv separator
+#   layout         fixed-width layout in config/layouts/<layout>.yaml
+#   number_locale  how numbers are written: de = 1.500,50 (dot = thousands, comma =
+#                  decimal), iso = 1500.50. Declared per source, never guessed per value.
+#                  Stored in ops.load_log; dbt reads it to interpret the numbers.
+#   target         bronze table (level 1)
+#   columns        file column -> bronze column (csv header names or layout names);
+#                  the header must contain exactly these columns
+#
+# A file in one of these folders that matches no pattern is logged as UNKNOWN_FILE and skipped.
+
+sources:
+  customers_erp:
+    source_type: CUSTOMER
+    folder: synthetic/customers
+    pattern: 'customers_erp\.csv'
+    logical_key: "customers:erp"
+    reader: csv
+    encoding: utf-8
+    delimiter: ";"
+    number_locale: de
+    target: raw_customer
+    columns:
+      Kundennummer: customer_no
+      Firma: name
+      Strasse: street
+      PLZ: plz
+      Ort: city
+      Ansprechpartner: contact
+      E-Mail: email
+      Telefon: phone
+      Zahlungsziel: payment_terms
+      Kundengruppe: customer_group
+      Kreditlimit: credit_limit
+      Status: status
+
+  customers_legacy:
+    source_type: CUSTOMER
+    folder: synthetic/customers
+    pattern: 'customers_legacy\.txt'
+    logical_key: "customers:legacy"
+    reader: fixed_width
+    encoding: cp1252
+    layout: customers_legacy
+    number_locale: de
+    target: raw_customer
+    columns:
+      KUNDNR: customer_no
+      PLZ: plz
+      ORT: city
+      NAME1: name
+      STRASSE: street
+      TELEFON: phone
+      ZZIEL: payment_terms
+      KDGRP: customer_group
+      KREDIT: credit_limit
+      ST: status
+
+  contracts:
+    source_type: CONTRACT
+    folder: synthetic/contracts
+    pattern: 'contract_(?P<customer>\d{4})_(?P<year>\d{4})\.(docx|pdf)'
+    logical_key: "contract:{customer}_{year}"
+    reader: document
+    number_locale: de
+    target: raw_document_block
+
+  tariffs:
+    source_type: TARIFF
+    folder: synthetic/tariffs
+    pattern: '(?P<name>standard_groupage|customer_\d{4}|group_retail_partners)\.xlsx'
+    logical_key: "tariff:{name}"
+    reader: xlsx_cells
+    number_locale: de
+    target: raw_excel_cell
+
+  rates:
+    source_type: RATE
+    folder: synthetic/rates
+    pattern: '(?P<name>ftl_part_load)\.xlsx'
+    logical_key: "rates:{name}"
+    reader: xlsx_cells
+    number_locale: de
+    target: raw_excel_cell
+
+  surcharges:
+    source_type: SURCHARGE
+    folder: synthetic/surcharges
+    pattern: '(?P<name>surcharge_catalogue)\.xlsx'
+    logical_key: "surcharges:{name}"
+    reader: xlsx_cells
+    number_locale: de
+    target: raw_excel_cell
+
+  diesel_index:
+    source_type: DIESEL_INDEX
+    folder: synthetic/diesel
+    pattern: 'diesel_index_monthly\.csv'
+    logical_key: "diesel:index"
+    reader: csv
+    encoding: utf-8
+    delimiter: ";"
+    number_locale: de
+    target: raw_diesel_index
+    columns:
+      Monat: period
+      Preis: price
+      Einheit: unit
+      Quelle: source_url
+
+  diesel_floater_bands:
+    source_type: DIESEL_FLOATER
+    folder: synthetic/diesel
+    pattern: 'diesel_floater_bands\.csv'
+    logical_key: "diesel:floater_bands"
+    reader: csv
+    encoding: utf-8
+    delimiter: ";"
+    number_locale: de
+    target: raw_diesel_floater_band
+    columns:
+      Dieselpreis_von_EUR: price_from
+      Dieselpreis_bis_unter_EUR: price_to
+      Zuschlag_Prozent: surcharge_pct
+
+  toll:
+    source_type: TOLL_RATE
+    folder: synthetic/toll
+    pattern: 'toll_rates_(?P<year>\d{4})\.pdf'
+    logical_key: "toll:{year}"
+    reader: document
+    number_locale: de
+    target: raw_document_block
+
+  costs:
+    source_type: COST_RATE
+    folder: synthetic/costs
+    pattern: '(?P<name>subcontractor_costs)\.xlsx'
+    logical_key: "costs:{name}"
+    reader: xlsx_cells
+    number_locale: de
+    target: raw_excel_cell
+
+  shipments_old:
+    source_type: SHIPMENT_HISTORY
+    folder: synthetic/shipments
+    pattern: 'shipments_(?P<period>\d{4}-\d{2})\.txt'
+    logical_key: "shipments:{period}"
+    reader: fixed_width
+    encoding: cp1252
+    layout: shipments_old
+    number_locale: de
+    target: raw_shipment_history
+    columns:
+      SENDNR: shipment_no
+      DATUM: ship_date
+      KUNDE: customer
+      VONPLZ: from_plz
+      NACHPLZ: to_plz
+      ART: service
+      SERV: service_level
+      PAL: pallets
+      VP: packaging
+      KG: kg
+      CBM: volume
+      LDM: ldm
+      FPKG: chargeable_kg
+      ZO: zone
+      FRACHT: base_freight
+      RABATT: discount
+      DIESEL: diesel
+      MAUT: toll
+      NEBENKOSTEN: extras
+      VERS: insurance
+      NETTO: net_total
+      KOSTEN: cost
+
+  shipments_new:
+    source_type: SHIPMENT_HISTORY
+    folder: synthetic/shipments
+    pattern: 'shipments_(?P<period>\d{4}-\d{2})\.csv'
+    logical_key: "shipments:{period}"
+    reader: csv
+    encoding: utf-8
+    delimiter: ";"
+    number_locale: de
+    target: raw_shipment_history
+    columns:
+      Sendungsnr: shipment_no
+      Versanddatum: ship_date
+      Kunde: customer
+      PLZ_Abgang: from_plz
+      PLZ_Empfang: to_plz
+      Leistungsart: service
+      Servicelevel: service_level
+      Paletten: pallets
+      Verpackung: packaging
+      Gewicht_kg: kg
+      Volumen_m3: volume
+      Lademeter: ldm
+      Frachtpfl_Gewicht_kg: chargeable_kg
+      Zone: zone
+      Grundfracht: base_freight
+      Rabatt: discount
+      Dieselzuschlag: diesel
+      Maut: toll
+      Nebenleistungen: extras
+      Versicherung: insurance
+      Netto_Gesamt: net_total
+      Kosten_Subunternehmer: cost
+
+  invoices:
+    source_type: INVOICE
+    folder: synthetic/invoices
+    pattern: 'invoices_(?P<period>\d{4}-\d{2})\.csv'
+    logical_key: "invoices:{period}"
+    reader: csv
+    encoding: utf-8
+    delimiter: ";"
+    number_locale: de
+    target: raw_invoice
+    columns:
+      Rechnungsnr: invoice_no
+      Rechnungsdatum: invoice_date
+      Kundennummer: customer_no
+      Sendungsnr: shipment_no
+      Netto: net
+      MwSt: vat
+      Brutto: gross
+
+  geonames:
+    source_type: POSTAL_CODE
+    folder: geonames
+    recursive: true
+    pattern: 'DE\.zip'
+    logical_key: "geonames:DE"
+    reader: geonames_zip
+    number_locale: iso
+    target: raw_postal_code

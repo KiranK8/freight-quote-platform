@@ -358,3 +358,63 @@ seeds:
                 values: [ASSUMPTION, CONFIRMED]
       - name: note
         description: Explanation
+
+  - name: code_alias
+    description: >
+      Phase 6: spellings of codes in the source files (new and old system) mapped to the
+      platform's codes, per domain: service type (Stückgut, STG -> GROUPAGE), service level
+      (Fixtag, FTG -> FIXED_DAY), customer group (IND -> INDUSTRY) and customer status
+      (aktiv, A -> ACTIVE). Matching uses normalized_name (lower case, trimmed).
+    config:
+      column_types:
+        domain: text
+        raw_name: text
+        normalized_name: text
+        code: text
+    columns:
+      - name: domain
+        description: SERVICE_TYPE, SERVICE_LEVEL, CUSTOMER_GROUP or CUSTOMER_STATUS
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [SERVICE_TYPE, SERVICE_LEVEL, CUSTOMER_GROUP, CUSTOMER_STATUS]
+      - name: raw_name
+        description: Spelling as it appears in a file
+        data_tests: [not_null]
+      - name: normalized_name
+        description: raw_name in lower case without surrounding spaces; unique per domain
+        data_tests:
+          - not_null
+      - name: code
+        description: Platform code the spelling stands for
+        data_tests: [not_null]
+
+  - name: customer_alias_manual
+    description: >
+      Phase 6: manual decisions which customer a name in a source file means, for names
+      the automatic matching cannot decide (review queue reason CUSTOMER_REVIEW or
+      CUSTOMER_UNMATCHED). One row per decided name; takes precedence over every automatic
+      method. Add a row, run dbt build and the review item is resolved on the next sync.
+    config:
+      column_types:
+        raw_name: text
+        customer_no: text
+        decided_by: text
+        decided_at: date
+        note: text
+    columns:
+      - name: raw_name
+        description: Name exactly as written in the source file
+        data_tests: [unique, not_null]
+      - name: customer_no
+        description: Customer the name means
+        data_tests: [not_null]
+      - name: decided_by
+        description: Who decided
+        data_tests: [not_null]
+      - name: decided_at
+        description: When it was decided
+        data_tests: [not_null]
+      - name: note
+        description: Why (e.g. two letters swapped in the name)

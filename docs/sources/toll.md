@@ -23,3 +23,12 @@ None planted.
 
 ## Ground truth
 `data/ground_truth/toll_rates.csv`.
+
+## How it is read (phase 6)
+- **Catalogue** `toll`: logical key `toll:<year>`, reader `document` (pdfplumber: text
+  lines and the table drawn with lines).
+- **Extractor** `toll`: the table with the columns Gewichtsklasse / Achsen /
+  Schadstoffklasse / CO2-Klasse n -> `bronze.extracted_toll_rate` (25 rates).
+- **silver.toll_rate:** "34,8" -> 34.8 ct/km; validity from "Gültig ab", end from the year
+  in the title (decision 66).
+- **ref.toll_rate.**

@@ -27,3 +27,14 @@ None planted.
 
 ## Ground truth
 `data/ground_truth/subcontractors.csv`, `cost_rates.csv`, `ftl_costs.csv`, `cost_extras.csv`.
+
+## How it is read (phase 6)
+- **Catalogue** `costs`: logical key `costs:subcontractor_costs`, reader `xlsx_cells`.
+- **Extractor** `cost`: "Subunternehmer" (ID / Name / areas), the "<SUBn> Stückgut" grids
+  (same finder as the price lists), "FTL Kosten" and "Nebenkosten" ->
+  `bronze.extracted_subcontractor`, `extracted_cost_rate`, `extracted_ftl_cost`,
+  `extracted_cost_extra`.
+- **silver.subcontractor** ("7xxxx, 8xxxx" -> {7, 8}), **cost_rate** (groupage and FTL in
+  one table), **cost_extra**: the sheet names only a year ("Jahr 2024"), which means the
+  cost version starting in that year (decision 65).
+- **ref.subcontractor, ref.cost_rate, ref.cost_extra.**

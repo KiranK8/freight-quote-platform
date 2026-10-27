@@ -67,22 +67,55 @@ def band_of(world: World, service_type: str, chargeable_kg: int, ldm: Decimal) -
     return None
 
 
+def history_measure(s: Shipment) -> tuple[str, Decimal]:
+    """Net base freight per 100 kg chargeable (GROUPAGE, PART_LOAD) or per road km (FTL)."""
+    if s.service_type == "FTL":
+        return "NET_BASE_PER_KM", money(s.result.net_freight / s.road_km)
+    return "NET_BASE_PER_100KG", s.result.net_per_100kg
+
+
 def lane_history(world: World) -> list[list[Any]]:
+    """Expected price history, same rule as the data pipeline (phase 6, decision 63):
+    shipments of the window without any data issue (planted issue or odd price),
+    without per-shipment prices (groupage up to 100 kg), grouped per scope (CUSTOMER,
+    ALL), lane and history band; in groups with at least outlier_min_lane_n shipments,
+    values more than outlier_mad_factor x MAD AND more than outlier_min_deviation_pct
+    percent from the group median are excluded (decision 71); percentiles of the rest,
+    published with at least min_shipments."""
     start, end = history_window(world)
     hist = world.ref.history
+    mad_factor = Decimal(str(world.cfg["history"].get("outlier_mad_factor", 3)))
+    min_pct = Decimal(str(world.cfg["history"].get("outlier_min_deviation_pct", 15)))
+    min_n = int(world.cfg["history"].get("outlier_min_lane_n", 10))
     groups: dict[tuple, list[Decimal]] = {}
+    measures: dict[tuple, str] = {}
     for s in world.shipments:
-        if s.odd_price or not start <= s.ship_date < end:
+        if s.odd_price or s.planted or not start <= s.ship_date < end:
+            continue
+        if s.service_type == "GROUPAGE" and s.result.chargeable_kg <= 100:
             continue
         band = band_of(world, s.service_type, s.result.chargeable_kg, s.ldm)
+        if band is None:
+            continue
+        measure, value = history_measure(s)
         key = (s.from_plz[:2], s.to_plz[:2], s.service_type, band)
-        value = s.result.net_per_100kg
-        groups.setdefault(("CUSTOMER", s.customer_no, *key), []).append(value)
-        groups.setdefault(("ALL", "", *key), []).append(value)
+        for scope_key in (("CUSTOMER", s.customer_no, *key), ("ALL", "", *key)):
+            groups.setdefault(scope_key, []).append(value)
+            measures[scope_key] = measure
     rows = []
     low, high = hist["low"] / 100, hist["high"] / 100
     for key in sorted(groups):
         values = groups[key]
+        median = percentile_cont(values, Decimal("0.5"))
+        mad = percentile_cont([abs(v - median) for v in values], Decimal("0.5"))
+        if len(values) >= min_n and mad > 0:
+            values = [
+                v
+                for v in values
+                if not (
+                    abs(v - median) > mad_factor * mad and abs(v - median) > min_pct / 100 * median
+                )
+            ]
         if len(values) < hist["min_shipments"]:
             continue
         rows.append(
@@ -94,6 +127,7 @@ def lane_history(world: World) -> list[list[Any]]:
                 round2(percentile_cont(values, high)),
                 start,
                 end,
+                measures[key],
             ]
         )
     return rows
@@ -570,6 +604,7 @@ def render_ground_truth(world: World) -> Output:
                 "p90",
                 "window_from",
                 "window_to",
+                "measure",
             ],
             lanes,
         ),

@@ -26,3 +26,11 @@ open question: which real index (source and publication date) will be used?
 
 ## Ground truth
 `data/ground_truth/diesel_index.csv`, `floater_bands.csv`.
+
+## How it is read (phase 6)
+- **Catalogue** `diesel_index` (logical key `diesel:index`) and `diesel_floater_bands`
+  (`diesel:floater_bands`): csv, `;`, locale de.
+- **Bronze:** `bronze.raw_diesel_index`, `bronze.raw_diesel_floater_band`.
+- **silver.diesel_index:** "2026-10" -> 2026-10-01, "1,620" -> 1.620; implausible prices
+  (outside 0.5-5 EUR/l) are ERROR. **silver.diesel_floater_band:** bands must touch exactly.
+- **ref.diesel_index, ref.diesel_floater_band.**

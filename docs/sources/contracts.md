@@ -33,3 +33,18 @@ Title, contract number `RV-<year>-<customer_no>`, the parties (company from
 
 ## Ground truth
 `data/ground_truth/contracts.csv`, `planted_issues.csv`.
+
+## How it is read (phase 6)
+- **Catalogue** `contracts`: pattern `contract_<customer>_<year>.(docx|pdf)`, logical key
+  `contract:<customer>_<year>`, reader `document` (Word: paragraphs and table cells in
+  document order; PDF: text lines and table cells via pdfplumber).
+- **Bronze:** `bronze.raw_document_block` (24 blocks for 4711's 2026 contract).
+- **Extractor** `contract` (`ingestion/extractors/contract.py`): 21 text patterns plus
+  discount tables -> `bronze.extracted_contract_term` (term, value, evidence sentence,
+  pattern, block, confidence). Unusual wording has confidence < 0.90 (year only 0.80,
+  table discount 0.85).
+- **silver.contract:** one row per contract: dates ("bis 31.12.2026" -> valid_to
+  2027-01-01, "1. Januar 2026", "für das Jahr 2026"), price basis -> `tariff_ref` (STD,
+  KT-<no>, GRP-<group>), "8 v.H." -> 8.00, diesel FLOATER/FIXED, toll PERCENT/INCLUDED/
+  PER_KM, customer by number and name (`CUSTOMER_NO_MISMATCH` when they disagree).
+- **ref.customer_contract** (OK and WARN), with the evidence per term.

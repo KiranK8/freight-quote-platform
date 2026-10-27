@@ -22,3 +22,7 @@ Carton,carton,CARTON
 Parcel,parcel,CARTON
 Sonstiges,sonstiges,OTHER
 Other,other,OTHER
+HP,hp,HALF_PAL
+IP,ip,IND_PAL
+GB,gb,GITTERBOX
+KT,kt,CARTON

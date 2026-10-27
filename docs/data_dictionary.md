@@ -113,27 +113,57 @@ Run logs, load audit, the migration history and items that need a human decision
 - **Grain:** one attempt to load one source file into bronze, or one load of the configuration files into `ref` (`source_type` `CONFIG`, from phase 3)
 - **Primary key:** `load_id`
 - **Extra rule:** a bronze file hash can have at most one `SUCCESS` row (partial unique index), so the same file is never loaded twice. Configuration loads (`CONFIG`) are excluded since V010: they synchronise `ref` with the YAML files and may legitimately be repeated
+- **Logical file identity (V014, phase 6):** `logical_key` = source + period or key (e.g. `shipments:2025-05`). New content for an existing logical file is loaded as the next `file_version`; `(logical_key, file_version)` is unique for `SUCCESS` rows. Silver uses only the latest version (`ops.v_file_version.is_latest`)
 
 | Column | Type | Null | Default | Rule | Meaning |
 |---|---|---|---|---|---|
 | load_id | uuid | no | `gen_random_uuid()` | | Unique id of this load attempt; copied to every bronze row it writes |
 | file_name | text | no | | | Name of the source file |
 | file_hash | char(64) | no | | SHA-256 hex | SHA-256 of the file content; identifies the same file under any name |
-| source_type | text | no | | `CUSTOMER`, `CONTRACT_TEXT`, `TARIFF_EXCEL`, `FTL_RATE`, `SURCHARGE`, `SHIPMENT_HISTORY`, `DIESEL_INDEX`, `TOLL_RATE`, `POSTAL_CODE`, `CONFIG` | Kind of source; decides the target bronze table (`CONFIG` = business rule YAML files, V009) |
+| source_type | text | no | | `CUSTOMER`, `CONTRACT`, `TARIFF`, `RATE`, `SURCHARGE`, `DIESEL_INDEX`, `DIESEL_FLOATER`, `TOLL_RATE`, `COST_RATE`, `SHIPMENT_HISTORY`, `INVOICE`, `POSTAL_CODE`, `CONFIG`, `UNKNOWN` (V014) | Kind of source (`CONFIG` = business rule YAML files, V009; `UNKNOWN` = file matching no source) |
 | rows_loaded | integer | yes | | `>= 0` | Number of rows written; empty while the load is running |
-| status | text | no | `'STARTED'` | `STARTED`, `SUCCESS`, `FAILED`, `SKIPPED_DUPLICATE` | Result of the load |
+| status | text | no | `'STARTED'` | `STARTED`, `SUCCESS`, `FAILED`, `SKIPPED_DUPLICATE`, `UNKNOWN_FILE` (V014) | Result of the load |
 | message | text | yes | | | Error text or remark |
 | load_ts | timestamptz | no | `now()` | | When the load started |
+| source_name | text | yes | | source in `config/sources.yaml` | Source, e.g. `shipments_new`; empty for `CONFIG` loads (V014) |
+| logical_key | text | yes | | | Logical file identity, e.g. `shipments:2025-05`, `contract:4711_2026` (V014) |
+| file_version | integer | yes | | `>= 1`; unique per `logical_key` for `SUCCESS` | Version of the logical file (V014) |
+| file_size | bigint | yes | | `>= 0` | File size in bytes (V014) |
+| number_locale | text | yes | | `de`, `iso` | How numbers are written in the file, from `config/sources.yaml` (V014) |
+| reader | text | yes | | | Reader used: `csv`, `fixed_width`, `xlsx_cells`, `docx_text`, `pdf_text_tables`, `geonames_zip` (V014) |
+| finished_ts | timestamptz | yes | | | When the load ended (V014) |
+
+### View ops.v_file_version
+- **Owner:** SQL migrations · **Phase:** 6 (V014)
+- **Grain:** one successfully loaded file version
+- Columns: `load_id`, `source_name`, `source_type`, `logical_key`, `file_version`, `file_name`, `file_hash`, `file_size`, `number_locale`, `reader`, `load_ts`, **`is_latest`** (the version silver uses). Readable by `role_ingest` and `role_transform`.
+
+### ops.extraction_log
+- **Owner:** SQL migrations · **Phase:** 6 (V014)
+- **Grain:** one run of one layout extractor (`ingestion/extractors`) on one loaded file
+- **Primary key:** `extraction_id`
+- **Extra rule:** one `SUCCESS` per `(load_id, extractor, extractor_version)`: an extractor version runs once per file; a new version extracts again and silver uses the newest successful run
+
+| Column | Type | Null | Default | Rule | Meaning |
+|---|---|---|---|---|---|
+| extraction_id | uuid | no | `gen_random_uuid()` | | Unique id of the run; copied to every extracted row |
+| load_id | uuid | no | | FK `ops.load_log` | Loaded file the extractor read |
+| extractor | text | no | | | Extractor name, e.g. `tariff`, `contract` |
+| extractor_version | text | no | | | Version of the extractor code |
+| status | text | no | `'STARTED'` | `STARTED`, `SUCCESS`, `FAILED` | Result |
+| rows_extracted | integer | yes | | `>= 0` | Extracted rows |
+| message | text | yes | | | Error text or remark |
+| extracted_at | timestamptz | no | `now()` | | When the extraction ran |
 
 ### ops.review_queue
-- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 7)
+- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 6 by `scripts/sync_review_queue.py`)
 - **Grain:** one item that needs a human decision
-- **Primary key:** `item_id`
+- **Primary key:** `item_id`; **unique:** `(entity, entity_id, reason_code)` (V014): a repeated sync updates the item instead of adding a duplicate; resolved items stay resolved
 
 | Column | Type | Null | Default | Rule | Meaning |
 |---|---|---|---|---|---|
 | item_id | bigint identity | no | generated | | Running number of the review item |
-| entity | text | no | | `RFQ`, `QUOTE`, `TARIFF`, `CUSTOMER`, `SHIPMENT`, `OTHER` | Kind of record that needs review |
+| entity | text | no | | `RFQ`, `QUOTE`, `TARIFF`, `CUSTOMER`, `SHIPMENT`, `OTHER`, `CONTRACT`, `INVOICE`, `SURCHARGE`, `RATE`, `COST`, `FILE` (V014) | Kind of record that needs review |
 | entity_id | text | no | | | Id of that record (e.g. rfq id or quote id) |
 | reason_code | text | no | | upper-case code | Why it needs review, e.g. `ABOVE_AUTO_LIMIT`, `UNKNOWN_PLZ` |
 | detail | jsonb | no | `'{}'` | | Additional facts for the reviewer |
@@ -141,6 +171,7 @@ Run logs, load audit, the migration history and items that need a human decision
 | assigned_to | text | yes | | | User id of the person handling it |
 | resolved_at | timestamptz | yes | | set together with `resolution` | When it was resolved; empty = open |
 | resolution | text | yes | | set together with `resolved_at` | What was decided |
+| last_seen_at | timestamptz | yes | | | Last pipeline run that still found the problem (V014) |
 
 ### ops.watermark
 - **Owner:** SQL migrations · **Phase:** 2 (used from phase 6)
@@ -154,8 +185,8 @@ Run logs, load audit, the migration history and items that need a human decision
 | updated_at | timestamptz | no | `now()` | | When the watermark was last moved |
 
 ### ops.run_summary
-- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 12)
-- **Grain:** one run of one scheduled workflow (Airflow DAG)
+- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 6 by `scripts/run_pipeline.py`, dag `data_pipeline`; Airflow from phase 12)
+- **Grain:** one run of one scheduled workflow (Airflow DAG) or pipeline run
 - **Primary key:** `(dag, run_id)`
 
 | Column | Type | Null | Default | Rule | Meaning |
@@ -174,10 +205,39 @@ Run logs, load audit, the migration history and items that need a human decision
 
 ## Schema `bronze`: raw data exactly as received
 
-Append-only: rows are inserted, never updated or deleted. All source columns are
-`text` so that nothing is lost or rejected on the way in; cleaning happens in silver.
+Append-only: rows are inserted, never updated or deleted. All source values are `text`
+so that nothing is lost or rejected on the way in; interpretation happens in silver.
+Two levels (phase 6, decisions 55-56):
 
-### Metadata columns (in every bronze table)
+1. **Faithful raw** (`raw_*`): what the file contains, without interpreting the layout:
+   rows of CSV and fixed-width files, every non-empty Excel cell, every Word paragraph,
+   PDF text line and table cell.
+2. **Extracted** (`extracted_*`): values located by the Python layout extractors
+   (`ingestion/extractors`), still text, each with lineage (file, sheet, cell or block)
+   and an extraction confidence.
+
+| Table | Level | Grain | Fed by |
+|---|---|---|---|
+| `raw_customer` | 1 | one row of a customer file | `customers/customers_erp.csv`, `customers/customers_legacy.txt` |
+| `raw_shipment_history` | 1 | one row of a shipment file | `shipments/shipments_*.txt` (old layout), `shipments_*.csv` |
+| `raw_invoice` | 1 | one invoice line | `invoices/invoices_*.csv` |
+| `raw_diesel_index` | 1 | one month | `diesel/diesel_index_monthly.csv` |
+| `raw_diesel_floater_band` | 1 | one band | `diesel/diesel_floater_bands.csv` |
+| `raw_excel_cell` | 1 | one non-empty cell | `tariffs/*.xlsx`, `rates/*.xlsx`, `surcharges/*.xlsx`, `costs/*.xlsx` |
+| `raw_document_block` | 1 | one paragraph, PDF line or table cell | `contracts/*.docx`, `contracts/*.pdf`, `toll/*.pdf` |
+| `raw_postal_code` | 1 | one GeoNames row | `data/raw/geonames/<date>/DE.zip` |
+| `raw_rfq_request` | 1 | one web request | quote API (phase 9) |
+| `extracted_tariff`, `extracted_tariff_line` | 2 | one price table / one price | tariff extractor |
+| `extracted_ftl_rate`, `extracted_part_load_rate` | 2 | one rate | rates extractor |
+| `extracted_surcharge` | 2 | one catalogue row | surcharge extractor |
+| `extracted_subcontractor`, `extracted_cost_rate`, `extracted_ftl_cost`, `extracted_cost_extra` | 2 | one subcontractor / cost / FTL cost / extra | cost extractor |
+| `extracted_toll_rate` | 2 | one toll rate | toll extractor |
+| `extracted_contract_term` | 2 | one contract term with evidence | contract extractor |
+
+Replaced in V015 (never filled): `raw_contract_text`, `raw_tariff_excel`, `raw_ftl_rate`,
+`raw_surcharge`, `raw_toll_rate`.
+
+### Metadata columns (in every level 1 table)
 
 | Column | Type | Null | Default | Rule | Meaning |
 |---|---|---|---|---|---|
@@ -185,15 +245,31 @@ Append-only: rows are inserted, never updated or deleted. All source columns are
 | load_ts | timestamptz | no | `now()` | | When the row was written |
 | source_file | text | no | | | Source file name |
 | file_hash | char(64) | no | | SHA-256 hex | SHA-256 of the source file |
-| row_number | integer | no | | `>= 1` | Position of the row in the source file |
-| raw_payload | jsonb | no | | | The complete original row as JSON |
+| row_number | integer | no | | `>= 1` | Position of the row (cell, block) in the source file |
+| raw_payload | jsonb | no | | | The complete original row (cell, block) as JSON, with the original column names |
 
-- **Primary key (all bronze tables):** `(load_id, row_number)`
-- **Grain:** one row (or cell, paragraph) of one loaded source file
-- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 6)
+- **Primary key (all level 1 tables):** `(load_id, row_number)`
+- **Owner:** SQL migrations · **Phase:** 2, reworked in phase 6 (V015) · **Privileges:** `role_ingest` select and insert, `role_transform` select
+
+### Lineage columns (in every level 2 table)
+
+| Column | Type | Null | Default | Rule | Meaning |
+|---|---|---|---|---|---|
+| extraction_id | uuid | no | | FK `ops.extraction_log` | Extractor run that wrote the row |
+| item_no | integer | no | | `>= 1` | Position within the run |
+| load_id | uuid | no | | FK `ops.load_log` | Loaded file the values come from |
+| source_file | text | no | | | Source file name |
+| sheet | text | yes | | | Worksheet (Excel) or page (PDF) of the main value |
+| source_ref | text | no | | | Cell address or block of the main value, e.g. `J18`, `block 14` |
+| refs | jsonb | no | `'{}'` | | Where each value was found: field -> cell or block |
+| confidence | numeric(3,2) | no | | `0`-`1` | How certain the extractor is |
+
+- **Primary key (all level 2 tables):** `(extraction_id, item_no)`
+- **Owner:** SQL migrations (V016) · **Phase:** 6
 
 ### bronze.raw_customer
-Customer master data export.
+Customer master data exports: new ERP (CSV) and old system (fixed width, columns mapped
+by `config/layouts/customers_legacy.yaml`).
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
@@ -205,87 +281,100 @@ Customer master data export.
 | contact | text | yes | Contact person |
 | email | text | yes | Contact e-mail |
 | phone | text | yes | Contact phone |
-| payment_terms | text | yes | Payment terms as text |
-
-### bronze.raw_contract_text
-Text extracted from customer contract documents, one paragraph or table per row.
-
-| Column | Type | Null | Meaning |
-|---|---|---|---|
-| file_name | text | yes | Contract document name |
-| page | text | yes | Page number |
-| paragraph_text | text | yes | Paragraph text |
-| table_cells | text | yes | Table content as text, if the row comes from a table |
-
-### bronze.raw_tariff_excel
-Tariff workbooks, one cell per row.
-
-| Column | Type | Null | Meaning |
-|---|---|---|---|
-| sheet | text | yes | Worksheet name |
-| header_row | text | yes | Row number of the header the cell belongs to |
-| cell_ref | text | yes | Cell address, e.g. `C7` |
-| cell_value | text | yes | Cell content as text |
-
-### bronze.raw_ftl_rate
-Full truck load price list.
-
-| Column | Type | Null | Meaning |
-|---|---|---|---|
-| km_band | text | yes | Distance band, e.g. `0-100` |
-| vehicle_type | text | yes | Vehicle type |
-| price | text | yes | Price as delivered |
-
-### bronze.raw_surcharge
-Surcharge list.
-
-| Column | Type | Null | Meaning |
-|---|---|---|---|
-| name | text | yes | Surcharge name as delivered |
-| value | text | yes | Amount or percentage |
-| basis | text | yes | What the value applies to |
+| payment_terms | text | yes | Payment terms as text (`30 Tage netto`, old: `30`) |
+| customer_group | text | yes | Customer group as delivered (`INDUSTRY`, old `IND`) (V015) |
+| credit_limit | text | yes | Credit limit as delivered (V015) |
+| status | text | yes | Status as delivered (`aktiv`, old `A`) (V015) |
 
 ### bronze.raw_shipment_history
-Past shipments with invoiced amounts.
+Past shipments with the amounts charged; old fixed-width layout
+(`config/layouts/shipments_old.yaml`) and new CSV layout map to the same columns.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
 | shipment_no | text | yes | Shipment number |
-| ship_date | text | yes | Shipping date |
-| customer | text | yes | Customer number or name |
+| ship_date | text | yes | Shipping date (`02.03.2026`, old `20241202`, sometimes an Excel day number) |
+| customer | text | yes | Customer name as typed (one of its spellings) |
 | from_plz | text | yes | Pickup postcode |
 | to_plz | text | yes | Delivery postcode |
-| service | text | yes | Service as delivered |
-| kg | text | yes | Weight in kg |
+| service | text | yes | Service as delivered (`Stückgut`, old `STG`) |
+| kg | text | yes | Real weight in kg |
 | ldm | text | yes | Loading metres |
 | pallets | text | yes | Number of pallets |
 | base_freight | text | yes | Base freight amount |
 | diesel | text | yes | Diesel surcharge amount |
 | toll | text | yes | Toll amount |
-| extras | text | yes | Other surcharges |
+| extras | text | yes | Other surcharges as free text (`Avis 15,00; HB 25,00; PT 4x4,50`) |
 | net_total | text | yes | Net invoice total |
-| cost | text | yes | Internal cost |
+| cost | text | yes | Subcontractor cost |
+| service_level | text | yes | Service level (`Standard`, old `STD`) (V015) |
+| packaging | text | yes | Packaging (`Europalette`, old `EP`) (V015) |
+| volume | text | yes | Volume in m3 (V015) |
+| chargeable_kg | text | yes | Chargeable weight (V015) |
+| zone | text | yes | Tariff zone (V015) |
+| discount | text | yes | Discount amount (negative in the new layout) (V015) |
+| insurance | text | yes | Insurance amount (V015) |
+
+### bronze.raw_invoice
+Invoice lines, one per shipment (V015). Columns: `invoice_no`, `invoice_date`,
+`customer_no`, `shipment_no`, `net`, `vat`, `gross` (all text, nullable).
 
 ### bronze.raw_diesel_index
-Published diesel price index.
+Published diesel price index, one row per month.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
 | period | text | yes | Period, e.g. `2026-09` |
-| price | text | yes | Index value or price |
+| price | text | yes | Price as delivered (`1,620`) |
 | unit | text | yes | Unit, e.g. `EUR/l` |
-| source_url | text | yes | Where the value was published |
+| source_url | text | yes | Where the value was published (column `Quelle`) |
 
-### bronze.raw_toll_rate
-Road toll rates.
+### bronze.raw_diesel_floater_band
+Diesel floater table (V015). Columns: `price_from` (included), `price_to` (excluded),
+`surcharge_pct` (all text, nullable).
 
-| Column | Type | Null | Meaning |
-|---|---|---|---|
-| weight_class | text | yes | Vehicle weight class |
-| axles | text | yes | Number of axles |
-| emission_class | text | yes | Euro emission class |
-| co2_class | text | yes | CO2 class |
-| ct_per_km | text | yes | Rate in cent per km |
+### bronze.raw_excel_cell
+Every non-empty cell of every Excel file (V015).
+
+| Column | Type | Null | Rule | Meaning |
+|---|---|---|---|---|
+| sheet | text | no | | Worksheet name |
+| cell_ref | text | no | | Cell address, e.g. `J18` |
+| row_idx | integer | no | `>= 1` | Row number |
+| col_idx | integer | no | `>= 1` | Column number (1 = A) |
+| raw_value | text | no | | Value as stored (numbers with a dot, e.g. `15.8`; text as typed, e.g. `15,02`) |
+| value_type | text | no | `n`, `s`, `d`, `b`, `f` | number, text, date, true/false, formula |
+| number_format | text | yes | | Excel number format, e.g. `#,##0.00` |
+| merged_range | text | yes | | Merged range the cell starts, e.g. `A4:J4` |
+
+### bronze.raw_document_block
+Every paragraph (Word), text line (PDF) and table cell (V015).
+
+| Column | Type | Null | Rule | Meaning |
+|---|---|---|---|---|
+| page | integer | no | `>= 1` | Page (PDF); 1 for Word |
+| block_no | integer | no | `>= 1` | Position of the paragraph, line or table in the document |
+| block_type | text | no | `HEADING`, `PARAGRAPH`, `LINE`, `TABLE_CELL` | Kind of block |
+| style | text | yes | | Word style, e.g. `Heading 2` |
+| text | text | no | | Text exactly as extracted |
+| table_no | integer | yes | set exactly for `TABLE_CELL` | Table number |
+| table_row | integer | yes | set exactly for `TABLE_CELL` | Row in the table |
+| table_col | integer | yes | set exactly for `TABLE_CELL` | Column in the table |
+
+### Level 2 value columns (all text unless noted)
+| Table | Columns |
+|---|---|
+| `extracted_tariff` | `table_no` (integer), `orientation` (`ZONES_IN_COLUMNS`/`ZONES_IN_ROWS`), `document_title_text`, `table_title_text`, `validity_text`, `sheet_validity_text`, `minimum_text`, `footnote_text` |
+| `extracted_tariff_line` | `table_no` (integer), `zone_text`, `bracket_text`, `unit_text`, `price_text`, `price_value_type` |
+| `extracted_ftl_rate` | `validity_text`, `vehicle_text`, `km_band_text`, `price_text`, `min_price_text` |
+| `extracted_part_load_rate` | `validity_text`, `km_band_text`, `price_text` |
+| `extracted_surcharge` | `validity_text`, `name_text`, `value_text`, `unit_text`, `basis_text`, `condition_text`, `minimum_text` |
+| `extracted_subcontractor` | `sub_id_text`, `name_text`, `areas_text` |
+| `extracted_cost_rate` | `sub_id_text`, `validity_text`, `zone_text`, `bracket_text`, `unit_text`, `cost_text` |
+| `extracted_ftl_cost` | `valid_from_text`, `valid_to_text`, `vehicle_text`, `km_band_text`, `cost_text` |
+| `extracted_cost_extra` | `year_text`, `name_text`, `value_text`, `unit_text` |
+| `extracted_toll_rate` | `title_text`, `validity_text`, `weight_class_text`, `axles_text`, `emission_class_text`, `co2_class_text`, `ct_per_km_text` |
+| `extracted_contract_term` | `term` (`CONTRACT_ID`, `CUSTOMER`, `VALIDITY`, `PRICE_BASIS`, `DISCOUNT`, `DIESEL`, `TOLL`, `PAYMENT_TERMS`), `value_text`, `value2_text`, `detail_text`, `evidence_text` (the matching sentence), `pattern_id`, `block_no` (integer) |
 
 ### bronze.raw_postal_code
 German postcodes from the GeoNames postal code dump (tab-separated, 12 columns).
@@ -508,6 +597,12 @@ a file load, so `load_id` has no foreign key: the API creates one id per request
 | value_status | text | no | `'ASSUMPTION'` | `ASSUMPTION`, `CONFIRMED` | ASSUMPTION (still to be confirmed) or CONFIRMED |
 | source_note | text | yes | | | Where the value comes from or who confirmed it |
 
+### Function ref.damerau_levenshtein(a text, b text) -> integer
+- **Owner:** SQL migrations (V017) · **Phase:** 6 (review)
+- Number of single-letter edits (insert, delete, replace, swap of two neighbouring letters)
+  between two texts ("optimal string alignment"); used by `silver.customer_match_decision`
+  for the TYPO rule. Executable by `role_transform` and `role_api`.
+
 ### View ref.v_rules_current
 - **Owner:** SQL migrations · **Phase:** 3 (V009)
 - **Grain:** one rule value valid today (Europe/Berlin), one row per `rule_table` + `rule_code`
@@ -547,29 +642,332 @@ a file load, so `load_id` has no foreign key: the API creates one id per request
 | ref.postal_code_source | the postcode load in use (one row) | `load_id` | `load_id` uuid (ops.load_log), `loaded_at` timestamptz, `source_file` text, `source_rows` bigint; compared with `ref.distance_cache.postcode_load_id` (decision 38) |
 | ref.depot_coverage | one postcode area served by a depot | `plz2` | `plz2` text, `depot_id` text, `depot_name` text, `depot_plz` text |
 
-### dbt-owned ref tables (columns defined in their phase)
+### dbt-owned ref tables (phase 6: published reference data)
 
-| Table | Owner | Phase | Purpose |
-|---|---|---|---|
-| ref.charge_type | dbt seed | 3 | List of charge codes (base freight, diesel, toll, Avis, tail-lift, ...) |
-| ref.charge_alias | dbt seed | 3 | Alternative spellings of charges in source files, mapped to charge codes |
-| ref.packaging_type | dbt seed | 3 | Packaging codes (Euro pallet, industrial pallet, parcel, ...) with standard dimensions |
-| ref.packaging_alias | dbt seed | 3 | Alternative spellings of packaging in requests and source files, mapped to packaging codes |
-| ref.service_level | dbt seed | 3 | Service levels (standard, express, fixed date, ...) |
-| ref.customer | dbt model | 6 | Cleaned customer master data |
-| ref.customer_contact | dbt model | 6 | Contact persons per customer |
-| ref.customer_alias | dbt model | 6 | Alternative customer names used in source files |
-| ref.customer_contract | dbt model | 6 | Contract terms per customer (tariff, discounts, validity) |
-| ref.tariff | dbt model | 6 | Tariff headers (name, validity, customer or standard) |
-| ref.tariff_line | dbt model | 6 | Tariff prices per zone and weight band |
-| ref.ftl_rate | dbt model | 6 | Full truck load prices per distance band and vehicle |
-| ref.surcharge_rule | dbt model | 6 | Surcharge rules (amount or percent, basis, conditions) |
-| ref.diesel_index | dbt model | 6 | Diesel price index per period |
-| ref.diesel_floater_band | dbt model | 6 | Diesel price bands mapped to surcharge percentages |
-| ref.toll_rate | dbt model | 6 | Toll rates per vehicle class |
-| ref.cost_rate | dbt model | 6 | Internal cost rates for margin calculation |
-| ref.lane_price_history | dbt model | 6 | Historical price statistics per lane (from-zone to to-zone) |
-| ref.lane_price_history_detail | dbt model | 6 | Historical shipments behind each lane statistic |
+Seeds (phase 3, extended in phase 6): `ref.charge_type`, `ref.charge_alias` (+ old-system
+codes HB, HB Abholung, PT, FTG, FZT, EXP, Fixtag, Insel, Gefahrgutzuschlag (ADR),
+Versicherungsprämie), `ref.packaging_type`, `ref.packaging_alias` (+ HP, IP, GB, KT),
+`ref.service_level`, new `ref.code_alias` (domain, raw_name, normalized_name, code) and
+`ref.customer_alias_manual` (raw_name, customer_no, decided_by, decided_at, note).
+
+Models: built by `dbt build` from silver; **only rows with dq_status OK or WARN**; every
+model has an enforced dbt contract (column names and types below). The model files are
+called `ref_<name>.sql` (dbt model names must be unique; silver has models with the same
+names), the tables are `ref.<name>`. Readable by `role_api` (V002 default privileges).
+
+#### ref.customer
+Customer master with history (SCD2 from customer_snapshot); is_current = today's data. Phase 6.
+
+- **Grain:** one customer and version (SCD2) · **Key:** `(customer_no, valid_from)` · **Owner:** dbt model `ref_customer` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| customer_no | text | Customer number |
+| name | text | Company name (from the ERP export, else the old system) |
+| legal_form | text | Legal form (GmbH, GmbH & Co. KG, AG, KG, e.K.) |
+| street | text | Street and house number |
+| plz | text | Postcode (5 digits) |
+| city | text | City |
+| customer_group | text | RETAIL, INDUSTRY, AUTOMOTIVE, FOOD, RETAIL_PARTNERS |
+| payment_terms_days | integer | Payment terms in days |
+| credit_limit | numeric(12,2) | Credit limit in EUR |
+| status | text | ACTIVE, INACTIVE, BLOCKED |
+| in_erp_file | boolean | Customer is in the new ERP export |
+| in_legacy_file | boolean | Customer is in the old system export |
+| valid_from | timestamp with time zone | Start of this version (snapshot) |
+| valid_to | timestamp with time zone | End of this version; empty = current |
+| is_current | boolean | This is the current version |
+| source_file | text | File the data comes from |
+
+#### ref.customer_contact
+Contact person of each current customer.
+
+- **Grain:** one current customer with a contact person · **Key:** `customer_no` · **Owner:** dbt model `ref_customer_contact` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| customer_no | text | Customer number |
+| contact_name | text | Contact person |
+| email | text | E-mail (always an .example domain in the synthetic data) |
+| phone | text | Phone |
+
+#### ref.customer_alias
+Every resolvable spelling of a customer name (customer files, automatic and manual matches).
+
+- **Grain:** one spelling of a customer name · **Key:** `alias` · **Owner:** dbt model `ref_customer_alias` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| alias | text | Name as written in a file |
+| normalized_name | text | Normalised form used for matching |
+| customer_no | text | Customer the name means |
+| match_method | text | MASTER_FILE, MANUAL, CUSTOMER_NO, NORMALIZED_NAME, TYPO, FUZZY |
+| match_confidence | numeric(4,3) | Confidence of the match (1 = certain) |
+
+#### ref.customer_contract
+Customer contracts (OK and WARN) with price list, discount, diesel and toll terms and evidence.
+
+- **Grain:** one contract document · **Key:** `contract_id` · **Owner:** dbt model `ref_customer_contract` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| contract_id | text | Contract number, e.g. RV-2026-4711 |
+| customer_no | text | Customer |
+| valid_from | date | First valid day |
+| valid_to | date | First day no longer valid |
+| price_basis | text | STANDARD, CUSTOMER or GROUP |
+| tariff_ref | text | Price list: STD, KT-<no> or GRP-<group> |
+| discount_pct | numeric(6,2) | Discount on the base freight in percent |
+| diesel_mode | text | FLOATER or FIXED |
+| diesel_fixed_pct | numeric(6,2) | Fixed diesel percent (diesel_mode FIXED) |
+| toll_mode | text | PERCENT, INCLUDED or PER_KM |
+| toll_value | numeric(10,4) | Toll percent of the net freight or EUR per road km |
+| payment_terms_days | integer | Payment terms in days |
+| min_confidence | numeric(3,2) | Lowest extraction confidence of the terms |
+| evidence | jsonb | Matching sentence per term |
+| dq_status | text | OK or WARN |
+| dq_reasons | text[] | Warnings, e.g. VALIDITY_YEAR_ONLY |
+| source_file | text | Contract document |
+
+#### ref.tariff
+Price list versions (OK and WARN).
+
+- **Grain:** one price list version · **Key:** `tariff_id` · **Owner:** dbt model `ref_tariff` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| tariff_id | text | Price list version, e.g. STD-20260101 |
+| tariff_ref | text | Price list: STD, KT-<no>, GRP-<group> |
+| owner | text | STANDARD, CUSTOMER or GROUP |
+| owner_ref | text | Customer number or group; empty for the standard list |
+| name | text | Title of the price list |
+| valid_from | date | First valid day |
+| valid_to | date | First day no longer valid |
+| minimum_charge | numeric(12,2) | Minimum freight per shipment |
+| dq_status | text | OK or WARN |
+| dq_reasons | text[] | Warnings, e.g. VALIDITY_OVERLAP_ADJUSTED |
+| source_file | text | Price list file |
+| sheet | text | Worksheet |
+
+#### ref.tariff_line
+Prices per price list version, zone and weight bracket (kg_from, kg_to].
+
+- **Grain:** one price: version, zone, weight bracket · **Key:** `tariff_line_id` · **Owner:** dbt model `ref_tariff_line` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| tariff_line_id | text | tariff_id/zone/kg_from |
+| tariff_id | text | Price list version |
+| zone | smallint | Tariff zone 1-8 |
+| kg_from | integer | Bracket: over this weight |
+| kg_to | integer | Bracket: up to and including this weight |
+| unit | text | PER_SHIPMENT or PER_100KG |
+| price | numeric(12,4) | Price in EUR; empty when on_request |
+| on_request | boolean | No price: on request (quote goes to review) |
+| dq_status | text | OK or WARN |
+| source_file | text | Price list file |
+| sheet | text | Worksheet |
+| cell_ref | text | Cell of the price |
+
+#### ref.ftl_rate
+Full truck load rates per vehicle and distance band.
+
+- **Grain:** one FTL rate: version, vehicle, distance band · **Key:** `(valid_from, vehicle, km_from)` · **Owner:** dbt model `ref_ftl_rate` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| vehicle | text | Vehicle (7.5t, 12t, 40t) |
+| km_from | integer | Band: over this road km |
+| km_to | integer | Band: up to and including this road km; empty = open |
+| price_per_km | numeric(10,4) | EUR per road km |
+| min_price | numeric(12,2) | Minimum price |
+| valid_from | date | First valid day |
+| valid_to | date | First day no longer valid |
+| source_file | text | Rates file |
+| sheet | text | Worksheet |
+| cell_ref | text | Cell |
+
+#### ref.part_load_rate
+Part load rates per distance band (EUR per loading metre).
+
+- **Grain:** one part load rate: version, distance band · **Key:** `(valid_from, km_from)` · **Owner:** dbt model `ref_part_load_rate` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| km_from | integer | Band: over this road km |
+| km_to | integer | Band: up to and including; empty = open |
+| price_per_ldm | numeric(10,4) | EUR per loading metre |
+| valid_from | date | First valid day |
+| valid_to | date | First day no longer valid |
+| source_file | text | Rates file |
+| sheet | text | Worksheet |
+| cell_ref | text | Cell |
+
+#### ref.surcharge_rule
+Surcharge rules: charge code, calculation method, value, min, max, trigger, validity.
+
+- **Grain:** one surcharge rule version · **Key:** `surcharge_id` · **Owner:** dbt model `ref_surcharge_rule` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| surcharge_id | text | charge_code-valid_from |
+| charge_code | text | Charge (ref.charge_type) |
+| calc_method | text | PERCENT_OF_BASE, PER_SHIPMENT, PER_UNIT, PER_KM, PER_100KG, PERCENT_OF_GOODS_VALUE, PER_HOUR |
+| value | numeric(12,4) | Amount in EUR or percentage |
+| min_amount | numeric(12,2) | Minimum amount |
+| max_amount | numeric(12,2) | Maximum amount |
+| trigger | jsonb | When and how it applies (basis, unit, stop, per, free_minutes, condition) |
+| valid_from | date | First valid day |
+| valid_to | date | First day no longer valid |
+| name_de | text | Name in the catalogue |
+| source_file | text | Catalogue file |
+| sheet | text | Worksheet |
+| cell_ref | text | Cell of the name |
+
+#### ref.diesel_index
+Monthly diesel price.
+
+- **Grain:** one month · **Key:** `month` · **Owner:** dbt model `ref_diesel_index` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| month | date | First day of the month |
+| price_eur_per_l | numeric(6,3) | Diesel price in EUR per litre |
+| source_note | text | Where the price comes from |
+| source_file | text | Index file |
+
+#### ref.diesel_floater_band
+Diesel floater: price band [price_from, price_to) -> surcharge percent.
+
+- **Grain:** one diesel price band · **Key:** `price_from` · **Owner:** dbt model `ref_diesel_floater_band` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| price_from | numeric(6,3) | Diesel price from (included) |
+| price_to | numeric(6,3) | Diesel price to (excluded) |
+| surcharge_pct | numeric(6,2) | Surcharge in percent of the net freight |
+| source_file | text | Floater file |
+
+#### ref.toll_rate
+Toll rates in cent per km.
+
+- **Grain:** one toll rate: weight class, axles, CO2 class · **Key:** `(weight_class, axles, co2_class)` · **Owner:** dbt model `ref_toll_rate` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| weight_class | text | Weight class |
+| axles | text | Axles |
+| emission_class | text | Emission class |
+| co2_class | smallint | CO2 class 1-5 |
+| ct_per_km | numeric(8,2) | Cent per km |
+| valid_from | date | First valid day |
+| valid_to | date | First day no longer valid |
+| source_file | text | Toll table file |
+
+#### ref.subcontractor
+Subcontractors and the delivery areas they serve.
+
+- **Grain:** one subcontractor · **Key:** `sub_id` · **Owner:** dbt model `ref_subcontractor` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| sub_id | text | Subcontractor id |
+| name | text | Name |
+| areas | text[] | First digits of the delivery postcodes served |
+| source_file | text | Cost file |
+
+#### ref.cost_rate
+Purchase prices: groupage per subcontractor, zone and bracket; FTL per km.
+
+- **Grain:** one purchase price (groupage cell or FTL band) and version · **Key:** `(service_type, sub_id or vehicle, zone, kg_from or km_from, valid_from)` · **Owner:** dbt model `ref_cost_rate` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| service_type | text | GROUPAGE or FTL |
+| sub_id | text | Subcontractor (GROUPAGE) |
+| zone | smallint | Zone (GROUPAGE) |
+| kg_from | integer | Bracket from (GROUPAGE) |
+| kg_to | integer | Bracket to (GROUPAGE) |
+| vehicle | text | Vehicle (FTL) |
+| km_from | integer | Band from (FTL) |
+| km_to | integer | Band to (FTL) |
+| unit | text | PER_SHIPMENT, PER_100KG or PER_KM |
+| cost | numeric(12,4) | Cost in EUR |
+| valid_from | date | First valid day |
+| valid_to | date | First day no longer valid |
+| source_file | text | Cost file |
+| sheet | text | Worksheet |
+| cell_ref | text | Cell |
+
+#### ref.cost_extra
+Extra costs of the subcontractors per charge code and version.
+
+- **Grain:** one extra cost per charge code and version · **Key:** `(charge_code, valid_from)` · **Owner:** dbt model `ref_cost_extra` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| charge_code | text | Charge |
+| calc_method | text | PER_SHIPMENT, PER_UNIT, PER_100KG or PERCENT_OF_GOODS_VALUE |
+| value | numeric(12,4) | Amount or percentage |
+| valid_from | date | First valid day |
+| valid_to | date | First day no longer valid |
+| name_de | text | Name in the cost file |
+| source_file | text | Cost file |
+
+#### ref.lane_price_history_detail
+Every shipment of the history window per lane group, with the value used and the exclusion reason.
+
+- **Grain:** one shipment of the window in one lane group (scope CUSTOMER or ALL) · **Key:** `(scope, customer_no, shipment_no)` · **Owner:** dbt model `ref_lane_price_history_detail` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| scope | text | CUSTOMER or ALL |
+| customer_no | text | Customer (scope CUSTOMER); empty for ALL |
+| from_plz2 | text | Pickup postcode area |
+| to_plz2 | text | Delivery postcode area |
+| service_type | text | GROUPAGE, PART_LOAD or FTL |
+| band_code | text | History band (ref.history_weight_band) |
+| shipment_no | text | Shipment |
+| ship_date | date | Ship date |
+| measure | text | NET_BASE_PER_100KG or NET_BASE_PER_KM |
+| measure_value | numeric(12,4) | Value of the measure |
+| lane_median | numeric(12,4) | Median of the group (used rows) |
+| lane_mad | numeric(12,4) | Median absolute deviation of the group |
+| lane_n | integer | Usable shipments of the group before outlier exclusion (outliers only from outlier_min_lane_n) |
+| is_excluded | boolean | Not used for the percentiles |
+| exclude_reason | text | DQ_NOT_OK, PER_SHIPMENT_PRICE, NO_BAND, OUTLIER_MAD |
+| history_rule_id | text | History rule used |
+| history_as_of | date | History calculated as of this day |
+| window_from | date | First day of the window |
+| window_to | date | First day after the window |
+| source_file | text | Shipment file |
+| source_row | integer | Row in the shipment file |
+
+#### ref.lane_price_history
+Price history per lane group: n, p10, median, p90 (percentile_cont) of the measure.
+
+- **Grain:** one lane group with at least min_shipments used shipments · **Key:** `(scope, customer_no, from_plz2, to_plz2, service_type, band_code)` · **Owner:** dbt model `ref_lane_price_history` · **Phase:** 6
+
+| Column | Type | Meaning |
+|---|---|---|
+| scope | text | CUSTOMER or ALL |
+| customer_no | text | Customer (scope CUSTOMER); empty for ALL |
+| from_plz2 | text | Pickup postcode area |
+| to_plz2 | text | Delivery postcode area |
+| service_type | text | GROUPAGE, PART_LOAD or FTL |
+| band_code | text | History band |
+| measure | text | NET_BASE_PER_100KG or NET_BASE_PER_KM |
+| n | integer | Shipments used |
+| p10 | numeric(12,2) | 10th percentile |
+| median | numeric(12,2) | Median |
+| p90 | numeric(12,2) | 90th percentile |
+| min_value | numeric(12,4) | Smallest value used |
+| max_value | numeric(12,4) | Largest value used |
+| min_shipments | integer | Minimum shipments of the history rule |
+| history_rule_id | text | History rule used |
+| history_as_of | date | History calculated as of this day |
+| window_from | date | First day of the window |
+| window_to | date | First day after the window |
 
 ---
 
@@ -795,10 +1193,37 @@ a file load, so `load_id` has no foreign key: the API creates one id per request
 ---
 
 ## Schema `silver`: cleaned data
-- **Owner:** dbt models · **Phase:** 6
-- Typed, cleaned and de-duplicated versions of the bronze tables; the general pattern is defined in phase 6.
+- **Owner:** dbt models · **Phase:** 4 (postcodes), 6 (everything else)
+- Typed, checked and matched data built from bronze. **Every phase 6 model** carries lineage
+  (`load_id`, `source_file`, row or cell / block, `logical_key`, `file_version`) and data
+  quality columns `dq_status` (`OK`, `WARN`, `ERROR`) and `dq_reasons` (text[]); nothing is
+  dropped (decision 59, reasons in `docs/data_quality.md`). Only the latest file version and
+  the latest extraction are used.
 - **silver.postal_code_place** (phase 4): one typed row per GeoNames row of the latest load (`load_id` with the newest `load_ts`). Columns: `plz` char(5), `place` text, `state` text, `state_code` text, `district` text, `county` text, `county_code` text, `lat` / `lon` numeric(9,6), `accuracy` smallint (empty source value -> NULL), `source_row` integer, `load_id` uuid. Empty strings become NULL.
 - **silver.postal_code_located** (phase 4): one row per postcode with at least one located place (GeoNames accuracy present). Columns: `plz`, `primary_city`, `all_places` text[], `lat` / `lon` numeric(9,6), `accuracy`, `place_count`. Only located places are used, so organisation names cannot appear (decision 39).
+
+| Model (phase 6) | Grain | Main columns |
+|---|---|---|
+| `file_version` | one successfully loaded file version | load_id, source_name, logical_key, file_version, number_locale, is_latest |
+| `extraction_latest` | the extractor run used per latest file version and extractor | extraction_id, load_id, extractor, extractor_version |
+| `customer_source` | one row of a customer file (latest versions) | customer_no, name, street, plz (repaired), city, contact, email, phone, payment_terms_days, customer_group, credit_limit, status, is_duplicate |
+| `customer_master` | one customer number (ERP first, else old system) | customer_no, name, legal_form, address, group, terms, status, in_erp_file, in_legacy_file |
+| `customer_known_name` | one name a customer is known by in the customer files | customer_no, name, normalized_name |
+| `customer_match_decision / customer_match` | one name found in shipment files or contracts | raw_name, match_method (MANUAL, CUSTOMER_NO, NORMALIZED_NAME, TYPO, FUZZY, REVIEW, AMBIGUOUS, UNMATCHED), customer_no, match_confidence, candidate and second candidate with scores, typo_distance and typo_second_distance, needs_review |
+| `contract` | one contract document | contract_id, customer_no, validity, price_basis, tariff_ref, discount_pct, diesel and toll terms, payment_terms_days, min_confidence, patterns, evidence, refs, needs_review |
+| `tariff` | one price table (price list version) | tariff_id, tariff_ref, owner, owner_ref, name, valid_from (after overlap adjustment), valid_to, stated_from, minimum_charge, validity texts, footnotes |
+| `tariff_line` | one price | tariff_line_id, tariff_id, zone, kg_from, kg_to (gap closed), kg_to_label, unit, unit_source, price, on_request, original texts |
+| `ftl_rate / part_load_rate` | one rate | validity, vehicle, km_from, km_to, price_per_km / price_per_ldm, min_price |
+| `surcharge` | one charge per catalogue row and version (Hebebühne: two) | charge_code, calc_method, value, min_amount, trigger, validity, original texts |
+| `diesel_index / diesel_floater_band` | one month / one band | month, price_eur_per_l / price_from, price_to, surcharge_pct |
+| `toll_rate` | one toll rate | weight_class, axles, emission_class, co2_class, ct_per_km, valid_from, valid_to |
+| `subcontractor / cost_rate / cost_extra` | one subcontractor / purchase price / extra cost | sub_id, areas / service_type, zone, kg or km band, unit, cost / charge_code, value, version |
+| `shipment` | one row of a shipment file (latest versions; duplicates kept) | shipment_no, ship_date, customer_no, match_method, postcodes (repaired), service_type, service_level, packaging, pallets, weights, volume, ldm (recalculated if missing), zone, amounts, is_duplicate, is_counted, original texts |
+| `shipment_extra` | one item of a shipment's extras text | shipment_no, position, label, charge_code, quantity, unit_amount, amount (sign corrected), stated_amount |
+| `shipment_priced` | one counted shipment | net_freight, measure, measure_value, band_code, is_per_shipment_price, road_km, zone_calculated, contract_id, tariff_id, list_base_freight, list_deviation_pct, is_list_price_outlier, extras_total |
+| `invoice_line / invoice_check` | one invoice line | invoice_no, invoice_date, customer_no, shipment_no, net, vat, gross / invoiced_net, agreed_net, difference, reason_guess, needs_review |
+| `review_candidate` | one problem that needs a person | entity, entity_id, reason_code, detail (synced to ops.review_queue) |
+| `customer_snapshot (snapshot)` | one customer version (SCD2) | customer master columns + dbt_valid_from, dbt_valid_to, dbt_scd_id |
 
 ## Schema `gold`: reporting
 - **Owner:** dbt models · **Phase:** 12

@@ -24,3 +24,12 @@ None planted. Open question: is pricing part loads only per ldm and distance rig
 
 ## Ground truth
 `data/ground_truth/ftl_rates.csv`, `part_load_rates.csv`.
+
+## How it is read (phase 6)
+- **Catalogue** `rates`: logical key `rates:ftl_part_load`, reader `xlsx_cells`.
+- **Extractor** `rates`: FTL sheets (header "Fahrzeug", km bands, "Mindestpreis") and
+  part load sheets (header "Entfernung", "EUR je Lademeter") -> `bronze.extracted_ftl_rate`,
+  `bronze.extracted_part_load_rate`.
+- **silver.ftl_rate / part_load_rate:** validity from the sheet text, "251-500 km" ->
+  (250, 500], "über 750 km" -> (750, open).
+- **ref.ftl_rate, ref.part_load_rate.**

@@ -61,7 +61,7 @@ Details: [docs/architecture.md](docs/architecture.md)
 | 3 | Business rules and reference lists (YAML, loader, dbt seeds) | ✅ done |
 | 4 | Postcodes, zones, distances (GeoNames, zone map, geo module) | ✅ done |
 | 5 | Synthetic data (source files with planted issues, ground truth) | ✅ done |
-| 6 | Ingestion and dbt | planned |
+| 6 | Ingestion and dbt (load, extract, clean, publish, reconcile; data quality, review queue) | ✅ done |
 | 7 | Pricing engine | planned |
 | 8 | Test requests (ground truth) | planned |
 | 9 | Quote API | planned |
@@ -111,7 +111,10 @@ python -m ingestion.loaders.geonames
 python -m data_generator.cli generate
 python -m data_generator.cli verify
 
-# 7. Run the checks
+# 7. Run the data pipeline: load, extract, dbt build, review queue, reconciliation
+python scripts\run_pipeline.py
+
+# 8. Run the checks
 ruff check .
 pytest
 .\scripts\dbt.ps1 test
@@ -187,14 +190,14 @@ Design and diagrams: [docs/data_dictionary.md](docs/data_dictionary.md),
 ## Folder overview
 | Folder | Content | Phase |
 |---|---|---|
-| `config/` | company data, business rules, quote terms (YAML) | 1, 3 |
+| `config/` | company data, business rules, quote terms, source catalogue and file layouts (YAML) | 1, 3, 6 |
 | `sql/migrations/` | versioned database migrations (`V###__name.sql`) | 2+ |
 | `backups/` | database backups (not in Git) | 2+ |
 | `data/` | local raw and processed data (not in Git) | 4-6 |
 | `data_generator/` | synthetic data generator, its settings and expected manifest | 5 |
 | `ground_truth/` | hand-checked reference quotes (the generated ground truth lives in `data/ground_truth/`) | 8 |
-| `ingestion/` | loaders into the `bronze` schema | 6 |
-| `dbt_project/` | dbt project: seeds (reference lists), later models (silver, ref, gold) | 3, 6, 12 |
+| `ingestion/` | load framework, readers and layout extractors (files -> `bronze`) | 4, 6 |
+| `dbt_project/` | dbt project: seeds, macros, snapshot, silver and ref models, tests (gold in phase 12) | 3, 4, 6, 12 |
 | `pricing_engine/` | price calculation | 7 |
 | `quote_api/` | FastAPI application | 9, 11 |
 | `common/` | shared code, e.g. configuration loader | 1+ |
@@ -253,6 +256,25 @@ Details: [docs/synthetic_data.md](docs/synthetic_data.md), one page per source i
 
 Output: `data/raw/synthetic/` and `data/ground_truth/` (not in Git). Same settings and
 same postcode load give byte-identical files.
+
+## Data pipeline
+Files -> `bronze` (exactly as received, cell by cell and paragraph by paragraph) ->
+located values (`bronze.extracted_*`) -> `silver` (typed, checked, matched, every row
+with `dq_status`) -> `ref` (only trusted rows, enforced dbt contracts) -> reconciliation
+with the ground truth. Problems go to `ops.review_queue`. Details:
+[docs/pipeline.md](docs/pipeline.md), [docs/data_quality.md](docs/data_quality.md),
+latest result: [docs/reports/phase-06-reconciliation.md](docs/reports/phase-06-reconciliation.md).
+
+| Task | Command |
+|---|---|
+| Run everything (about 70 s) | `python scripts\run_pipeline.py` |
+| After a change in dbt or a seed | `python scripts\run_pipeline.py --from-step dbt` |
+| Load files only / show what would be loaded | `python -m ingestion.cli load` / `... load --dry-run` |
+| Run the layout extractors | `python -m ingestion.cli extract` |
+| Show the source catalogue | `python -m ingestion.cli sources` |
+| Update the review queue | `python scripts\sync_review_queue.py` |
+| Compare with the ground truth | `python scripts\reconcile_ground_truth.py` |
+| dbt documentation and lineage | `.\scripts\dbt.ps1 docs generate`, then `.\scripts\dbt.ps1 docs serve` |
 
 ## Data sources and attribution
 Postcode data © GeoNames (https://www.geonames.org), licensed under CC BY 4.0

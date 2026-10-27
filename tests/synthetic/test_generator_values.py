@@ -101,23 +101,37 @@ def test_no_other_4711_shipment_on_the_example_lane_in_the_window(world):
 
 
 def test_lane_history_expected_matches_a_numpy_recalculation(world, gt):
-    groups = defaultdict(list)
-    window = (date(2025, 11, 1), date(2026, 11, 1))
+    """Same rule as the data pipeline (decisions 63, 71), recalculated independently with
+    numpy: clean shipments only, no per-shipment prices; in groups of 10 or more, values more
+    than 3 x MAD and more than 15 % from the median are removed."""
     from data_generator.ground_truth import band_of
 
+    groups = defaultdict(list)
+    window = (date(2025, 11, 1), date(2026, 11, 1))
     for s in world.shipments:
-        if s.odd_price or not window[0] <= s.ship_date < window[1]:
+        if s.odd_price or s.planted or not window[0] <= s.ship_date < window[1]:
+            continue
+        if s.service_type == "GROUPAGE" and s.result.chargeable_kg <= 100:
             continue
         band = band_of(world, s.service_type, s.result.chargeable_kg, s.ldm)
         key = (s.from_plz[:2], s.to_plz[:2], s.service_type, band)
-        groups[("CUSTOMER", s.customer_no, *key)].append(float(s.result.net_per_100kg))
-        groups[("ALL", "", *key)].append(float(s.result.net_per_100kg))
+        value = (float(s.result.net_freight / s.road_km) if s.service_type == "FTL"
+                 else float(s.result.net_per_100kg))  # fmt: skip
+        groups[("CUSTOMER", s.customer_no, *key)].append(round(value, 2))
+        groups[("ALL", "", *key)].append(round(value, 2))
     rows = gt["lane_history_expected.csv"]
     assert rows
     for r in rows:
         key = (r["scope"], r["customer_no"], r["from_plz2"], r["to_plz2"], r["service_type"],
                r["band_code"])  # fmt: skip
-        values = groups[key]
+        values = np.array(groups[key])
+        median = np.percentile(values, 50, method="linear")
+        mad = np.percentile(np.abs(values - median), 50, method="linear")
+        if len(values) >= 10 and mad > 0:
+            far = (np.abs(values - median) > 3 * mad + 1e-9) & (
+                np.abs(values - median) > 0.15 * median + 1e-9
+            )
+            values = values[~far]
         assert len(values) == int(r["n"]) >= 5
         p = np.percentile(values, [10, 50, 90], method="linear")
         expected = [Decimal(r["p10"]), Decimal(r["median"]), Decimal(r["p90"])]

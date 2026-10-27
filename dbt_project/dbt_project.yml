@@ -20,6 +20,36 @@ flags:
   send_anonymous_usage_stats: false   # no usage data leaves this computer
   version_check: false                # versions are pinned in requirements.txt
 
+# Variables (phase 6). Business thresholds of the data pipeline; change them here only.
+vars:
+  # Price history is calculated as of this day (12 months up to and including it). The
+  # synthetic data ends on its reference date 2026-10-31; with real data this becomes the
+  # current day (decision 63).
+  history_as_of: "2026-10-31"
+  # Customer name matching (pg_trgm similarity of normalised names, decision 61)
+  match_auto: 0.85      # at least this: matched automatically
+  match_review: 0.60    # from this up to match_auto: review; below: unmatched
+  match_gap: 0.05       # best and second customer closer than this: review (ambiguous)
+  # Typing errors (decision 61, TYPO): within this many edits (Damerau-Levenshtein:
+  # a letter inserted, deleted, replaced or two neighbouring letters swapped) of exactly
+  # one customer, every other customer at least typo_min_gap edits further away
+  typo_max_distance: 1
+  typo_max_distance_long: 2     # for normalised names longer than typo_long_name_chars
+  typo_long_name_chars: 20
+  typo_min_gap: 2
+  typo_confidence: 0.90
+  # Contract terms below this extraction confidence go to review (decision 62)
+  term_review_confidence: 0.90
+  # A charged base freight more than this many percent away from the price list is
+  # flagged (PRICE_DEVIATION); normal deviations are up to 6 percent.
+  list_price_tolerance_pct: 8
+  # Lane price outliers: more than this many MADs from the lane median (decisions 63, 71)
+  outlier_mad_factor: 3
+  # ... and only if also more than this many percent from the lane median (decision 71)
+  outlier_min_deviation_pct: 15
+  # outliers are only looked for in lane groups with at least this many shipments
+  outlier_min_lane_n: 10
+
 # Models (from phase 4): the folder decides the schema; built as tables.
 models:
   freight_platform:

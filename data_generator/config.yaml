@@ -10,6 +10,11 @@ history:
   start: 2024-11-01          # first shipment day
   end: 2026-10-31            # last shipment day (included)
   invoices_from: 2025-11     # invoices exist for the last 12 months
+  # expected price history: values more than this many MADs from the lane median are
+  # outliers (same rule as the data pipeline, dbt var outlier_mad_factor)
+  outlier_mad_factor: 3
+  outlier_min_deviation_pct: 15   # and more than this many percent from the median
+  outlier_min_lane_n: 10          # only in lane groups with at least this many shipments
 
 output:
   raw_dir: data/raw/synthetic

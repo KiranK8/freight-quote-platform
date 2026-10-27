@@ -86,6 +86,20 @@ consistent; each needs confirmation before phase 7 relies on it.
 | Cost model | subcontractor by area; groupage cost = sell x factor; diesel/toll on cost at the sale percentages | Real purchase agreements? | Operations |
 | Extras abbreviations | shipment files use "HB", "HB Abholung", "PT" | Add these to the charge alias list in phase 6 (`charge_alias` seed) | Phase 6 |
 
+## Ingestion and data quality (phase 6)
+
+| Item | Current state | Question | Who |
+|---|---|---|---|
+| Matching thresholds | TYPO: distance 1 (2 for long names), gap 2, confidence 0.90; fuzzy: automatic >= 0.85, review 0.60-0.85, gap 0.05 (dbt vars) | Confirm with real customer names (watch for TYPO matches between customers with very similar names) | Owner, sales |
+| "Messezuschlag" | unknown charge, reviewed, not in the net total | Add it to the charge list (and to the price lists) or keep reviewing? | Pricing |
+| Price check tolerance | `PRICE_DEVIATION` above 8 % from the list price | Right tolerance for real prices (manual discounts, special deals)? | Pricing |
+| Outlier rule | 3 x MAD from the lane median, scopes CUSTOMER and ALL | Keep for real data? Minimum group size for outlier detection? | Pricing |
+| History date | dbt var `history_as_of` = 2026-10-31 (synthetic reference date) | Switch to the current day when real data arrives (decision 63) | Owner |
+| Cost file extras | the sheet names only a year ("Jahr 2024") | Ask the cost owner to state validity dates like the other sheets | Operations |
+| Toll table end date | end of the year named in the title | Confirm, or keep the table open-ended until a new one arrives | Pricing |
+| Missing loading metres | recalculated from pallets and packaging, halved when the chargeable weight shows stacked goods | Is the stacking guess acceptable, or should such shipments be reviewed? | Operations |
+| Review queue: who and which tool | `ops.review_queue` filled by the pipeline; worked with SQL in DBeaver (`docs/data_quality.md`); `assigned_to` empty | Who works the queue (roles per entity: customers and contracts, shipments, invoices), how often, who may resolve which reasons, and in which tool: a review page in the website (phase 10) or the scheduler's alerts and a report (phase 12)? **To be decided in phase 10 / 12.** | Management, owner |
+
 ## For phase 7 (pricing engine)
 
 | Item | Proposal to decide in phase 7 |
@@ -96,6 +110,9 @@ consistent; each needs confirmation before phase 7 relies on it.
 
 | Item | Decision | Date |
 |---|---|---|
+| Customer names with typing errors | matched automatically by the TYPO rule (Damerau-Levenshtein, decision 61) instead of 26 manual decisions | 2026-10-27 |
+| Price history measure for FTL | net base freight per road km (decision 63) | 2026-10-27 |
+| Charge aliases of the old system | HB, HB Abholung, PT, FTG, FZT and others added to `charge_alias` (decision 60) | 2026-10-27 |
 | PART_LOAD history bands | 0-8, 8-10, 10-11 ldm: a part load can be under 6 ldm when it is over 3000 kg (recorded in the `source_note` of `HIST_2026`) | 2026-10-26 |
 | 87491 Jungholz | Out of scope for automatic quotes, always manual review (seed `ref.postcode_exception`, decision 40; the check follows in phase 7). Whether and on which terms we deliver stays a case-by-case review (customs, VAT). | 2026-10-26 |
 | Express surcharge basis | 35 % of the net freight after discount, like diesel and toll (decision 48) | 2026-10-27 |

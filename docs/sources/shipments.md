@@ -60,3 +60,21 @@ reference pricer, ±6 % noise, 1 % odd prices, the 14 example-lane shipments of 
 
 ## Ground truth
 `data/ground_truth/shipments_clean.csv`, `lane_history_expected.csv`, `planted_issues.csv`.
+
+## How it is read (phase 6)
+| | Old system (2024-11 to 2025-04) | New system |
+|---|---|---|
+| Catalogue | `shipments_old` (fixed width, cp1252, layout `config/layouts/shipments_old.yaml`) | `shipments_new` (csv, utf-8, `;`) |
+| Logical key | `shipments:<YYYY-MM>` (both) | |
+| Bronze | `bronze.raw_shipment_history` (columns mapped to the same names) | |
+
+- **silver.shipment:** dates (dd.mm.yyyy, yyyymmdd, Excel day numbers), codes mapped
+  (STG / Stückgut -> GROUPAGE, FTG / Fixtag -> FIXED_DAY, EP / Europalette -> EUP),
+  postcodes repaired, missing ldm recalculated, discount positive in both layouts,
+  customer matched, duplicates across files kept but not counted, checks (decision 59).
+- **silver.shipment_extra:** "Avis 15,00; HB 25,00; PT 4x4,50" / "AVIS 12,00/HB 24,15" ->
+  one row per item with charge code (seed `charge_alias`: HB, HB Abholung, PT ...);
+  "Messezuschlag" stays unknown and goes to review.
+- **silver.shipment_priced:** net base freight, measure per 100 kg or per km, history band,
+  recalculated zone, list price check (`PRICE_DEVIATION` > 8 %).
+- **ref.lane_price_history_detail, ref.lane_price_history** (decision 63).

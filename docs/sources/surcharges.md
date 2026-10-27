@@ -32,3 +32,13 @@ None planted. The single "Hebebühne" row stands for two charge codes.
 
 ## Ground truth
 `data/ground_truth/surcharge_rules.csv`.
+
+## How it is read (phase 6)
+- **Catalogue** `surcharges`: logical key `surcharges:surcharge_catalogue`, reader `xlsx_cells`.
+- **Extractor** `surcharge`: the table under the header row "Zuschlag / Betrag / ..."
+  (columns found by their header text) -> `bronze.extracted_surcharge`.
+- **silver.surcharge:** name -> charge code with the seed `charge_alias` (Hebebühne -> two
+  rules, pickup and delivery), calc_method from the unit (PERCENT_OF_BASE for % of the net
+  freight, PER_SHIPMENT, PER_UNIT per pallet, PER_100KG, PERCENT_OF_GOODS_VALUE, PER_HOUR
+  per started hour) and a `trigger` JSON (basis, unit, stop, free_minutes, condition).
+- **ref.surcharge_rule** (24 rules: 12 per version).

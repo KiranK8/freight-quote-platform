@@ -127,3 +127,857 @@ models:
         description: File the postcodes come from
       - name: source_rows
         description: Number of rows of that load
+
+  # --- phase 6: published reference data (dbt contracts enforced) ------------------
+  - name: ref_customer
+    description: >
+      Customer master with history (SCD2 from customer_snapshot); is_current = today's data. Phase 6.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: customer_no
+        data_type: text
+        description: "Customer number"
+        data_tests: [not_null]
+      - name: name
+        data_type: text
+        description: "Company name (from the ERP export, else the old system)"
+        data_tests: [not_null]
+      - name: legal_form
+        data_type: text
+        description: "Legal form (GmbH, GmbH & Co. KG, AG, KG, e.K.)"
+      - name: street
+        data_type: text
+        description: "Street and house number"
+      - name: plz
+        data_type: text
+        description: "Postcode (5 digits)"
+        data_tests: [not_null]
+      - name: city
+        data_type: text
+        description: "City"
+      - name: customer_group
+        data_type: text
+        description: "RETAIL, INDUSTRY, AUTOMOTIVE, FOOD, RETAIL_PARTNERS"
+        data_tests: [not_null]
+      - name: payment_terms_days
+        data_type: integer
+        description: "Payment terms in days"
+      - name: credit_limit
+        data_type: numeric(12,2)
+        description: "Credit limit in EUR"
+      - name: status
+        data_type: text
+        description: "ACTIVE, INACTIVE, BLOCKED"
+        data_tests: [not_null]
+      - name: in_erp_file
+        data_type: boolean
+        description: "Customer is in the new ERP export"
+        data_tests: [not_null]
+      - name: in_legacy_file
+        data_type: boolean
+        description: "Customer is in the old system export"
+        data_tests: [not_null]
+      - name: valid_from
+        data_type: timestamp with time zone
+        description: "Start of this version (snapshot)"
+        data_tests: [not_null]
+      - name: valid_to
+        data_type: timestamp with time zone
+        description: "End of this version; empty = current"
+      - name: is_current
+        data_type: boolean
+        description: "This is the current version"
+        data_tests: [not_null]
+      - name: source_file
+        data_type: text
+        description: "File the data comes from"
+
+  - name: ref_customer_contact
+    description: >
+      Contact person of each current customer.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: customer_no
+        data_type: text
+        description: "Customer number"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ref_customer')
+                field: customer_no
+      - name: contact_name
+        data_type: text
+        description: "Contact person"
+        data_tests: [not_null]
+      - name: email
+        data_type: text
+        description: "E-mail (always an .example domain in the synthetic data)"
+      - name: phone
+        data_type: text
+        description: "Phone"
+
+  - name: ref_customer_alias
+    description: >
+      Every resolvable spelling of a customer name (customer files, automatic and manual matches).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: alias
+        data_type: text
+        description: "Name as written in a file"
+        data_tests:
+          - unique
+          - not_null
+      - name: normalized_name
+        data_type: text
+        description: "Normalised form used for matching"
+        data_tests: [not_null]
+      - name: customer_no
+        data_type: text
+        description: "Customer the name means"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ref_customer')
+                field: customer_no
+      - name: match_method
+        data_type: text
+        description: "MASTER_FILE, MANUAL, CUSTOMER_NO, NORMALIZED_NAME, TYPO, FUZZY"
+        data_tests: [not_null]
+      - name: match_confidence
+        data_type: numeric(4,3)
+        description: "Confidence of the match (1 = certain)"
+        data_tests: [not_null]
+
+  - name: ref_customer_contract
+    description: >
+      Customer contracts (OK and WARN) with price list, discount, diesel and toll terms and evidence.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: contract_id
+        data_type: text
+        description: "Contract number, e.g. RV-2026-4711"
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_no
+        data_type: text
+        description: "Customer"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ref_customer')
+                field: customer_no
+      - name: valid_from
+        data_type: date
+        description: "First valid day"
+        data_tests: [not_null]
+      - name: valid_to
+        data_type: date
+        description: "First day no longer valid"
+        data_tests: [not_null]
+      - name: price_basis
+        data_type: text
+        description: "STANDARD, CUSTOMER or GROUP"
+        data_tests: [not_null]
+      - name: tariff_ref
+        data_type: text
+        description: "Price list: STD, KT-<no> or GRP-<group>"
+        data_tests: [not_null]
+      - name: discount_pct
+        data_type: numeric(6,2)
+        description: "Discount on the base freight in percent"
+        data_tests: [not_null]
+      - name: diesel_mode
+        data_type: text
+        description: "FLOATER or FIXED"
+        data_tests: [not_null]
+      - name: diesel_fixed_pct
+        data_type: numeric(6,2)
+        description: "Fixed diesel percent (diesel_mode FIXED)"
+      - name: toll_mode
+        data_type: text
+        description: "PERCENT, INCLUDED or PER_KM"
+        data_tests: [not_null]
+      - name: toll_value
+        data_type: numeric(10,4)
+        description: "Toll percent of the net freight or EUR per road km"
+      - name: payment_terms_days
+        data_type: integer
+        description: "Payment terms in days"
+        data_tests: [not_null]
+      - name: min_confidence
+        data_type: numeric(3,2)
+        description: "Lowest extraction confidence of the terms"
+        data_tests: [not_null]
+      - name: evidence
+        data_type: jsonb
+        description: "Matching sentence per term"
+        data_tests: [not_null]
+      - name: dq_status
+        data_type: text
+        description: "OK or WARN"
+        data_tests: [not_null]
+      - name: dq_reasons
+        data_type: text[]
+        description: "Warnings, e.g. VALIDITY_YEAR_ONLY"
+      - name: source_file
+        data_type: text
+        description: "Contract document"
+        data_tests: [not_null]
+
+  - name: ref_tariff
+    description: >
+      Price list versions (OK and WARN).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: tariff_id
+        data_type: text
+        description: "Price list version, e.g. STD-20260101"
+        data_tests:
+          - unique
+          - not_null
+      - name: tariff_ref
+        data_type: text
+        description: "Price list: STD, KT-<no>, GRP-<group>"
+        data_tests: [not_null]
+      - name: owner
+        data_type: text
+        description: "STANDARD, CUSTOMER or GROUP"
+        data_tests: [not_null]
+      - name: owner_ref
+        data_type: text
+        description: "Customer number or group; empty for the standard list"
+      - name: name
+        data_type: text
+        description: "Title of the price list"
+      - name: valid_from
+        data_type: date
+        description: "First valid day"
+        data_tests: [not_null]
+      - name: valid_to
+        data_type: date
+        description: "First day no longer valid"
+        data_tests: [not_null]
+      - name: minimum_charge
+        data_type: numeric(12,2)
+        description: "Minimum freight per shipment"
+      - name: dq_status
+        data_type: text
+        description: "OK or WARN"
+        data_tests: [not_null]
+      - name: dq_reasons
+        data_type: text[]
+        description: "Warnings, e.g. VALIDITY_OVERLAP_ADJUSTED"
+      - name: source_file
+        data_type: text
+        description: "Price list file"
+        data_tests: [not_null]
+      - name: sheet
+        data_type: text
+        description: "Worksheet"
+
+  - name: ref_tariff_line
+    description: >
+      Prices per price list version, zone and weight bracket (kg_from, kg_to].
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: tariff_line_id
+        data_type: text
+        description: "tariff_id/zone/kg_from"
+        data_tests:
+          - unique
+          - not_null
+      - name: tariff_id
+        data_type: text
+        description: "Price list version"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('ref_tariff')
+                field: tariff_id
+      - name: zone
+        data_type: smallint
+        description: "Tariff zone 1-8"
+        data_tests: [not_null]
+      - name: kg_from
+        data_type: integer
+        description: "Bracket: over this weight"
+        data_tests: [not_null]
+      - name: kg_to
+        data_type: integer
+        description: "Bracket: up to and including this weight"
+        data_tests: [not_null]
+      - name: unit
+        data_type: text
+        description: "PER_SHIPMENT or PER_100KG"
+        data_tests: [not_null]
+      - name: price
+        data_type: numeric(12,4)
+        description: "Price in EUR; empty when on_request"
+      - name: on_request
+        data_type: boolean
+        description: "No price: on request (quote goes to review)"
+        data_tests: [not_null]
+      - name: dq_status
+        data_type: text
+        description: "OK or WARN"
+        data_tests: [not_null]
+      - name: source_file
+        data_type: text
+        description: "Price list file"
+        data_tests: [not_null]
+      - name: sheet
+        data_type: text
+        description: "Worksheet"
+      - name: cell_ref
+        data_type: text
+        description: "Cell of the price"
+        data_tests: [not_null]
+
+  - name: ref_ftl_rate
+    description: >
+      Full truck load rates per vehicle and distance band.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: vehicle
+        data_type: text
+        description: "Vehicle (7.5t, 12t, 40t)"
+        data_tests: [not_null]
+      - name: km_from
+        data_type: integer
+        description: "Band: over this road km"
+        data_tests: [not_null]
+      - name: km_to
+        data_type: integer
+        description: "Band: up to and including this road km; empty = open"
+      - name: price_per_km
+        data_type: numeric(10,4)
+        description: "EUR per road km"
+        data_tests: [not_null]
+      - name: min_price
+        data_type: numeric(12,2)
+        description: "Minimum price"
+      - name: valid_from
+        data_type: date
+        description: "First valid day"
+        data_tests: [not_null]
+      - name: valid_to
+        data_type: date
+        description: "First day no longer valid"
+        data_tests: [not_null]
+      - name: source_file
+        data_type: text
+        description: "Rates file"
+        data_tests: [not_null]
+      - name: sheet
+        data_type: text
+        description: "Worksheet"
+      - name: cell_ref
+        data_type: text
+        description: "Cell"
+
+  - name: ref_part_load_rate
+    description: >
+      Part load rates per distance band (EUR per loading metre).
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: km_from
+        data_type: integer
+        description: "Band: over this road km"
+        data_tests: [not_null]
+      - name: km_to
+        data_type: integer
+        description: "Band: up to and including; empty = open"
+      - name: price_per_ldm
+        data_type: numeric(10,4)
+        description: "EUR per loading metre"
+        data_tests: [not_null]
+      - name: valid_from
+        data_type: date
+        description: "First valid day"
+        data_tests: [not_null]
+      - name: valid_to
+        data_type: date
+        description: "First day no longer valid"
+        data_tests: [not_null]
+      - name: source_file
+        data_type: text
+        description: "Rates file"
+        data_tests: [not_null]
+      - name: sheet
+        data_type: text
+        description: "Worksheet"
+      - name: cell_ref
+        data_type: text
+        description: "Cell"
+
+  - name: ref_surcharge_rule
+    description: >
+      Surcharge rules: charge code, calculation method, value, min, max, trigger, validity.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: surcharge_id
+        data_type: text
+        description: "charge_code-valid_from"
+        data_tests:
+          - unique
+          - not_null
+      - name: charge_code
+        data_type: text
+        description: "Charge (ref.charge_type)"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('charge_type')
+                field: charge_code
+      - name: calc_method
+        data_type: text
+        description: "PERCENT_OF_BASE, PER_SHIPMENT, PER_UNIT, PER_KM, PER_100KG, PERCENT_OF_GOODS_VALUE, PER_HOUR"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [PERCENT_OF_BASE, PER_SHIPMENT, PER_UNIT, PER_KM, PER_100KG, PERCENT_OF_GOODS_VALUE, PER_HOUR]
+      - name: value
+        data_type: numeric(12,4)
+        description: "Amount in EUR or percentage"
+        data_tests: [not_null]
+      - name: min_amount
+        data_type: numeric(12,2)
+        description: "Minimum amount"
+      - name: max_amount
+        data_type: numeric(12,2)
+        description: "Maximum amount"
+      - name: trigger
+        data_type: jsonb
+        description: "When and how it applies (basis, unit, stop, per, free_minutes, condition)"
+        data_tests: [not_null]
+      - name: valid_from
+        data_type: date
+        description: "First valid day"
+        data_tests: [not_null]
+      - name: valid_to
+        data_type: date
+        description: "First day no longer valid"
+        data_tests: [not_null]
+      - name: name_de
+        data_type: text
+        description: "Name in the catalogue"
+        data_tests: [not_null]
+      - name: source_file
+        data_type: text
+        description: "Catalogue file"
+        data_tests: [not_null]
+      - name: sheet
+        data_type: text
+        description: "Worksheet"
+      - name: cell_ref
+        data_type: text
+        description: "Cell of the name"
+
+  - name: ref_diesel_index
+    description: >
+      Monthly diesel price.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: month
+        data_type: date
+        description: "First day of the month"
+        data_tests:
+          - unique
+          - not_null
+      - name: price_eur_per_l
+        data_type: numeric(6,3)
+        description: "Diesel price in EUR per litre"
+        data_tests: [not_null]
+      - name: source_note
+        data_type: text
+        description: "Where the price comes from"
+      - name: source_file
+        data_type: text
+        description: "Index file"
+        data_tests: [not_null]
+
+  - name: ref_diesel_floater_band
+    description: >
+      Diesel floater: price band [price_from, price_to) -> surcharge percent.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: price_from
+        data_type: numeric(6,3)
+        description: "Diesel price from (included)"
+        data_tests:
+          - unique
+          - not_null
+      - name: price_to
+        data_type: numeric(6,3)
+        description: "Diesel price to (excluded)"
+        data_tests: [not_null]
+      - name: surcharge_pct
+        data_type: numeric(6,2)
+        description: "Surcharge in percent of the net freight"
+        data_tests: [not_null]
+      - name: source_file
+        data_type: text
+        description: "Floater file"
+        data_tests: [not_null]
+
+  - name: ref_toll_rate
+    description: >
+      Toll rates in cent per km.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: weight_class
+        data_type: text
+        description: "Weight class"
+        data_tests: [not_null]
+      - name: axles
+        data_type: text
+        description: "Axles"
+        data_tests: [not_null]
+      - name: emission_class
+        data_type: text
+        description: "Emission class"
+        data_tests: [not_null]
+      - name: co2_class
+        data_type: smallint
+        description: "CO2 class 1-5"
+        data_tests: [not_null]
+      - name: ct_per_km
+        data_type: numeric(8,2)
+        description: "Cent per km"
+        data_tests: [not_null]
+      - name: valid_from
+        data_type: date
+        description: "First valid day"
+        data_tests: [not_null]
+      - name: valid_to
+        data_type: date
+        description: "First day no longer valid"
+      - name: source_file
+        data_type: text
+        description: "Toll table file"
+        data_tests: [not_null]
+
+  - name: ref_subcontractor
+    description: >
+      Subcontractors and the delivery areas they serve.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: sub_id
+        data_type: text
+        description: "Subcontractor id"
+        data_tests:
+          - unique
+          - not_null
+      - name: name
+        data_type: text
+        description: "Name"
+        data_tests: [not_null]
+      - name: areas
+        data_type: text[]
+        description: "First digits of the delivery postcodes served"
+        data_tests: [not_null]
+      - name: source_file
+        data_type: text
+        description: "Cost file"
+        data_tests: [not_null]
+
+  - name: ref_cost_rate
+    description: >
+      Purchase prices: groupage per subcontractor, zone and bracket; FTL per km.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: service_type
+        data_type: text
+        description: "GROUPAGE or FTL"
+        data_tests: [not_null]
+      - name: sub_id
+        data_type: text
+        description: "Subcontractor (GROUPAGE)"
+      - name: zone
+        data_type: smallint
+        description: "Zone (GROUPAGE)"
+      - name: kg_from
+        data_type: integer
+        description: "Bracket from (GROUPAGE)"
+      - name: kg_to
+        data_type: integer
+        description: "Bracket to (GROUPAGE)"
+      - name: vehicle
+        data_type: text
+        description: "Vehicle (FTL)"
+      - name: km_from
+        data_type: integer
+        description: "Band from (FTL)"
+      - name: km_to
+        data_type: integer
+        description: "Band to (FTL)"
+      - name: unit
+        data_type: text
+        description: "PER_SHIPMENT, PER_100KG or PER_KM"
+        data_tests: [not_null]
+      - name: cost
+        data_type: numeric(12,4)
+        description: "Cost in EUR"
+        data_tests: [not_null]
+      - name: valid_from
+        data_type: date
+        description: "First valid day"
+        data_tests: [not_null]
+      - name: valid_to
+        data_type: date
+        description: "First day no longer valid"
+        data_tests: [not_null]
+      - name: source_file
+        data_type: text
+        description: "Cost file"
+        data_tests: [not_null]
+      - name: sheet
+        data_type: text
+        description: "Worksheet"
+      - name: cell_ref
+        data_type: text
+        description: "Cell"
+
+  - name: ref_cost_extra
+    description: >
+      Extra costs of the subcontractors per charge code and version.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: charge_code
+        data_type: text
+        description: "Charge"
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('charge_type')
+                field: charge_code
+      - name: calc_method
+        data_type: text
+        description: "PER_SHIPMENT, PER_UNIT, PER_100KG or PERCENT_OF_GOODS_VALUE"
+        data_tests: [not_null]
+      - name: value
+        data_type: numeric(12,4)
+        description: "Amount or percentage"
+        data_tests: [not_null]
+      - name: valid_from
+        data_type: date
+        description: "First valid day"
+        data_tests: [not_null]
+      - name: valid_to
+        data_type: date
+        description: "First day no longer valid"
+        data_tests: [not_null]
+      - name: name_de
+        data_type: text
+        description: "Name in the cost file"
+        data_tests: [not_null]
+      - name: source_file
+        data_type: text
+        description: "Cost file"
+        data_tests: [not_null]
+
+  - name: ref_lane_price_history_detail
+    description: >
+      Every shipment of the history window per lane group, with the value used and the exclusion reason.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: scope
+        data_type: text
+        description: "CUSTOMER or ALL"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [CUSTOMER, ALL]
+      - name: customer_no
+        data_type: text
+        description: "Customer (scope CUSTOMER); empty for ALL"
+      - name: from_plz2
+        data_type: text
+        description: "Pickup postcode area; empty if the postcode is unknown (row excluded, DQ_NOT_OK)"
+      - name: to_plz2
+        data_type: text
+        description: "Delivery postcode area; empty if the postcode is unknown (row excluded, DQ_NOT_OK)"
+      - name: service_type
+        data_type: text
+        description: "GROUPAGE, PART_LOAD or FTL"
+      - name: band_code
+        data_type: text
+        description: "History band (ref.history_weight_band)"
+      - name: shipment_no
+        data_type: text
+        description: "Shipment"
+        data_tests: [not_null]
+      - name: ship_date
+        data_type: date
+        description: "Ship date"
+        data_tests: [not_null]
+      - name: measure
+        data_type: text
+        description: "NET_BASE_PER_100KG or NET_BASE_PER_KM"
+      - name: measure_value
+        data_type: numeric(12,4)
+        description: "Value of the measure"
+      - name: lane_median
+        data_type: numeric(12,4)
+        description: "Median of the group (used rows)"
+      - name: lane_mad
+        data_type: numeric(12,4)
+        description: "Median absolute deviation of the group"
+      - name: lane_n
+        data_type: integer
+        description: "Usable shipments of the group before outlier exclusion (outliers only from outlier_min_lane_n)"
+      - name: is_excluded
+        data_type: boolean
+        description: "Not used for the percentiles"
+        data_tests: [not_null]
+      - name: exclude_reason
+        data_type: text
+        description: "DQ_NOT_OK, PER_SHIPMENT_PRICE, NO_BAND, OUTLIER_MAD"
+      - name: history_rule_id
+        data_type: text
+        description: "History rule used"
+        data_tests: [not_null]
+      - name: history_as_of
+        data_type: date
+        description: "History calculated as of this day"
+        data_tests: [not_null]
+      - name: window_from
+        data_type: date
+        description: "First day of the window"
+        data_tests: [not_null]
+      - name: window_to
+        data_type: date
+        description: "First day after the window"
+        data_tests: [not_null]
+      - name: source_file
+        data_type: text
+        description: "Shipment file"
+        data_tests: [not_null]
+      - name: source_row
+        data_type: integer
+        description: "Row in the shipment file"
+        data_tests: [not_null]
+
+  - name: ref_lane_price_history
+    description: >
+      Price history per lane group: n, p10, median, p90 (percentile_cont) of the measure.
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: scope
+        data_type: text
+        description: "CUSTOMER or ALL"
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [CUSTOMER, ALL]
+      - name: customer_no
+        data_type: text
+        description: "Customer (scope CUSTOMER); empty for ALL"
+      - name: from_plz2
+        data_type: text
+        description: "Pickup postcode area"
+        data_tests: [not_null]
+      - name: to_plz2
+        data_type: text
+        description: "Delivery postcode area"
+        data_tests: [not_null]
+      - name: service_type
+        data_type: text
+        description: "GROUPAGE, PART_LOAD or FTL"
+        data_tests: [not_null]
+      - name: band_code
+        data_type: text
+        description: "History band"
+        data_tests: [not_null]
+      - name: measure
+        data_type: text
+        description: "NET_BASE_PER_100KG or NET_BASE_PER_KM"
+        data_tests: [not_null]
+      - name: n
+        data_type: integer
+        description: "Shipments used"
+        data_tests: [not_null]
+      - name: p10
+        data_type: numeric(12,2)
+        description: "10th percentile"
+        data_tests: [not_null]
+      - name: median
+        data_type: numeric(12,2)
+        description: "Median"
+        data_tests: [not_null]
+      - name: p90
+        data_type: numeric(12,2)
+        description: "90th percentile"
+        data_tests: [not_null]
+      - name: min_value
+        data_type: numeric(12,4)
+        description: "Smallest value used"
+        data_tests: [not_null]
+      - name: max_value
+        data_type: numeric(12,4)
+        description: "Largest value used"
+        data_tests: [not_null]
+      - name: min_shipments
+        data_type: integer
+        description: "Minimum shipments of the history rule"
+        data_tests: [not_null]
+      - name: history_rule_id
+        data_type: text
+        description: "History rule used"
+        data_tests: [not_null]
+      - name: history_as_of
+        data_type: date
+        description: "History calculated as of this day"
+        data_tests: [not_null]
+      - name: window_from
+        data_type: date
+        description: "First day of the window"
+        data_tests: [not_null]
+      - name: window_to
+        data_type: date
+        description: "First day after the window"
+        data_tests: [not_null]

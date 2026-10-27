@@ -105,10 +105,45 @@ updated, the other tests must pass), check the worked example in
 update-manifest`, run the tests again and commit the new `expected_manifest.json`
 together with the change.
 
+## Data pipeline
+
+| Task | Command |
+|---|---|
+| Run everything | `python scripts\run_pipeline.py` |
+| From a step / one step | `python scripts\run_pipeline.py --from-step dbt` / `--only review` |
+| Load new or corrected files | `python -m ingestion.cli load` (`--dry-run` first to see what happens) |
+| Load one file | `python -m ingestion.cli load --file data\raw\synthetic\tariffs\customer_2238.xlsx` |
+| Run the extractors | `python -m ingestion.cli extract` |
+| Review queue | `python scripts\sync_review_queue.py`, then the queries in `docs/data_quality.md` |
+| Reconcile (synthetic data) | `python scripts\reconcile_ground_truth.py` -> `docs/reports/phase-06-reconciliation.md` |
+| Last runs | `SELECT * FROM ops.run_summary WHERE dag = 'data_pipeline' ORDER BY started DESC;` |
+| Load history | `SELECT file_name, source_name, logical_key, file_version, status, rows_loaded, message FROM ops.load_log ORDER BY load_ts DESC;` |
+
+**A new or corrected file arrives:** copy it into its folder under `data\raw\...`, run
+`python -m ingestion.cli load --dry-run`, then `python scripts\run_pipeline.py`. A file
+with new content for an existing period becomes the next version; an identical file is
+skipped; a file matching no pattern is logged `UNKNOWN_FILE` (add a source to
+`config/sources.yaml` if it is a new kind of file).
+
+**A file failed:** `ops.load_log.message` says why ("not a readable Excel file", "header
+does not match the catalogue", "open in another program or locked"). Fix the file, run
+the load again. Nothing of the failed file was written.
+
+**An extractor or a dbt rule changed:** raise `VERSION` in the extractor module (it
+extracts again; silver uses the newest run), then `python scripts\run_pipeline.py
+--from-step extract`.
+
+**Manual decision (customer name):** add a row to `dbt_project\seeds\customer_alias_manual.csv`,
+`python scripts\run_pipeline.py --from-step dbt`; the review item resolves itself.
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
+| `UnicodeEncodeError` / "Logging error" in dbt output | Windows console code page | `scripts\dbt.ps1` sets UTF-8; run dbt through it |
+| `ModuleNotFoundError: No module named 'common'` | a script run from another folder | run from the project root (`cd` there first) |
+| dbt unit test fails with `cast(null as ARRAY)` | dbt cannot mock tables with array columns | test the model without array columns (see `customer_match_decision`) |
+| reconciliation target missed | a rule, a seed or a source file changed | read `docs/reports/phase-06-reconciliation.md`, fix the cause, run the pipeline again |
 | `verify` reports `different:` files | settings, generator code or the postcode load changed | find the cause; if intended, `update-manifest` (see Synthetic data) |
 | `error during connect` from any docker command | Docker Desktop not running | Start Docker Desktop, wait for "Engine running" |
 | `port is already allocated` on start | another PostgreSQL uses the port | set `POSTGRES_PORT=5433` in `.env`, `docker compose up -d`, use 5433 in DBeaver |

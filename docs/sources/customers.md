@@ -56,3 +56,19 @@ streets in capitals.
 ## Ground truth
 `data/ground_truth/customers.csv`, `customer_aliases.csv` (every spelling -> number),
 `planted_issues.csv`.
+
+## How it is read (phase 6)
+| | ERP export | Old system |
+|---|---|---|
+| Catalogue | `customers_erp` (csv, utf-8, `;`, locale de) | `customers_legacy` (fixed width, cp1252, layout `config/layouts/customers_legacy.yaml`) |
+| Logical key | `customers:erp` | `customers:legacy` |
+| Bronze | `bronze.raw_customer` (one row per file row; `raw_payload` = original row) | same table |
+
+- **silver.customer_source:** postcode repaired (`PLZ_LEADING_ZERO_ADDED`,
+  `PLZ_COUNTRY_PREFIX_REMOVED`), name trimmed (`NAME_SPACES_TRIMMED`), duplicate rows
+  flagged, codes mapped with the seed `code_alias` (IND -> INDUSTRY, A -> ACTIVE,
+  aktiv -> ACTIVE), "30 Tage netto" -> 30, "85.000,00" -> 85000.00.
+- **silver.customer_master:** one row per customer number; the ERP row wins, the 4
+  customers only in the old system come from there.
+- **silver.customer_match:** names in shipment files and contracts -> customer (decision 61).
+- **ref:** `customer` (SCD2 snapshot), `customer_contact`, `customer_alias`.

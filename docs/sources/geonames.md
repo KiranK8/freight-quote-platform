@@ -62,3 +62,11 @@ UTF-8, tab separated, no header row, 12 columns:
 Quarterly: download into a new date folder, load (the loader skips an unchanged file),
 `.\scripts\dbt.ps1 build`, check the differences, and regenerate the zone map only if the
 business agrees (see `docs/runbook.md`).
+
+## How it is read (phase 6)
+Since phase 6 GeoNames is loaded by the general load framework like every other source:
+catalogue entry `geonames` (folder `data/raw/geonames`, recursive, `DE.zip`, reader
+`geonames_zip`, locale iso), logical key `geonames:DE` (the phase 4 load became version
+1). `python -m ingestion.loaders.geonames` still works and calls the framework. The
+results did not change: same `bronze.raw_postal_code` rows, same `silver.postal_code_place`
+(latest load), same `ref.postal_code`.

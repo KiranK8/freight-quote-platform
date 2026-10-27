@@ -67,3 +67,272 @@ models:
         description: Lowest GeoNames accuracy among the located places
       - name: place_count
         description: Number of located places
+
+  # --- phase 6: lineage helpers -------------------------------------------------------
+  - name: file_version
+    description: Every successfully loaded file version; is_latest = the version silver uses.
+    columns:
+      - name: load_id
+        data_tests: [unique, not_null]
+      - name: logical_key
+        data_tests: [not_null]
+
+  - name: extraction_latest
+    description: The extractor run silver uses per latest file version and extractor.
+    columns:
+      - name: extraction_id
+        data_tests: [unique, not_null]
+
+  # --- phase 6: customers -------------------------------------------------------------
+  - name: customer_source
+    description: >
+      One row per row of the two customer files (latest versions): typed, codes mapped
+      (code_alias), postcodes repaired (leading zero, "D-" prefix), duplicates flagged.
+    columns:
+      - name: customer_no
+        data_tests: [not_null]
+      - name: dq_status
+        data_tests: &dq_status_tests
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [OK, WARN, ERROR]
+
+  - name: customer_master
+    description: One row per customer number; ERP record first, else the old system.
+    columns:
+      - name: customer_no
+        data_tests: [unique, not_null]
+      - name: name
+        data_tests: [not_null]
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  - name: customer_known_name
+    description: Every name a customer is known by in the customer files, normalised for matching.
+
+  - name: customer_match_decision
+    description: The matching decision per name (no array columns; unit-tested).
+
+  - name: customer_match
+    description: >
+      Which customer a name found in a source file means: manual seed -> customer number
+      -> normalised name -> TYPO (Damerau-Levenshtein distance 1, 2 for long names, to exactly
+      one customer) -> fuzzy (pg_trgm) with thresholds match_auto / match_review / match_gap;
+      method and confidence stored, unclear names go to review.
+    columns:
+      - name: raw_name
+        data_tests: [unique, not_null]
+      - name: match_method
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [MANUAL, CUSTOMER_NO, NORMALIZED_NAME, TYPO, FUZZY, REVIEW, AMBIGUOUS, UNMATCHED]
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  # --- phase 6: contracts and prices ---------------------------------------------------
+  - name: contract
+    description: >
+      One row per contract document: terms from the contract extractor interpreted, with
+      evidence (matching sentences), patterns and confidence.
+    columns:
+      - name: contract_id
+        data_tests: [unique, not_null]
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  - name: tariff
+    description: One row per price table (price list version) with identity, validity and minimum.
+    columns:
+      - name: tariff_id
+        data_tests: [unique, not_null]
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  - name: tariff_line
+    description: One price per zone and weight bracket (from, to], with unit and lineage cell.
+    columns:
+      - name: tariff_line_id
+        data_tests: [unique, not_null]
+      - name: unit
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [PER_SHIPMENT, PER_100KG]
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  - name: ftl_rate
+    description: Full truck load rates per vehicle and distance band.
+    columns:
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  - name: part_load_rate
+    description: Part load rates per distance band (EUR per loading metre).
+    columns:
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  - name: surcharge
+    description: Surcharge catalogue rows with charge code, calc_method, value, minimum and trigger.
+    columns:
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  - name: diesel_index
+    description: Monthly diesel price.
+    columns:
+      - name: month
+        data_tests: [unique]
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  - name: diesel_floater_band
+    description: Diesel price band [from, to) -> surcharge percent.
+    columns:
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  - name: toll_rate
+    description: Toll rates (cent per km) by weight class, axles, emission and CO2 class.
+    columns:
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  - name: subcontractor
+    description: Subcontractors and the postcode areas (first digit) they serve.
+    columns:
+      - name: sub_id
+        data_tests: [unique, not_null]
+
+  - name: cost_rate
+    description: Purchase prices (groupage per zone and bracket, FTL per km).
+    columns:
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  - name: cost_extra
+    description: Extra costs of the subcontractors with the validity of their cost version.
+    columns:
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  # --- phase 6: shipments and invoices --------------------------------------------------
+  - name: shipment
+    description: >
+      One row per row of the shipment files (latest version per month): typed, repaired,
+      customer matched, checked; duplicates across files kept but not counted.
+    columns:
+      - name: shipment_no
+        data_tests: [not_null]
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  - name: shipment_extra
+    description: The extras of a shipment, one row per item, with charge code and amount.
+    columns:
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  - name: shipment_priced
+    description: >
+      Counted shipments with net base freight, measure (per 100 kg or per km), history
+      band, recalculated zone, list price check and combined dq_status.
+    columns:
+      - name: shipment_no
+        data_tests: [unique, not_null]
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  - name: invoice_line
+    description: Invoice lines, typed and checked (gross = net + VAT).
+    columns:
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  - name: invoice_check
+    description: Invoice lines compared with the agreed net amount, with a reason guess.
+    columns:
+      - name: reason_guess
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [OK, FORGOTTEN_DISCOUNT, DOUBLE_SURCHARGE, MANUAL_REDUCTION, UNEXPLAINED, SHIPMENT_UNKNOWN]
+      - name: dq_status
+        data_tests: *dq_status_tests
+
+  - name: review_candidate
+    description: Everything that needs a human decision (synced to ops.review_queue).
+    columns:
+      - name: entity
+        data_tests: [not_null]
+      - name: reason_code
+        data_tests: [not_null]
+
+unit_tests:
+  - name: customer_match_methods_and_ambiguity
+    description: >
+      Exact (normalised) name, customer number, manual decision, typing error (TYPO), a
+      typing error close to two customers (not TYPO), clear fuzzy match and an ambiguous
+      name (two customers within match_gap) that must go to review.
+    model: customer_match_decision
+    given:
+      - input: source('bronze', 'raw_shipment_history')
+        rows:
+          - {customer: "ELBKANTE INDUSTRIETECHNIK GMBH", load_id: "00000000-0000-0000-0000-000000000001"}
+          - {customer: "4711", load_id: "00000000-0000-0000-0000-000000000001"}
+          - {customer: "Kranichtal Logistik GmbH", load_id: "00000000-0000-0000-0000-000000000001"}
+          - {customer: "Nordhafen Technik GmbH", load_id: "00000000-0000-0000-0000-000000000001"}
+          - {customer: "Elbkante Industreitechnik GmbH", load_id: "00000000-0000-0000-0000-000000000001"}
+          - {customer: "Elbkante Hafenlager", load_id: "00000000-0000-0000-0000-000000000001"}
+          - {customer: "Nordhafen Technik Nrod", load_id: "00000000-0000-0000-0000-000000000001"}
+          - {customer: "Seetal Bau Ots", load_id: "00000000-0000-0000-0000-000000000001"}
+      - input: ref('file_version')
+        rows:
+          - {load_id: "00000000-0000-0000-0000-000000000001", is_latest: true}
+      - input: source('bronze', 'extracted_contract_term')
+        rows: []
+      - input: ref('extraction_latest')
+        rows: []
+      - input: ref('customer_known_name')
+        rows:
+          - {customer_no: "4711", normalized_name: "elbkante industrietechnik"}
+          - {customer_no: "3001", normalized_name: "kranichtal logistik ost"}
+          - {customer_no: "3002", normalized_name: "kranichtal logistik west"}
+          - {customer_no: "3101", normalized_name: "nordhafen technik nord"}
+          - {customer_no: "3102", normalized_name: "nordhafen technik sued"}
+          - {customer_no: "3201", normalized_name: "seetal bau ost"}
+          - {customer_no: "3202", normalized_name: "seetal bau oss"}
+      - input: ref('customer_alias_manual')
+        rows:
+          - {raw_name: "Elbkante Hafenlager", customer_no: "4711"}
+    expect:
+      rows:
+        - {raw_name: "ELBKANTE INDUSTRIETECHNIK GMBH", match_method: NORMALIZED_NAME, customer_no: "4711", needs_review: false}
+        - {raw_name: "4711", match_method: CUSTOMER_NO, customer_no: "4711", needs_review: false}
+        - {raw_name: "Kranichtal Logistik GmbH", match_method: AMBIGUOUS, customer_no: null, needs_review: true}
+        - {raw_name: "Nordhafen Technik GmbH", match_method: FUZZY, customer_no: "3101", needs_review: false}
+        - {raw_name: "Elbkante Industreitechnik GmbH", match_method: TYPO, customer_no: "4711", needs_review: false}
+        - {raw_name: "Elbkante Hafenlager", match_method: MANUAL, customer_no: "4711", needs_review: false}
+        - {raw_name: "Nordhafen Technik Nrod", match_method: TYPO, customer_no: "3101", needs_review: false}
+        # one swap from "seetal bau ost" but also one edit from "seetal bau oss": not TYPO
+        - {raw_name: "Seetal Bau Ots", match_method: AMBIGUOUS, customer_no: null, needs_review: true}
+
+  - name: diesel_index_german_decimals_and_months
+    description: German decimal prices and YYYY-MM periods; an implausible price is an ERROR.
+    model: diesel_index
+    given:
+      - input: source('bronze', 'raw_diesel_index')
+        rows:
+          - {period: "2026-10", price: "1,620", unit: "EUR/l", load_id: "00000000-0000-0000-0000-000000000002", row_number: 1}
+          - {period: "2026-09", price: "1.633", unit: "EUR/l", load_id: "00000000-0000-0000-0000-000000000002", row_number: 2}
+      - input: ref('file_version')
+        rows:
+          - {load_id: "00000000-0000-0000-0000-000000000002", is_latest: true, number_locale: de}
+    expect:
+      rows:
+        - {month: 2026-10-01, price_eur_per_l: "1.620", dq_status: OK}
+        # "1.633" in a German source is 1633 (dot = thousands), caught as PRICE_IMPLAUSIBLE
+        - {month: 2026-09-01, price_eur_per_l: 1633, dq_status: ERROR}
