@@ -54,9 +54,16 @@ updated documentation, including study notes in `docs/learning/`.
 
 ## Phase 5: Synthetic data
 - **Goal:** realistic test data without real customer information.
-- **Deliverables:** generator for customers, freight requests and shipments, written
-  to `data/raw/`; reproducible with a fixed random seed.
-- **Done when:** the generator produces the same files on every run with the same seed.
+- **Deliverables:** `data_generator/` with one module per source and a command line
+  (`generate`, `verify`, `update-manifest`); 91 source files in `data/raw/synthetic/`
+  (customers, 40 contracts, 7 price lists, FTL/part load, surcharges, diesel, toll, costs,
+  24 monthly shipment files, 12 invoice files) with planted issues; ground truth in
+  `data/ground_truth/`; independent reference pricer; expected manifest; tests;
+  `docs/synthetic_data.md` and `docs/sources/`.
+- **Done when:** the generator produces byte-identical files on every run with the same
+  seed (manifest), the worked example gives 498.12 EUR net and the history check
+  13.90 / 14.60 / 15.40 (WITHIN), every planted issue is logged, `pytest` and
+  `dbt build` pass. ✅ done
 
 ## Phase 6: Ingestion and dbt
 - **Goal:** automated path from files to clean reference data.

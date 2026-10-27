@@ -4,3 +4,8 @@ pytest==9.1.1
 ruff==0.17.2
 # Pictures for the documentation (e.g. docs/images/zone_map.png)
 matplotlib==3.11.2
+# Synthetic data generator (phase 5): names, PDF files, numbers, holiday calendar
+Faker==40.43.0
+reportlab==5.1.0
+numpy==2.5.4
+holidays==0.107

@@ -22,83 +22,83 @@ conversion_rules:
     unit: kg/m3
     description: Volume weight - each cubic metre counts as this many kg
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         value: 250
         status: ASSUMPTION
-        source_note: Common groupage factor; to be confirmed by pricing
+        source_note: Common groupage factor; to be confirmed by pricing. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
   LDM_TO_KG:
     unit: kg/ldm
     description: Loading metre weight - each loading metre counts as this many kg
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         value: 1500
         status: ASSUMPTION
-        source_note: Common market value (1500-1850); to be confirmed by pricing
+        source_note: Common market value (1500-1850); to be confirmed by pricing. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
   LDM_DIVISOR:
     unit: m
     description: Inner truck width; floor area (m2) divided by this gives loading metres
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         value: 2.4
         status: ASSUMPTION
-        source_note: Standard trailer inner width; to be confirmed by operations
+        source_note: Standard trailer inner width; to be confirmed by operations. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
   TRUCK_LDM:
     unit: ldm
     description: Loading metres of a full standard trailer
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         value: 13.6
         status: ASSUMPTION
-        source_note: Standard semi-trailer 13.6 m; to be confirmed by operations
+        source_note: Standard semi-trailer 13.6 m; to be confirmed by operations. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
   TRUCK_MAX_KG:
     unit: kg
     description: Maximum payload of a full truck
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         value: 24000
         status: ASSUMPTION
-        source_note: Typical payload of a 40 t truck; to be confirmed by operations
+        source_note: Typical payload of a 40 t truck; to be confirmed by operations. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
   GROUPAGE_ROUND_KG:
     unit: kg
     description: Groupage chargeable weight is rounded up to a multiple of this
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         value: 100
         status: ASSUMPTION
-        source_note: Tariffs priced per 100 kg; to be confirmed by pricing
+        source_note: Tariffs priced per 100 kg; to be confirmed by pricing. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
   STACKABLE_LDM_FACTOR:
     unit: factor
     description: Loading metres of stackable goods are multiplied by this factor
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         value: 0.5
         status: ASSUMPTION
-        source_note: Two layers per floor space; to be confirmed by operations
+        source_note: Two layers per floor space; to be confirmed by operations. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
   DETOUR_FACTOR:
     unit: factor
     description: Road km = straight-line km between postcode centroids x this factor
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         value: 1.25
         status: ASSUMPTION
-        source_note: Typical ratio road/straight line in Germany; to be confirmed by pricing
+        source_note: Typical ratio road/straight line in Germany; to be confirmed by pricing. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
   MIN_DISTANCE_KM:
     unit: km
     description: Smallest distance charged, for the same or neighbouring postcodes
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         value: 5
         status: ASSUMPTION
-        source_note: Working value; to be confirmed by pricing
+        source_note: Working value; to be confirmed by pricing. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
 
 # ---------------------------------------------------------------------------
 # Limits deciding the service type. The engine tries priority 1 first and takes the
@@ -106,62 +106,62 @@ conversion_rules:
 service_type_rules:
   GROUPAGE:
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         max_chargeable_kg: 3000
         max_ldm: 6
         priority: 1
         status: ASSUMPTION
-        source_note: Working limits for groupage; to be confirmed by pricing
+        source_note: Working limits for groupage; to be confirmed by pricing. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
   PART_LOAD:
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         max_chargeable_kg: 15000
         max_ldm: 11
         priority: 2
         status: ASSUMPTION
-        source_note: Working limits for part loads; to be confirmed by pricing
+        source_note: Working limits for part loads; to be confirmed by pricing. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
   FTL:
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         max_chargeable_kg: 24000
         max_ldm: 13.6
         priority: 3
         status: ASSUMPTION
-        source_note: Full standard trailer; to be confirmed by operations
+        source_note: Full standard trailer; to be confirmed by operations. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
 
 # ---------------------------------------------------------------------------
 # Minimum margin per service type and the amount above which a quote needs approval.
 margin_policy:
   GROUPAGE:
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         min_margin_pct: 12
         max_auto_quote_eur: 5000
         approval_role: ANALYST
         status: ASSUMPTION
-        source_note: Working target; to be confirmed by management
+        source_note: Working target; to be confirmed by management. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
   PART_LOAD:
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         min_margin_pct: 10
         max_auto_quote_eur: 5000
         approval_role: ANALYST
         status: ASSUMPTION
-        source_note: Working target; to be confirmed by management
+        source_note: Working target; to be confirmed by management. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
   FTL:
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         min_margin_pct: 8
         max_auto_quote_eur: 5000
         approval_role: ANALYST
         status: ASSUMPTION
-        source_note: Working target; to be confirmed by management
+        source_note: Working target; to be confirmed by management. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
 
 # ---------------------------------------------------------------------------
 # VAT (Umsatzsteuer) standard rate, in percent.
@@ -191,10 +191,10 @@ vat_rates:
 zone_bands:
   STANDARD:
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         status: ASSUMPTION
-        source_note: Working zone bands of the standard tariff; to be confirmed by pricing
+        source_note: Working zone bands of the standard tariff; to be confirmed by pricing. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
         bands:
           - {zone: 1, km_from: 0, km_to: 100}
           - {zone: 2, km_from: 100, km_to: 200}
@@ -245,7 +245,7 @@ quote_settings:
 history_rules:
   versions:
     - rule_id: HIST_2026
-      valid_from: 2026-01-01
+      valid_from: 2024-01-01
       valid_to: null
       lookback_months: 12
       min_shipments: 5
@@ -256,7 +256,7 @@ history_rules:
       source_note: >-
         Working values; to be confirmed by pricing. PART_LOAD bands 0-8, 8-10, 10-11 ldm
         decided by the project owner on 2026-10-26 (a part load can be under 6 ldm when it
-        is over 3000 kg)
+        is over 3000 kg). Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
       weight_bands:
         GROUPAGE:
           measure: KG

@@ -37,7 +37,7 @@ Today is 2026-10-26, the new value applies from **2026-11-01**.
     unit: kg/m3
     description: Volume weight - each cubic metre counts as this many kg
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: null
         value: 250
         status: ASSUMPTION
@@ -50,7 +50,7 @@ Today is 2026-10-26, the new value applies from **2026-11-01**.
     unit: kg/m3
     description: Volume weight - each cubic metre counts as this many kg
     versions:
-      - valid_from: 2026-01-01
+      - valid_from: 2024-01-01
         valid_to: 2026-11-01          # first day the old value no longer applies
         value: 250
         status: ASSUMPTION
@@ -65,7 +65,7 @@ Today is 2026-10-26, the new value applies from **2026-11-01**.
 **Dry run** (`python scripts\load_business_rules.py --dry-run`), relevant lines:
 ```
 ref.conversion_rule        new 1  changed 0  closed 1  removed 0  unchanged 6
-     CLOSED   CBM_TO_KG 2026-01-01: valid_to: open -> 2026-11-01
+     CLOSED   CBM_TO_KG 2024-01-01: valid_to: open -> 2026-11-01
      NEW      CBM_TO_KG 2026-11-01: value=300, unit=kg/m3, valid_to=open, value_status=CONFIRMED
 Total: 1 new, 0 changed, 1 closed, 0 removed, 49 unchanged
 Dry run: nothing was written.
@@ -80,7 +80,7 @@ weight is higher.
 
 | Attempt | Message | Do instead |
 |---|---|---|
-| Change `value: 250` to `300` in the version from 2026-01-01 | `value changed on a version in use` | end it and add a new version |
+| Change `value: 250` to `300` in the version from 2024-01-01 | `value changed on a version in use` | end it and add a new version |
 | New version starting yesterday | `a new version starting in the past ...` | start it today or later |
 | Delete a version that started | `a version already in use would be deleted` | end it with `valid_to` |
 | `valid_to` in the past | `the end date would move into the past` | today or later |

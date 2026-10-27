@@ -1,0 +1,563 @@
+{
+  "seed": 20261031,
+  "reference_date": "2026-10-31",
+  "postcode_file_sha256": "4b6ccb65dace6c052342ffc92778ec973a69c29b805e2d765a11f0a0f474ccb5",
+  "file_count": 111,
+  "files": {
+    "data/ground_truth/contracts.csv": {
+      "sha256": "28ff6bf9445e1942421c54a62e7361ef2efbb7629b224b46c9704cc896e604e8",
+      "bytes": 5788,
+      "rows": 40
+    },
+    "data/ground_truth/cost_extras.csv": {
+      "sha256": "95064e462a3fb913dc46292355a800c93bc7ac35f512172f8cf457ad31128608",
+      "bytes": 620,
+      "rows": 12
+    },
+    "data/ground_truth/cost_rates.csv": {
+      "sha256": "8cc528e413720b758f1fef5e2fb6766f6c26947eddf9645ebf30141e8cd4f6c3",
+      "bytes": 31069,
+      "rows": 576
+    },
+    "data/ground_truth/customer_aliases.csv": {
+      "sha256": "2b46eecb3c5325fd30e8bca68d70fd1c23e5c499226f70d28a47639c7bbd66cd",
+      "bytes": 5729,
+      "rows": 163
+    },
+    "data/ground_truth/customers.csv": {
+      "sha256": "e5a13526a9fffd3ef0d016521b9f4c030d949c86f734510e363d7288a5983b6d",
+      "bytes": 7738,
+      "rows": 40
+    },
+    "data/ground_truth/diesel_index.csv": {
+      "sha256": "38d67cae5934f584483d08c7a136676fc92ac360ff810a1e6783e7151d8f1855",
+      "bytes": 372,
+      "rows": 25
+    },
+    "data/ground_truth/example_expected.csv": {
+      "sha256": "ea6e00fe784efdd1118a5e6c055a18ac7b662849974d07a0370028c9dbc9d333",
+      "bytes": 802,
+      "rows": 43
+    },
+    "data/ground_truth/floater_bands.csv": {
+      "sha256": "e495e1992f048d66a47154bf7e922a6ceda3a59df65916429d3aab2aee2988d4",
+      "bytes": 264,
+      "rows": 14
+    },
+    "data/ground_truth/ftl_costs.csv": {
+      "sha256": "8f724a4d92f2d5c7eabf9e6ce0f79955b242988a93be857bbbdea0f666ec4b95",
+      "bytes": 1204,
+      "rows": 30
+    },
+    "data/ground_truth/ftl_rates.csv": {
+      "sha256": "fc0340284a1d3a6cd91a401469a1f4e31294df770d8a45eb7abca548ec02b78e",
+      "bytes": 1425,
+      "rows": 30
+    },
+    "data/ground_truth/invoices_clean.csv": {
+      "sha256": "50543a14afc088dfc645e42bb7984b624d37b87a65b7ed471d12228a316004fc",
+      "bytes": 289308,
+      "rows": 4083
+    },
+    "data/ground_truth/lane_history_expected.csv": {
+      "sha256": "0d9e0c54b6d1dce0e6de34cdbf0f99a4807628983513af7e3ea25f658794c918",
+      "bytes": 12135,
+      "rows": 163
+    },
+    "data/ground_truth/part_load_rates.csv": {
+      "sha256": "0fc61875ce9361b9da4fc4b02b846416ef232b59132f42513d32383ef0a6f356",
+      "bytes": 402,
+      "rows": 10
+    },
+    "data/ground_truth/planted_issues.csv": {
+      "sha256": "15c6cbd28af08001bb69b822ccfa3aa021673da651ad2377c5209e858912847c",
+      "bytes": 57865,
+      "rows": 364
+    },
+    "data/ground_truth/shipments_clean.csv": {
+      "sha256": "e253190e24ac4ac75262b0a55fe0cd38aa006274a9101f29caeb5a26f3c9e1ef",
+      "bytes": 2143358,
+      "rows": 8000
+    },
+    "data/ground_truth/subcontractors.csv": {
+      "sha256": "99d7d01d7d4134eb26cadb704ccbb8378e3458fc8d446093c79fd1ec6a3b7ca7",
+      "bytes": 159,
+      "rows": 3
+    },
+    "data/ground_truth/surcharge_rules.csv": {
+      "sha256": "a6ffa19364dacbc8acd44b1218a48014645c50efb8e2a39b211965072bf8830b",
+      "bytes": 2034,
+      "rows": 24
+    },
+    "data/ground_truth/tariff_lines.csv": {
+      "sha256": "0b30e06a2f3da4c8dd857c7ad915d5867f32ac5509c63ffff5fb3ec5e2e975a5",
+      "bytes": 59135,
+      "rows": 864
+    },
+    "data/ground_truth/tariffs.csv": {
+      "sha256": "bf3cdad36af22c6d94e407ac6113eab564416dc76cddee83bc49a59dbaff5731",
+      "bytes": 1286,
+      "rows": 9
+    },
+    "data/ground_truth/toll_rates.csv": {
+      "sha256": "afaa0df2ed4c24efa55462284f0343bdc0fe74f295f96a2dac5b66acb12291b7",
+      "bytes": 1488,
+      "rows": 25
+    },
+    "data/raw/synthetic/contracts/contract_1004_2025.docx": {
+      "sha256": "43d5ea9fdbb241cd486cb8a1d4694cd39f415e47840267f286f80150d235b9ef",
+      "bytes": 37321,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_1004_2026.docx": {
+      "sha256": "6a0817bd730f02b1cd365fb60108e6d30f8a5665138ebd06d79efb5c4f82f6a7",
+      "bytes": 37336,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_1723_2025.pdf": {
+      "sha256": "0b58f9871a2e4f6157540bee8ad6aba45142c6538ff143f4b2f0b51bc91b03b2",
+      "bytes": 2921,
+      "rows": 1
+    },
+    "data/raw/synthetic/contracts/contract_2238_2026.docx": {
+      "sha256": "3d0c3990896c7bdfce0cea9af3f678f1d35f5f8a73dec3ca16b7d80e3d851126",
+      "bytes": 37327,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_2250_2026.docx": {
+      "sha256": "0252f1fbd821dcea30dd6571d6ea245e8a528091a2107b49130e5efa4aa98328",
+      "bytes": 37325,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_2554_2026.docx": {
+      "sha256": "8f08564e842121d0062ed5e066ba54e3b4c671b8c9c0d0d7e509b7a89a03d0b7",
+      "bytes": 37324,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_2622_2025.pdf": {
+      "sha256": "0cfa04a666dd2ea90f02b9aba747eaaae754f6b53595f88d0b10543eceb75a9a",
+      "bytes": 2912,
+      "rows": 1
+    },
+    "data/raw/synthetic/contracts/contract_2875_2025.docx": {
+      "sha256": "fd3cd654d78da4c94c70f731199224ebf71a8a9dce1f72eedf004f993d37ae2b",
+      "bytes": 37316,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_2952_2025.docx": {
+      "sha256": "57cb78fd6eb0fd9457b00591dff99c0c55f2cae4ef43cad932b7832f4ae54ab9",
+      "bytes": 37318,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_3227_2026.docx": {
+      "sha256": "30b78c39127ea481c70348b01e7dad60b0a6c00132d4ff490351ee5ac90b62ee",
+      "bytes": 37309,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_3534_2025.docx": {
+      "sha256": "f62e20bf5697d0aa58f45fb6d2d6ce899050b7f391d262cd1a47170e586320b1",
+      "bytes": 37343,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_3534_2026.docx": {
+      "sha256": "324c1593755cbcb926f92410a8aea5e15359addd85bbee6df62fb1e0b2c6829b",
+      "bytes": 37320,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_3935_2025.docx": {
+      "sha256": "5b0d7e805a7b9e1470f055c24ff299cf515d88b446f5dc1e83729ba1c1b3e290",
+      "bytes": 37346,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_3965_2026.docx": {
+      "sha256": "99fdae72f24ee21edf5c517beef84fba933399d19c5dd8d8fe520cce2f570a99",
+      "bytes": 37299,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_4711_2025.docx": {
+      "sha256": "e444114298584adf8b3247cd3087c87ce0c8abc3bf95ec5202b30dd0158ceaca",
+      "bytes": 37339,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_4711_2026.docx": {
+      "sha256": "5ae6953b7788fbe9e27fa93a5f9c1bba43e5f1070ca2ec4ccdcd8022a6b8d06e",
+      "bytes": 37316,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_4800_2026.pdf": {
+      "sha256": "35ca7c0a59760bf73d4ced5127cdb153ac74d2fcc59133aa8ba3ee2499559596",
+      "bytes": 2909,
+      "rows": 1
+    },
+    "data/raw/synthetic/contracts/contract_4831_2026.docx": {
+      "sha256": "db7db259e68545518fb7c848922bb75226da6e9ecf35db76f779b886425d0897",
+      "bytes": 37316,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_4890_2026.docx": {
+      "sha256": "b4cbe9065801a1f3b868b622259d49f9ac61544c81010ceb61a23c677fb11b5d",
+      "bytes": 37335,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_5136_2025.docx": {
+      "sha256": "cc9b5b9682f3ef499524845305360f1ba9a9fc90eb24bdda76193ba4428b14d1",
+      "bytes": 37302,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_5351_2026.docx": {
+      "sha256": "30353a898b330272dbcb265a2d1415230e76d8cb0ef1f58de01938f76e85e8b5",
+      "bytes": 37359,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_5382_2025.docx": {
+      "sha256": "802d8deb04eb3e200a91750c5e5e3fa47acfd24ed3192183f8ee5f9fa8e51f61",
+      "bytes": 37331,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_5382_2026.docx": {
+      "sha256": "775190a98109772b13d6f3b06edc0ebbf581982efc4dcd05ef69573c83bb4c00",
+      "bytes": 37316,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_5522_2026.docx": {
+      "sha256": "2f06746e569b8f216f5df5869170ceefd70205fa17198a5e10e74755b6bd0c87",
+      "bytes": 37326,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_5804_2025.docx": {
+      "sha256": "a0ace403847f939003951a370f4631b38069abae1b4faa5d5f7f46d1597db5a7",
+      "bytes": 37318,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_6317_2025.docx": {
+      "sha256": "0d600d8ba86e409be791f0c819aabf15b60ae25be311bfb24f382b6e814915b5",
+      "bytes": 37312,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_6334_2026.docx": {
+      "sha256": "9103756e86d41f2e785beceb2bde0f5436480b83a2738f2e105e292ea7b43a81",
+      "bytes": 37317,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_6373_2026.docx": {
+      "sha256": "9f73ee6379e038607cb7e4339b4082bfa9eb5c3d7394685c80f193f517b61f5f",
+      "bytes": 37316,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_7131_2026.docx": {
+      "sha256": "b8418170e2ce7bd2df2a33a0939dbbb9a806b6df81cddf64ee1ec9d12d89968c",
+      "bytes": 37501,
+      "rows": 26
+    },
+    "data/raw/synthetic/contracts/contract_7576_2026.docx": {
+      "sha256": "d764b9c3251123712029e79bdaa456c852c8f976829fd562afd95d3505d2fb4e",
+      "bytes": 37311,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_7620_2025.docx": {
+      "sha256": "9157ef23980313bf2bbc4aa1a345d5cff2ec4361a1b7cd8b0e98f868d82fe9d3",
+      "bytes": 37349,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_7754_2026.docx": {
+      "sha256": "b5993b538047dcb80cc92750a5fdd6e865903fa076cd310f9c7a4ec388d2da87",
+      "bytes": 37340,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_8158_2025.docx": {
+      "sha256": "0155dc6d0e03ae2ca3b7fd2e0b8f6381b59b11134d5f658868df49d54a4550bb",
+      "bytes": 37330,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_8227_2025.docx": {
+      "sha256": "a910bc07c5a8202e935e8be7ac9068bf2b55e44a3655afb2f6a3c39885a5fadc",
+      "bytes": 37337,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_8227_2026.pdf": {
+      "sha256": "bf2e97d2b4ce81f830e1e28a0e165c4027f0cb9e37a68dde977169f02a34189e",
+      "bytes": 2907,
+      "rows": 1
+    },
+    "data/raw/synthetic/contracts/contract_8284_2025.docx": {
+      "sha256": "32cd5a447bfbf0b1437346fe3f3b83c826c4e379f52b33cd89ce7b6bedd79f65",
+      "bytes": 37361,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_8578_2025.docx": {
+      "sha256": "610efa05ebd6881281246125e4fc3332d83fa070764a3ca338fbeaebad48799b",
+      "bytes": 37313,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_8578_2026.docx": {
+      "sha256": "221c5607564705f0f384fe487b649b7ce1b0ca46172eeacfe0904436359b0002",
+      "bytes": 37346,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_9019_2025.docx": {
+      "sha256": "84bdb62a53ab6469d1f690db01f3966e22bd999c9a1b3f68da49d7c72391554e",
+      "bytes": 37321,
+      "rows": 24
+    },
+    "data/raw/synthetic/contracts/contract_9586_2026.docx": {
+      "sha256": "55de07895894ac95bac36f37411352b51a3bce37b227b4a604576dfef105adb7",
+      "bytes": 37346,
+      "rows": 24
+    },
+    "data/raw/synthetic/costs/subcontractor_costs.xlsx": {
+      "sha256": "29ac33aa7636dc5076797602f71270d500c7c85a2b9dcd120fda8a9883e51e42",
+      "bytes": 16452,
+      "rows": 135
+    },
+    "data/raw/synthetic/customers/customers_erp.csv": {
+      "sha256": "160270eb857f0ffd4cb860c15ce258e151ccaa7ac8534fd9f65610f6cc982685",
+      "bytes": 6971,
+      "rows": 37
+    },
+    "data/raw/synthetic/customers/customers_legacy.txt": {
+      "sha256": "a0329232d75e6ca91fcca4241ced21151800a122acc7ec90c867bf6671fd2a43",
+      "bytes": 5147,
+      "rows": 30
+    },
+    "data/raw/synthetic/diesel/diesel_floater_bands.csv": {
+      "sha256": "a1e13ced442fa8f6ccb5742fba94322c44afc87e52c43d29f401971b258a86d0",
+      "bytes": 298,
+      "rows": 14
+    },
+    "data/raw/synthetic/diesel/diesel_index_monthly.csv": {
+      "sha256": "f80942e49796bc7f58ce7d28ace1805aeda54222354fc38054632a2fd945c2e3",
+      "bytes": 2378,
+      "rows": 25
+    },
+    "data/raw/synthetic/invoices/invoices_2025-11.csv": {
+      "sha256": "e20e5ba4f11a872215eb8a2f12e67061d2f899c3b7256f631acfb2c17ac00505",
+      "bytes": 22647,
+      "rows": 357
+    },
+    "data/raw/synthetic/invoices/invoices_2025-12.csv": {
+      "sha256": "86b97ca5f8416ca1522e5f499763ae8e2a4f586ca591b2c53c7fbe3863c00ef7",
+      "bytes": 24474,
+      "rows": 386
+    },
+    "data/raw/synthetic/invoices/invoices_2026-01.csv": {
+      "sha256": "44db9fb6359c67b527746734946cc76c5aab995a4cfecc15905aee2c9b5b1e55",
+      "bytes": 20595,
+      "rows": 324
+    },
+    "data/raw/synthetic/invoices/invoices_2026-02.csv": {
+      "sha256": "805da5efeb1d144b30747642ea666bfce3845e75fb23e0dd6df4038d8ad2871b",
+      "bytes": 20818,
+      "rows": 328
+    },
+    "data/raw/synthetic/invoices/invoices_2026-03.csv": {
+      "sha256": "0f48a713bde5740bf521e1bd0bc758d9c0e4e35ee958ec6fff86f520c4cd36aa",
+      "bytes": 22352,
+      "rows": 352
+    },
+    "data/raw/synthetic/invoices/invoices_2026-04.csv": {
+      "sha256": "de2c99d5d5e8c38bb83f6dd51cc36b9067d110f5ae063fc1b9096747e380b103",
+      "bytes": 20293,
+      "rows": 319
+    },
+    "data/raw/synthetic/invoices/invoices_2026-05.csv": {
+      "sha256": "9b981a164904d3ab174ab7992878cbf06e3e0d404e0cb962d7502ab2dbaac01d",
+      "bytes": 17186,
+      "rows": 270
+    },
+    "data/raw/synthetic/invoices/invoices_2026-06.csv": {
+      "sha256": "81d4a10f6642ede640f4342284ee413114b5715b74b68e909a1ae9e8ec436c53",
+      "bytes": 22968,
+      "rows": 362
+    },
+    "data/raw/synthetic/invoices/invoices_2026-07.csv": {
+      "sha256": "1333f7a10a420d80e9c22e1224d95ddb4b937479e9acde6b76f5def146722c9e",
+      "bytes": 23286,
+      "rows": 367
+    },
+    "data/raw/synthetic/invoices/invoices_2026-08.csv": {
+      "sha256": "eceedb6d851aeffac47195160ef2270372738523ebf648abe47e361bc71c221f",
+      "bytes": 16568,
+      "rows": 261
+    },
+    "data/raw/synthetic/invoices/invoices_2026-09.csv": {
+      "sha256": "496afc2ab4de03bcb3838536cfb2519f9a49310c0aabaf0d8b306568b7a50584",
+      "bytes": 21867,
+      "rows": 345
+    },
+    "data/raw/synthetic/invoices/invoices_2026-10.csv": {
+      "sha256": "c7038e3832afd36000ec44266ece3768c3b24d372d6e84b7f355f95be8b65288",
+      "bytes": 26112,
+      "rows": 412
+    },
+    "data/raw/synthetic/rates/ftl_part_load.xlsx": {
+      "sha256": "35cdd8c5b977f78557f91d424d1f9ee1457adaba68661b419c459bc4deaf26ea",
+      "bytes": 7582,
+      "rows": 30
+    },
+    "data/raw/synthetic/shipments/shipments_2024-11.txt": {
+      "sha256": "c740d5debb545e75b7dca1cd93b1889e73e0e893db78f363c313a2c87fcafd1a",
+      "bytes": 116226,
+      "rows": 393
+    },
+    "data/raw/synthetic/shipments/shipments_2024-12.txt": {
+      "sha256": "aca4bab00759488788ad64bff789997c92db86fa67990362c68ff5588649a62a",
+      "bytes": 101476,
+      "rows": 343
+    },
+    "data/raw/synthetic/shipments/shipments_2025-01.txt": {
+      "sha256": "cd6cffa58d73578d814da73b5b07ec6c3b84b023c46750c0f403c49075d23df1",
+      "bytes": 97641,
+      "rows": 330
+    },
+    "data/raw/synthetic/shipments/shipments_2025-02.txt": {
+      "sha256": "87ca3f0728a1887e310e6a38209103759ba81fdba08923401fd35a6731c403e5",
+      "bytes": 91741,
+      "rows": 310
+    },
+    "data/raw/synthetic/shipments/shipments_2025-03.txt": {
+      "sha256": "5b33ad72bf1a1779283f66a537961cc879e173152ee29b5d13dc304533c679aa",
+      "bytes": 92921,
+      "rows": 314
+    },
+    "data/raw/synthetic/shipments/shipments_2025-04.txt": {
+      "sha256": "241152db878c1bd4de9556e349db74dc304f92d026d35b7fbf78f0a64461a4fc",
+      "bytes": 90856,
+      "rows": 307
+    },
+    "data/raw/synthetic/shipments/shipments_2025-05.csv": {
+      "sha256": "c2033221f052ab52f20269aeef08d7aeb05fe694e6d78e6d96ced0a992ad2c57",
+      "bytes": 51517,
+      "rows": 294
+    },
+    "data/raw/synthetic/shipments/shipments_2025-06.csv": {
+      "sha256": "9be3953c3061dc6cb7014184c436ccc28cf92f2d0a43d546bb6962c38f7f2efc",
+      "bytes": 53359,
+      "rows": 304
+    },
+    "data/raw/synthetic/shipments/shipments_2025-07.csv": {
+      "sha256": "5e09c9bfdf7684b67fd8414abbd455fdaeb0d62978619f3464e779412f7b06a8",
+      "bytes": 61397,
+      "rows": 352
+    },
+    "data/raw/synthetic/shipments/shipments_2025-08.csv": {
+      "sha256": "de8e92278742bb852e80d738fb544ed6c4884ef4c5754f8433629fd2ccb973e1",
+      "bytes": 51013,
+      "rows": 294
+    },
+    "data/raw/synthetic/shipments/shipments_2025-09.csv": {
+      "sha256": "666e98c47d07f7d65a3d093b17daa5c3c0ab9a23fa547b93d607458d24cb6505",
+      "bytes": 53816,
+      "rows": 306
+    },
+    "data/raw/synthetic/shipments/shipments_2025-10.csv": {
+      "sha256": "8aa53d5ba781f1ddd7fa97ddeb16a1d8b73d1bc50207b6df57883e955c1cdcd7",
+      "bytes": 66231,
+      "rows": 378
+    },
+    "data/raw/synthetic/shipments/shipments_2025-11.csv": {
+      "sha256": "d3359a1baf1cc1661aa12219dda3617c6b174826281a4a9b0d6bb9a87a6f3bca",
+      "bytes": 62616,
+      "rows": 357
+    },
+    "data/raw/synthetic/shipments/shipments_2025-12.csv": {
+      "sha256": "f1b2380f9eb5255489b796c2bad7bcadf69759663c6389cdd1c0cfc0c0a64f77",
+      "bytes": 67613,
+      "rows": 387
+    },
+    "data/raw/synthetic/shipments/shipments_2026-01.csv": {
+      "sha256": "a13d72993eadf0ce739263597c1d0af1d1401d8aa95a52de7a29a668998ab0a6",
+      "bytes": 57149,
+      "rows": 326
+    },
+    "data/raw/synthetic/shipments/shipments_2026-02.csv": {
+      "sha256": "afb82b3c38e11142b4a2d53fb4cb6dfd0cb75b3cc3936af680886651f2baf9f0",
+      "bytes": 57781,
+      "rows": 328
+    },
+    "data/raw/synthetic/shipments/shipments_2026-03.csv": {
+      "sha256": "c7111d8f11efd81abbcb9c2d9306d789d41516bc2db9e392da21ef3b8a405f2d",
+      "bytes": 61998,
+      "rows": 352
+    },
+    "data/raw/synthetic/shipments/shipments_2026-04.csv": {
+      "sha256": "1446d27b65d8145097c3412fd2b9e09e0dfd61a81c11db07e8c134e8f010639a",
+      "bytes": 56292,
+      "rows": 320
+    },
+    "data/raw/synthetic/shipments/shipments_2026-05.csv": {
+      "sha256": "c8f344409c5c3302f6d3772550512a8ec692b43c558e9fcff92c53e4fca7736b",
+      "bytes": 47560,
+      "rows": 270
+    },
+    "data/raw/synthetic/shipments/shipments_2026-06.csv": {
+      "sha256": "9d42867eaa3c5abd793d2273d4a2cc49f09f886052a60d3cdacfcfe6b2102c26",
+      "bytes": 63513,
+      "rows": 363
+    },
+    "data/raw/synthetic/shipments/shipments_2026-07.csv": {
+      "sha256": "31d2ed57e854c75257cfa1788bbe86128bd1b3372b2078cc3b4b1a2c45253f9b",
+      "bytes": 64516,
+      "rows": 367
+    },
+    "data/raw/synthetic/shipments/shipments_2026-08.csv": {
+      "sha256": "641a3e6943380455fdc5d5a53d721611f72fbc571bda488d0af8a5acb0a89b1e",
+      "bytes": 45803,
+      "rows": 262
+    },
+    "data/raw/synthetic/shipments/shipments_2026-09.csv": {
+      "sha256": "63a9576110d1e51781c23046bac11f3ab764814e8f7aac493d7e9503fedbc85c",
+      "bytes": 60473,
+      "rows": 345
+    },
+    "data/raw/synthetic/shipments/shipments_2026-10.csv": {
+      "sha256": "212c945e346cb89cbfd075688956571abbf329c432ca15d2551d9e83811c350e",
+      "bytes": 72304,
+      "rows": 413
+    },
+    "data/raw/synthetic/surcharges/surcharge_catalogue.xlsx": {
+      "sha256": "ca76afef53f623a0bc994168e7954ff8e2ddced4379c22931bb64f1150b69c3a",
+      "bytes": 7136,
+      "rows": 30
+    },
+    "data/raw/synthetic/tariffs/customer_2238.xlsx": {
+      "sha256": "da2f6b5024c0268139b5a7943f25dd0321626c8609c7ba148f79ba995236f863",
+      "bytes": 6196,
+      "rows": 19
+    },
+    "data/raw/synthetic/tariffs/customer_2250.xlsx": {
+      "sha256": "8466425a355b09fe867f7c9823ba2c38c349ed950771e3a668c9c69c4735d40b",
+      "bytes": 6195,
+      "rows": 23
+    },
+    "data/raw/synthetic/tariffs/customer_5522.xlsx": {
+      "sha256": "34552ff0587410e5026268cd07a2b2566acc09a44f5314a7040a9097053871a2",
+      "bytes": 6300,
+      "rows": 23
+    },
+    "data/raw/synthetic/tariffs/customer_6373.xlsx": {
+      "sha256": "e94d6679be934b7a7e4a025c7913836fd341f76c9fe9dbd1802692ebada7105c",
+      "bytes": 6242,
+      "rows": 23
+    },
+    "data/raw/synthetic/tariffs/customer_9019.xlsx": {
+      "sha256": "757d2760eb1164ef874988bb3f853135ec2fac0cac0b42e277c79bd7bdf720e0",
+      "bytes": 7027,
+      "rows": 38
+    },
+    "data/raw/synthetic/tariffs/group_retail_partners.xlsx": {
+      "sha256": "7d678796365016eee86d494a3fd9394d1de41588941205ce7cfe868cf6a170e3",
+      "bytes": 6338,
+      "rows": 24
+    },
+    "data/raw/synthetic/tariffs/standard_groupage.xlsx": {
+      "sha256": "a999ae979e43f969aa5608226692253237118dea8988fcb3a6b2bbcb35c3fa86",
+      "bytes": 11577,
+      "rows": 144
+    },
+    "data/raw/synthetic/toll/toll_rates_2026.pdf": {
+      "sha256": "3f8b4cd99789d8028ea36066abf7da5929a93f69003ebc9e497369bc27c279f6",
+      "bytes": 2813,
+      "rows": 1
+    }
+  }
+}

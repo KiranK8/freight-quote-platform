@@ -6,3 +6,7 @@ pydantic==2.14.1
 # dbt: transformations and seeds (dbt-postgres brings its own driver, psycopg2)
 dbt-core==1.12.6
 dbt-postgres==1.11.0
+# Reading (and later writing) office files: price lists, contracts, PDFs
+openpyxl==3.1.5
+python-docx==1.2.0
+pypdf==6.21.2

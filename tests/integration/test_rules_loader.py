@@ -91,11 +91,11 @@ def test_new_future_version_closes_the_old_one(admin_db, tmp_path):
     config_dir = copy_config(tmp_path)
     path = config_dir / "business_rules.yaml"
     old = (
-        "      - valid_from: 2026-01-01\n        valid_to: null\n        value: 250\n"
+        "      - valid_from: 2024-01-01\n        valid_to: null\n        value: 250\n"
         "        status: ASSUMPTION\n"
     )
     new = (
-        f"      - valid_from: 2026-01-01\n        valid_to: {switch_day}\n        value: 250\n"
+        f"      - valid_from: 2024-01-01\n        valid_to: {switch_day}\n        value: 250\n"
         "        status: ASSUMPTION\n"
         "        source_note: Common groupage factor; to be confirmed by pricing\n"
         f"      - valid_from: {switch_day}\n        valid_to: null\n        value: 300\n"
@@ -107,13 +107,13 @@ def test_new_future_version_closes_the_old_one(admin_db, tmp_path):
 
     code, text = load(admin_db, config_dir)
     assert code == 0, text
-    assert "CLOSED   CBM_TO_KG 2026-01-01" in text
+    assert "CLOSED   CBM_TO_KG 2024-01-01" in text
     assert f"NEW      CBM_TO_KG {switch_day}" in text
     rows = admin_db.execute(
         "SELECT valid_from, valid_to, value FROM ref.conversion_rule "
         "WHERE rule_code = 'CBM_TO_KG' ORDER BY valid_from"
     ).fetchall()
-    assert rows == [(date(2026, 1, 1), switch_day, 250), (switch_day, None, 300)]
+    assert rows == [(date(2024, 1, 1), switch_day, 250), (switch_day, None, 300)]
 
 
 def test_changing_a_version_in_use_is_refused(admin_db, tmp_path):
@@ -131,7 +131,7 @@ def test_changing_a_version_in_use_is_refused(admin_db, tmp_path):
     assert "value changed on a version in use" in text
     value = admin_db.execute(
         "SELECT value FROM ref.conversion_rule WHERE rule_code = 'CBM_TO_KG' "
-        "AND valid_from = '2026-01-01'"
+        "AND valid_from = '2024-01-01'"
     ).fetchone()[0]
     assert value == 250
 

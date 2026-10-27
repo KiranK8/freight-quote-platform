@@ -60,7 +60,7 @@ Details: [docs/architecture.md](docs/architecture.md)
 | 2 | Database (PostgreSQL in Docker, schemas, roles, core tables) | ✅ done |
 | 3 | Business rules and reference lists (YAML, loader, dbt seeds) | ✅ done |
 | 4 | Postcodes, zones, distances (GeoNames, zone map, geo module) | ✅ done |
-| 5 | Synthetic data | planned |
+| 5 | Synthetic data (source files with planted issues, ground truth) | ✅ done |
 | 6 | Ingestion and dbt | planned |
 | 7 | Pricing engine | planned |
 | 8 | Test requests (ground truth) | planned |
@@ -107,7 +107,11 @@ python scripts\load_business_rules.py
 python -m ingestion.loaders.geonames
 .\scripts\dbt.ps1 build
 
-# 6. Run the checks
+# 6. Generate the synthetic company data and check it against the manifest
+python -m data_generator.cli generate
+python -m data_generator.cli verify
+
+# 7. Run the checks
 ruff check .
 pytest
 .\scripts\dbt.ps1 test
@@ -187,8 +191,8 @@ Design and diagrams: [docs/data_dictionary.md](docs/data_dictionary.md),
 | `sql/migrations/` | versioned database migrations (`V###__name.sql`) | 2+ |
 | `backups/` | database backups (not in Git) | 2+ |
 | `data/` | local raw and processed data (not in Git) | 4-6 |
-| `data_generator/` | synthetic data generator | 5 |
-| `ground_truth/` | hand-checked reference quotes | 8 |
+| `data_generator/` | synthetic data generator, its settings and expected manifest | 5 |
+| `ground_truth/` | hand-checked reference quotes (the generated ground truth lives in `data/ground_truth/`) | 8 |
 | `ingestion/` | loaders into the `bronze` schema | 6 |
 | `dbt_project/` | dbt project: seeds (reference lists), later models (silver, ref, gold) | 3, 6, 12 |
 | `pricing_engine/` | price calculation | 7 |
@@ -233,6 +237,22 @@ Details and the zone map picture: [docs/geography.md](docs/geography.md).
 it, `.\scripts\dbt.ps1 build`, review the warnings (cached distances refresh
 automatically), and regenerate the zone map only if the business agrees
 (`docs/runbook.md`).
+
+## Synthetic data
+The generator writes the company's source files (customers, contracts, price lists,
+rates, 8,000 shipments, invoices) with realistic mess, plus the correct answers.
+Details: [docs/synthetic_data.md](docs/synthetic_data.md), one page per source in
+[docs/sources/](docs/sources/).
+
+| Task | Command |
+|---|---|
+| Generate everything (about 10 s; database must run) | `python -m data_generator.cli generate` |
+| Generate one source | `python -m data_generator.cli generate --source tariffs` |
+| Check the files against the expected manifest | `python -m data_generator.cli verify` |
+| Accept a deliberate change | `python -m data_generator.cli update-manifest` |
+
+Output: `data/raw/synthetic/` and `data/ground_truth/` (not in Git). Same settings and
+same postcode load give byte-identical files.
 
 ## Data sources and attribution
 Postcode data © GeoNames (https://www.geonames.org), licensed under CC BY 4.0

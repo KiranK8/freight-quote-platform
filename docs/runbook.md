@@ -87,10 +87,29 @@ Changing a rule: [how_to_change_a_rule.md](how_to_change_a_rule.md).
    `python scripts\generate_zone_map.py`, review `git diff`, then
    `.\scripts\dbt.ps1 seed --select tariff_zone_map`.
 
+## Synthetic data
+
+| Task | Command |
+|---|---|
+| Generate all files (empties `data/raw/synthetic/` and `data/ground_truth/` first) | `python -m data_generator.cli generate` |
+| Generate one source | `python -m data_generator.cli generate --source shipments` |
+| Check the files on disk against the expected manifest | `python -m data_generator.cli verify` |
+| Run the generator tests | `pytest tests/synthetic -m db` |
+
+The database must be running (postcodes, zones and rules come from it).
+
+**After a deliberate change** (config, generator code, or a GeoNames refresh): generate,
+run `pytest tests/synthetic -m db` (the reproducibility tests fail until the manifest is
+updated, the other tests must pass), check the worked example in
+`data/ground_truth/example_expected.csv`, then `python -m data_generator.cli
+update-manifest`, run the tests again and commit the new `expected_manifest.json`
+together with the change.
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
+| `verify` reports `different:` files | settings, generator code or the postcode load changed | find the cause; if intended, `update-manifest` (see Synthetic data) |
 | `error during connect` from any docker command | Docker Desktop not running | Start Docker Desktop, wait for "Engine running" |
 | `port is already allocated` on start | another PostgreSQL uses the port | set `POSTGRES_PORT=5433` in `.env`, `docker compose up -d`, use 5433 in DBeaver |
 | Status `unhealthy` or restarting | database cannot start | `docker compose logs db --tail 100`; disk full? volume damaged? |

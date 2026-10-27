@@ -43,7 +43,6 @@ Hamburg 20457 -> München 80331.
 | `GROUPAGE_ROUND_KG` | 100 | kg | ASSUMPTION | Groupage chargeable weight is rounded up to a multiple of this | 5 | 2,400 kg stays 2,400 (2,350 would become 2,400) | Pricing |
 | `TRUCK_LDM` | 13.6 | ldm | ASSUMPTION | Loading metres of a full standard trailer | 7 | 1.6 <= 13.6: fits | Operations via pricing |
 | `TRUCK_MAX_KG` | 24000 | kg | ASSUMPTION | Maximum payload of a full truck | 7 | 2,400 <= 24,000: fits | Operations via pricing |
-
 | `DETOUR_FACTOR` | 1.25 | factor | ASSUMPTION | Road km = straight-line km between postcode centroids x this factor | 0 | 20457 -> 80331: 611.250 km x 1.25 = 764 km (real about 775) | Pricing |
 | `MIN_DISTANCE_KM` | 5 | km | ASSUMPTION | Smallest distance charged (same or neighbouring postcodes) | 0 | 20457 -> 20457: 0 km -> 5 km | Pricing |
 

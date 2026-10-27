@@ -85,8 +85,8 @@ WRONG_CASES = [
     (
         "german_date",
         "business_rules.yaml",
-        "      - valid_from: 2026-01-01\n        valid_to: null\n        value: 250\n",
-        "      - valid_from: 01.01.2026\n        valid_to: null\n        value: 250\n",
+        "      - valid_from: 2024-01-01\n        valid_to: null\n        value: 250\n",
+        "      - valid_from: 01.01.2024\n        valid_to: null\n        value: 250\n",
         "conversion_rules.CBM_TO_KG.versions[0].valid_from",
         "must be a date written as YYYY-MM-DD",
     ),

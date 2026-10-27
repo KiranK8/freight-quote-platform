@@ -1,0 +1,186 @@
+# Synthetic data generator settings (phase 5).
+# Changing any value changes the generated files: regenerate, check, then run
+#   python -m data_generator.cli update-manifest
+# All money values are text so they convert exactly to Decimal.
+
+reference_date: 2026-10-31   # "today" for the generator; the computer clock is never used
+seed: 20261031               # every random source is derived from this number
+
+history:
+  start: 2024-11-01          # first shipment day
+  end: 2026-10-31            # last shipment day (included)
+  invoices_from: 2025-11     # invoices exist for the last 12 months
+
+output:
+  raw_dir: data/raw/synthetic
+  ground_truth_dir: data/ground_truth
+
+example:
+  customer_no: "4711"
+  name: "Elbkante Industrietechnik"   # invented; legal form GmbH
+  legal_form: "GmbH"
+  plz: "20457"
+  group: INDUSTRY
+  lane_to_plz2: "80"
+  lane_from_date: 2025-11-10
+  lane_to_date: 2026-10-31
+  # net base freight per 100 kg of the 14 history shipments on the example lane
+  lane_net_per_100kg: ["13.70", "13.90", "13.90", "14.10", "14.30", "14.50", "14.60",
+                       "14.60", "14.80", "15.00", "15.20", "15.40", "15.40", "15.60"]
+  request:                   # the worked example (phase 7 must reproduce its numbers)
+    pickup_date: 2026-11-10
+    from_plz: "20457"
+    to_plz: "80331"
+    packaging: EUP
+    pallets: 4
+    length_cm: 120
+    width_cm: 80
+    height_cm: 150
+    actual_kg: 1450
+    stackable: false
+    avis: true
+    tail_lift_delivery: true
+    pallet_exchange: true
+    goods_value_eur: "18000.00"   # insurance requested: 0.10 % = 18.00
+
+customers:
+  count: 40
+  erp_count: 36              # customers in the new ERP export
+  legacy_count: 30           # customers in the old system export
+  legacy_only: 4             # of these, only in the old system
+  in_catchment_share: 0.6    # customers located in PLZ2 20-25
+  leading_zero_customers: 2  # customers placed in a 0xxxx postcode (for the lost-zero issue)
+  groups: {RETAIL: 0.20, INDUSTRY: 0.35, AUTOMOTIVE: 0.15, FOOD: 0.20, RETAIL_PARTNERS: 0.10}
+  legal_forms: {"GmbH": 0.50, "GmbH & Co. KG": 0.20, "AG": 0.10, "e.K.": 0.10, "KG": 0.10}
+  payment_terms_days: [14, 30, 45, 60]
+  credit_limit_eur: {min: 10000, max: 250000, step: 5000}
+  inactive: 2
+  blocked: 1
+  aliases: {min: 2, max: 4}
+
+contracts:
+  with_contract: 34          # customers with a contract; the other 6 use the standard list
+  renewed: 6                 # of these, a 2025 and a renewed 2026 contract (incl. 4711)
+  two_year_share: 0.5        # single contracts: share valid 2025-2026, the rest 2026 only
+  pdf_count: 4               # contracts delivered as PDF instead of Word
+  discount_pct: {min: "0", max: "12", step: "0.5"}
+  diesel_fixed_share: 0.15
+  diesel_fixed_pct: ["8.0", "9.5", "10.0"]
+  toll_modes: {PERCENT: 0.70, INCLUDED: 0.15, PER_KM: 0.15}
+  toll_percent_values: ["9.5", "8.5", "10.0"]
+  toll_per_km_eur: {min: "0.040", max: "0.055"}
+  example_2025_discount: "6"
+  example_2026_discount: "8"
+
+# Validity of the dated price files (price lists, surcharge catalogue, FTL/part load rates,
+# cost rates). The 2025 versions also cover November-December 2024, so every shipment of
+# the history is priced with a version valid on its date. [valid_from, valid_to)
+price_versions:
+  "2025": {valid_from: 2024-11-01, valid_to: 2026-01-01}
+  "2026": {valid_from: 2026-01-01, valid_to: 2027-01-01}
+
+tariffs:
+  increase_2026: "1.035"     # 2025 prices = 2026 prices / 1.035
+  minimum_charge: "45.00"
+  anchor_price_2026: "15.80" # zone 7, 2001-2500 kg, per 100 kg
+  zone_factors: ["1.00", "1.12", "1.25", "1.38", "1.52", "1.66", "1.80", "1.95"]
+  # brackets (kg over, up to and including); the first three are priced per shipment
+  brackets:
+    - {from: 0, to: 30, unit: PER_SHIPMENT, zone1_price: "45.00"}
+    - {from: 30, to: 50, unit: PER_SHIPMENT, zone1_price: "48.00"}
+    - {from: 50, to: 100, unit: PER_SHIPMENT, zone1_price: "52.00"}
+    - {from: 100, to: 200, unit: PER_100KG, factor: "3.20"}
+    - {from: 200, to: 300, unit: PER_100KG, factor: "2.60"}
+    - {from: 300, to: 500, unit: PER_100KG, factor: "2.10"}
+    - {from: 500, to: 750, unit: PER_100KG, factor: "1.70"}
+    - {from: 750, to: 1000, unit: PER_100KG, factor: "1.45"}
+    - {from: 1000, to: 1500, unit: PER_100KG, factor: "1.25"}
+    - {from: 1500, to: 2000, unit: PER_100KG, factor: "1.10"}
+    - {from: 2000, to: 2500, unit: PER_100KG, factor: "1.00"}
+    - {from: 2500, to: 3000, unit: PER_100KG, factor: "0.95"}
+  customer_tariffs: 5        # customers with their own price list
+  customer_factor: {min: "0.85", max: "0.95"}   # 5-15 % below standard 2026
+  group_factor: "0.96"       # retail partners group list
+
+ftl:
+  km_bands: [[0, 100], [100, 250], [250, 500], [500, 750], [750, null]]
+  vehicles:
+    - {code: "7.5t", per_km: ["1.56", "1.23", "1.05", "0.96", "0.90"], min_price: "250.00"}
+    - {code: "12t", per_km: ["1.95", "1.54", "1.31", "1.20", "1.13"], min_price: "320.00"}
+    - {code: "40t", per_km: ["2.60", "2.05", "1.75", "1.60", "1.50"], min_price: "450.00"}
+  part_load_per_ldm: ["35.00", "55.00", "80.00", "105.00", "125.00"]
+
+surcharges_2026:             # catalogue values; 2025 = 2026 / 1.035 unless given
+  TOLL: {value: "9.5", unit: "%", basis: "Nettofracht"}
+  AVIS: {value: "15.00", unit: "EUR/Sendung", value_2025: "12.00"}
+  TAIL_LIFT: {value: "25.00", unit: "EUR je Abholung oder Zustellung"}
+  PALLET_EXCHANGE: {value: "4.50", unit: "EUR/Palette"}
+  ADR: {value: "3.00", unit: "EUR/100 kg"}
+  EXPRESS: {value: "35", unit: "%", basis: "Nettofracht"}
+  FIXED_DAY: {value: "20.00", unit: "EUR/Sendung"}
+  FIXED_TIME: {value: "45.00", unit: "EUR/Sendung"}
+  ISLAND: {value: "45.00", unit: "EUR/Sendung"}
+  INSURANCE: {value: "0.10", unit: "% Warenwert", minimum: "10.00"}
+  WAITING_TIME: {value: "40.00", unit: "EUR je angefangene Stunde", free_minutes: 30}
+
+diesel:
+  months: {from: 2024-10, to: 2026-10}    # 25 months: November 2024 needs October 2024
+  price_range: ["1.45", "1.75"]
+  fixed_months: {"2026-10": "1.62"}
+  bands: {start: "1.30", end: "2.00", width: "0.05", anchor_from: "1.60", anchor_pct: "11.5", step_pct: "0.75"}
+
+toll:
+  anchor_ct_per_km: "34.8"   # over 18 t, 5+ axles, CO2 class 1, Euro VI
+
+costs:
+  subcontractors:           # chosen by the first digit of the delivery postcode
+    - {id: SUB1, name: "Isarbogen Linienverkehr GmbH", factor: "0.7532", areas: ["7", "8", "9"]}
+    - {id: SUB2, name: "Muldental Stückgut KG", factor: "0.78", areas: ["0", "1"]}
+    - {id: SUB3, name: "Weserkamp Spedition GmbH", factor: "0.80", areas: ["2", "3", "4", "5", "6"]}
+  ftl_cost_factor: "0.75"
+  part_load_cost_factor: "1.15"   # part load cost = 40t cost/km x km x ldm/13.6 x factor
+  extras_2026:
+    AVIS: "5.00"
+    TAIL_LIFT: "18.00"
+    PALLET_EXCHANGE: "3.50"
+    ADR: "2.20"
+    ISLAND: "32.00"
+    INSURANCE_PCT: "0.06"
+
+shipments:
+  base_count: 7986           # random shipments; plus the 14 example-lane shipments = 8000
+  direction: {OUT: 0.70, IN: 0.20, OTHER: 0.10}
+  service_mix: {GROUPAGE: 0.85, PART_LOAD: 0.12, FTL: 0.03}
+  service_level_mix: {STANDARD: 0.88, EXPRESS: 0.06, FIXED_DAY: 0.04, FIXED_TIME: 0.02}
+  favourite_lane_share: 0.6
+  favourite_lanes: {min: 3, max: 5}
+  season: {"08": "0.85", "10": "1.20", "11": "1.20", "12": "1.20"}
+  growth_per_year: "1.05"
+  saturday_weight: "0.15"
+  customer_weight_exponent: "0.8"
+  extras_share:
+    avis: 0.20
+    tail_lift_delivery: 0.08
+    tail_lift_pickup: 0.03
+    pallet_exchange: 0.30
+    adr: 0.03
+    insurance: 0.08
+    waiting_time: 0.02
+  noise_pct: "6"             # base freight +/- 6 %
+  odd_price_share: 0.01      # deliberately odd prices (x0.5, x2, wrong zone)
+  planted:                   # data errors in the files (all logged in planted_issues.csv)
+    duplicate: 15
+    weight_x10: 15
+    zero_weight: 10
+    unknown_postcode: 10
+    lost_leading_zero: 15
+    unknown_charge: 10
+    excel_date: 10
+    missing_ldm: 15
+    negative_extra: 10
+
+invoices:
+  deviation_share: 0.04      # 3-5 % of invoice lines differ from the agreed price
+  deviation_types: {FORGOTTEN_DISCOUNT: 0.4, DOUBLE_SURCHARGE: 0.3, MANUAL_REDUCTION: 0.3}
+  manual_reduction_pct: "10"
+  vat_pct: "19"

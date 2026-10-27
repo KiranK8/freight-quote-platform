@@ -69,6 +69,23 @@ Current list of values and their status in the database:
 | Main city of multi-village postcodes | first listed place (25938 -> Nieblum, not Wyk auf Föhr) | Is the city shown on quotes important enough to maintain manually? | Pricing |
 | Fallback locations | PLZ3/PLZ2 area centroid with accuracy flag | Should quotes with a fallback location always go to review? (planned for phase 7) | Pricing |
 
+## Synthetic data (phase 5)
+
+Rules the reference pricer uses (decisions 46-49). They make the synthetic data
+consistent; each needs confirmation before phase 7 relies on it.
+
+| Item | Current assumption | Question | Who |
+|---|---|---|---|
+| Diesel index | synthetic monthly price; floater uses the month before the ship date | Which real index (publisher, fuel type, gross or net) and which month counts? | Pricing |
+| Floater bands | 0.05 EUR bands from 1.30, +0.75 points per band, 1.60-1.65 = 11.5 % | Our real floater table? | Pricing |
+| Toll method | % of net freight (catalogue 9.5 %) or contract per km; the toll table is information only | Should toll be calculated from road km x toll rate (vehicle class, CO2 class) instead? | Pricing |
+| Part load pricing | EUR per ldm by distance band; cost from the 40t cost per km x ldm share x 1.15 | Is a per-ldm price list right, or km x share of a full truck? | Pricing |
+| Groupage up to 100 kg | per shipment, chargeable weight in whole kg (no rounding to 100 kg) | Confirm; `GROUPAGE_ROUND_KG` says "rounded up to a multiple of 100" for all groupage | Pricing |
+| Diesel and toll basis | net freight (base - discount), extras excluded | Confirm | Pricing |
+| Customers without contract | standard list, no discount, floater, catalogue toll % | Confirm | Sales |
+| Cost model | subcontractor by area; groupage cost = sell x factor; diesel/toll on cost at the sale percentages | Real purchase agreements? | Operations |
+| Extras abbreviations | shipment files use "HB", "HB Abholung", "PT" | Add these to the charge alias list in phase 6 (`charge_alias` seed) | Phase 6 |
+
 ## For phase 7 (pricing engine)
 
 | Item | Proposal to decide in phase 7 |
@@ -81,4 +98,7 @@ Current list of values and their status in the database:
 |---|---|---|
 | PART_LOAD history bands | 0-8, 8-10, 10-11 ldm: a part load can be under 6 ldm when it is over 3000 kg (recorded in the `source_note` of `HIST_2026`) | 2026-10-26 |
 | 87491 Jungholz | Out of scope for automatic quotes, always manual review (seed `ref.postcode_exception`, decision 40; the check follows in phase 7). Whether and on which terms we deliver stays a case-by-case review (customs, VAT). | 2026-10-26 |
+| Express surcharge basis | 35 % of the net freight after discount, like diesel and toll (decision 48) | 2026-10-27 |
+| Rule validity for the history | business rules valid from 2024-01-01 (decision 54); 2025 price files valid from 2024-11-01 (decision 46) | 2026-10-27 |
+| Subcontractor choice | by the delivery area (decision 49) | 2026-10-27 |
 | `ref.distance_cache.road_km` | Kept as informational, computed at the time (V012, decision 38) | 2026-10-26 |
