@@ -84,6 +84,14 @@ updated documentation, including study notes in `docs/learning/`.
 - **Deliverables:** Python package that computes chargeable weight, base rate,
   surcharges, margin and VAT with `Decimal` and returns a line-by-line breakdown.
 - **Done when:** unit tests cover every rule and rounding is half-up to cents.
+- **Status:** done. `pricing_engine/` (16 steps in one module per area, reference snapshot,
+  engine with options and calculation trace, store, CLI), rules in
+  [pricing_rules.md](pricing_rules.md), design in [pricing_engine.md](pricing_engine.md);
+  13 new rules (V018 allows 0), seed `vehicle_toll_class`, list-equivalent history
+  columns, V019 for quote storage. Worked example 498.12 net / 592.76 gross / SHOWN equals
+  the ground truth; cross-check of 7,825 historical shipments: 0 unexplained differences
+  ([report](reports/phase-07-crosscheck.md)), kept as a regression test with an allowlist
+  of 177 shipments; rejected requests stored (V020); decisions 72-82.
 
 ## Phase 8: Test requests
 - **Goal:** proof that the engine calculates as a pricing expert would.

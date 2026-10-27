@@ -1,0 +1,4 @@
+vehicle,toll_weight_class,toll_axles,toll_emission_class,value_status,note
+7.5t,"7,5 t bis unter 12 t",alle,Euro VI,ASSUMPTION,7.5 t truck (phase 7); confirm the class of our vehicles with operations
+12t,12 t bis 18 t,alle,Euro VI,ASSUMPTION,12 t truck counted in the 12-18 t class (phase 7); confirm with operations
+40t,über 18 t,5 und mehr,Euro VI,ASSUMPTION,Tractor with semi-trailer (5 axles) (phase 7); confirm with operations

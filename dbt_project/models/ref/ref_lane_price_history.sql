@@ -4,7 +4,9 @@
 -- rounded half-up to cents) over the shipments not excluded in
 -- ref.lane_price_history_detail. Published only with at least min_shipments shipments
 -- (history_rule valid on history_as_of). Phase 7 compares a new price with this band:
--- the customer's own row first, else the ALL row.
+-- the customer's own row first (p10/median/p90: net base after the customer's discount),
+-- else the ALL row with the list-equivalent band (list_p10/list_median/list_p90: base
+-- before discount, so customers with different discounts are comparable).
 
 with used as (
     select *
@@ -35,6 +37,11 @@ stats as (
         percentile_cont(r.low_percentile / 100) within group (order by u.measure_value) as p10,
         percentile_cont(0.5) within group (order by u.measure_value) as median,
         percentile_cont(r.high_percentile / 100) within group (order by u.measure_value) as p90,
+        percentile_cont(r.low_percentile / 100) within group (order by u.list_measure_value)
+            as list_p10,
+        percentile_cont(0.5) within group (order by u.list_measure_value) as list_median,
+        percentile_cont(r.high_percentile / 100) within group (order by u.list_measure_value)
+            as list_p90,
         min(u.measure_value) as min_value,
         max(u.measure_value) as max_value,
         r.min_shipments
@@ -57,6 +64,9 @@ select
     round(p10::numeric, 2)::numeric(12, 2)        as p10,
     round(median::numeric, 2)::numeric(12, 2)     as median,
     round(p90::numeric, 2)::numeric(12, 2)        as p90,
+    round(list_p10::numeric, 2)::numeric(12, 2)   as list_p10,
+    round(list_median::numeric, 2)::numeric(12, 2) as list_median,
+    round(list_p90::numeric, 2)::numeric(12, 2)   as list_p90,
     min_value::numeric(12, 4)                     as min_value,
     max_value::numeric(12, 4)                     as max_value,
     min_shipments::integer                        as min_shipments,

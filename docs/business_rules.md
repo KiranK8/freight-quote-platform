@@ -16,6 +16,9 @@ Hamburg 20457 -> München 80331.
 
 ## Calculation steps (pricing engine, phase 7) and the rules they use
 
+Overview by rule area. The engine's exact 16 steps, formulas, reason codes and the
+worked example by hand are in [pricing_rules.md](pricing_rules.md).
+
 | Step | What happens | Rules |
 |---|---|---|
 | 0 | Check both postcodes, distance and tariff zone (see [geography.md](geography.md)) | `ref.postal_code`, `DETOUR_FACTOR`, `MIN_DISTANCE_KM`, `ref.zone_band`, `ref.tariff_zone_map`, `ref.depot_coverage`, `ref.island_postcode` |
@@ -45,6 +48,20 @@ Hamburg 20457 -> München 80331.
 | `TRUCK_MAX_KG` | 24000 | kg | ASSUMPTION | Maximum payload of a full truck | 7 | 2,400 <= 24,000: fits | Operations via pricing |
 | `DETOUR_FACTOR` | 1.25 | factor | ASSUMPTION | Road km = straight-line km between postcode centroids x this factor | 0 | 20457 -> 80331: 611.250 km x 1.25 = 764 km (real about 775) | Pricing |
 | `MIN_DISTANCE_KM` | 5 | km | ASSUMPTION | Smallest distance charged (same or neighbouring postcodes) | 0 | 20457 -> 20457: 0 km -> 5 km | Pricing |
+
+**Added in phase 7** (pricing engine steps in [pricing_rules.md](pricing_rules.md); all valid from 2024-01-01 so the history can be re-priced, decision 80):
+
+| Code | Value | Unit | Status | Meaning | Pricing step | Example | Confirms |
+|---|---|---|---|---|---|---|---|
+| `BREAK_WEIGHT_ENABLED` | 0 | flag | ASSUMPTION | 1 = charge the next bracket's first weight when cheaper (break weight) | 7 | off: 2,500 kg = 395.00; on: 2,600 kg x 15.10 = 392.60 | Pricing |
+| `VEHICLE_7_5T_MAX_KG` / `_LDM` | 2,500 / 6 | kg / ldm | ASSUMPTION | Largest load of a 7.5 t truck (full truck orders) | 4 | 800 kg, 2.4 ldm dedicated -> 7.5t | Operations |
+| `VEHICLE_12T_MAX_KG` / `_LDM` | 5,000 / 7.2 | kg / ldm | ASSUMPTION | Largest load of a 12 t truck | 4 | 4,000 kg, 7 ldm -> 12t | Operations |
+| `TOLL_KM_SHARE` | 0.9 | factor | ASSUMPTION | Share of road km on toll roads (full truck without contract) | 11 | 764 km x 0.9 x 34.80 ct = 239.28 | Pricing |
+| `TOLL_CO2_CLASS` | 1 | class | ASSUMPTION | CO2 class of our trucks in the toll table | 11 | 40t, class 1: 34.80 ct/km | Operations |
+| `REVIEW_ZONE_EDGE_KM` | 15 | km | ASSUMPTION | PLZ3 area location this close to a zone edge -> review | 5 | 790 km is 10 km from 800 -> review | Pricing |
+| `PART_LOAD_COST_FACTOR` | 1.15 | factor | ASSUMPTION | Part load cost = 40 t cost/km x km x ldm / 13.6 x factor | 13 | 4 ldm, 764 km: 1.13 x 764 x 4 / 13.6 x 1.15 | Operations |
+| `MAX_LENGTH_CM` / `MAX_WIDTH_CM` / `MAX_HEIGHT_CM` | 1,360 / 245 / 270 | cm | ASSUMPTION | Largest package accepted (typing errors) | 1 | 120 x 80 x 150: fine | Operations |
+| `MAX_UNIT_WEIGHT_KG` | 10,000 | kg | ASSUMPTION | Heaviest single package accepted | 1 | 362.5 kg per pallet: fine | Operations |
 
 **Chargeable weight of the example:** max(1,450 real; 1,440 volume; 2,400 ldm) = **2,400 kg**.
 
@@ -83,15 +100,17 @@ Larger than FTL -> the request goes to the review queue.
 
 ## Margin policy (`ref.margin_policy`)
 
-| Service type | Min margin | Auto-quote up to (net) | Approval by | Status | Confirms |
+| Service type | Min margin | Auto-quote up to (gross) | Approval by | Status | Confirms |
 |---|---|---|---|---|---|
 | GROUPAGE | 12 % | 5,000 EUR | ANALYST | ASSUMPTION | Management |
 | PART_LOAD | 10 % | 5,000 EUR | ANALYST | ASSUMPTION | Management |
 | FTL | 8 % | 5,000 EUR | ANALYST | ASSUMPTION | Management |
 
-**Used in step 10:** a quote below the minimum margin or above the auto-quote amount is
-not shown automatically; it gets status `PENDING_APPROVAL` and waits for an analyst.
-Example: a groupage quote of 410 EUR net with 9 % margin -> approval needed.
+**Used in step 10 (engine step 16):** a quote below the minimum margin or above the
+auto-quote amount (compared with the **gross** amount, decision 79) is not shown
+automatically; it gets status `PENDING_APPROVAL` and waits for an analyst.
+Example: a groupage quote of 410 EUR net with 9 % margin -> approval needed; the worked
+example (592.76 gross, 21.0 %) is shown.
 
 ## VAT (`ref.vat_rate`)
 
@@ -109,7 +128,7 @@ Confirms: finance/tax (already confirmed by law; review on every legal change).
 
 | Key | Value | Status | Meaning | Used in step | Confirms |
 |---|---|---|---|---|---|
-| `validity_days` | 14 | ASSUMPTION | Quote valid until price date + 14 days | 12 | Management |
+| `validity_days` | 14 | ASSUMPTION | Quote valid until issue date + 14 days, not after the pickup date (decision 81) | 12 | Management |
 | `quote_prefix` | Q | CONFIRMED | Quote ids `Q-2026-000123`; fixed by migration V007 | 12 | - |
 | `currency` | EUR | CONFIRMED | Currency of all prices | all | - |
 | `money_rounding` | HALF_UP_CENT | CONFIRMED | Every amount rounded half-up to cents | all | - |
@@ -134,9 +153,11 @@ Confirms: finance/tax (already confirmed by law; review on every legal change).
 | PART_LOAD | ldm | 0-8, 8-10, 10-11 (decided 2026-10-26: a part load can be under 6 ldm when over 3000 kg) |
 | FTL | ldm | one band, no upper limit |
 
-**Used in step 9:** the new price per 100 kg is compared with p10 and p90 of past
-shipments on the same lane and band: `WITHIN`, `ABOVE`, `BELOW` or `NO_HISTORY`.
-Example: 2,400 kg falls into the band 2000-2500 kg.
+**Used in step 9 (engine step 15):** the new price per 100 kg is compared with p10 and
+p90 of past shipments on the same lane and band: `WITHIN`, `ABOVE`, `BELOW` or
+`NO_HISTORY`. The customer's own band compares the net price after discount; the band of
+all customers compares the price before discount with list-equivalent prices (decision 77).
+Example: 2,400 kg falls into the band 2000-2500 kg; 14.54 lies between 13.90 and 15.40.
 
 ## Company profile (`ref.company_profile`)
 From `config/company.yaml` (the only place the company name is written): name (placeholder), address,
@@ -158,3 +179,4 @@ contract). Status: **draft, needs legal review**. Used in step 12. Confirms: leg
 | `packaging_type` | 7 | EUP 120x80, HALF_PAL 80x60, IND_PAL 120x100, GITTERBOX 124x83, ONE_WAY 120x80, CARTON, OTHER | 1, 3 | max height 220 cm, tare weights (operations via pricing) |
 | `packaging_alias` | 23 | Spellings of packaging -> packaging code | 1 | "Colli" mapped to CARTON (pricing) |
 | `service_level` | 4 | STANDARD, EXPRESS, FIXED_DAY, FIXED_TIME with transit days and extra charge | 8 | transit days (operations via pricing) |
+| `vehicle_toll_class` | 3 | 7.5t, 12t, 40t -> weight and axle class of the toll table (phase 7) | 11 (engine) | classes of our trucks (operations) |

@@ -100,6 +100,126 @@ conversion_rules:
         status: ASSUMPTION
         source_note: Working value; to be confirmed by pricing. Valid from 2024-01-01 (moved from 2026-01-01 on 2026-10-27, before any quote existed, so the shipment history from 2024-11 is priced with valid rules)
 
+  # --- added in phase 7 (pricing engine), 2026-10-27, before any quote existed. Valid from
+  # 2024-01-01 like the rules above (decision 54), so the shipment history can be re-priced.
+  BREAK_WEIGHT_ENABLED:
+    unit: flag
+    description: 1 = a groupage shipment is charged at the first weight of the next bracket when that is cheaper (break weight); 0 = off
+    versions:
+      - valid_from: 2024-01-01
+        valid_to: null
+        value: 0
+        status: ASSUMPTION
+        source_note: Off until pricing decides; the reference pricer and the shipment history do not use it (phase 7)
+  VEHICLE_7_5T_MAX_KG:
+    unit: kg
+    description: Payload of a 7.5 t truck; a full truck order up to this weight and VEHICLE_7_5T_MAX_LDM uses the 7.5 t rates
+    versions:
+      - valid_from: 2024-01-01
+        valid_to: null
+        value: 2500
+        status: ASSUMPTION
+        source_note: Typical payload of a 7.5 t box truck; to be confirmed by operations (phase 7)
+  VEHICLE_7_5T_MAX_LDM:
+    unit: ldm
+    description: Loading metres of a 7.5 t truck
+    versions:
+      - valid_from: 2024-01-01
+        valid_to: null
+        value: 6
+        status: ASSUMPTION
+        source_note: Typical 6 m body; to be confirmed by operations (phase 7)
+  VEHICLE_12T_MAX_KG:
+    unit: kg
+    description: Payload of a 12 t truck; a full truck order up to this weight and VEHICLE_12T_MAX_LDM uses the 12 t rates
+    versions:
+      - valid_from: 2024-01-01
+        valid_to: null
+        value: 5000
+        status: ASSUMPTION
+        source_note: Typical payload of a 12 t truck; to be confirmed by operations (phase 7)
+  VEHICLE_12T_MAX_LDM:
+    unit: ldm
+    description: Loading metres of a 12 t truck
+    versions:
+      - valid_from: 2024-01-01
+        valid_to: null
+        value: 7.2
+        status: ASSUMPTION
+        source_note: Typical 7.2 m body; to be confirmed by operations (phase 7)
+  TOLL_KM_SHARE:
+    unit: factor
+    description: Share of the road km driven on toll roads; full truck toll without contract = road km x share x toll rate of the vehicle class
+    versions:
+      - valid_from: 2024-01-01
+        valid_to: null
+        value: 0.9
+        status: ASSUMPTION
+        source_note: Truck toll applies on motorways and federal roads; working value, to be confirmed by pricing (phase 7)
+  TOLL_CO2_CLASS:
+    unit: class
+    description: CO2 class of our trucks used to pick the toll rate (1 = standard emissions)
+    versions:
+      - valid_from: 2024-01-01
+        valid_to: null
+        value: 1
+        status: ASSUMPTION
+        source_note: Fleet assumed in CO2 class 1; to be confirmed by operations (phase 7)
+  REVIEW_ZONE_EDGE_KM:
+    unit: km
+    description: A shipment from or to a postcode located only by its PLZ3 area centre goes to review when its road km is this close to a zone band edge
+    versions:
+      - valid_from: 2024-01-01
+        valid_to: null
+        value: 15
+        status: ASSUMPTION
+        source_note: Proposal of phase 4 (docs/open_questions.md), adopted in phase 7; to be confirmed by pricing
+  PART_LOAD_COST_FACTOR:
+    unit: factor
+    description: Part load cost = 40 t cost per km x road km x ldm / TRUCK_LDM x this factor
+    versions:
+      - valid_from: 2024-01-01
+        valid_to: null
+        value: 1.15
+        status: ASSUMPTION
+        source_note: Same factor as the synthetic cost model (decision 49); to be confirmed by operations (phase 7)
+  MAX_LENGTH_CM:
+    unit: cm
+    description: Longest package accepted in a request (plausibility check)
+    versions:
+      - valid_from: 2024-01-01
+        valid_to: null
+        value: 1360
+        status: ASSUMPTION
+        source_note: Length of a standard trailer; to be confirmed by operations (phase 7)
+  MAX_WIDTH_CM:
+    unit: cm
+    description: Widest package accepted in a request (plausibility check)
+    versions:
+      - valid_from: 2024-01-01
+        valid_to: null
+        value: 245
+        status: ASSUMPTION
+        source_note: Inner width of a standard trailer; to be confirmed by operations (phase 7)
+  MAX_HEIGHT_CM:
+    unit: cm
+    description: Highest package accepted in a request (plausibility check)
+    versions:
+      - valid_from: 2024-01-01
+        valid_to: null
+        value: 270
+        status: ASSUMPTION
+        source_note: Inner height of a standard trailer; to be confirmed by operations (phase 7)
+  MAX_UNIT_WEIGHT_KG:
+    unit: kg
+    description: Heaviest single package accepted in a request (plausibility check)
+    versions:
+      - valid_from: 2024-01-01
+        valid_to: null
+        value: 10000
+        status: ASSUMPTION
+        source_note: Working value against typing errors; heavier single pieces go through sales (phase 7)
+
 # ---------------------------------------------------------------------------
 # Limits deciding the service type. The engine tries priority 1 first and takes the
 # first service type whose limits the shipment fits (chargeable kg AND ldm).

@@ -814,6 +814,9 @@ def history_result(conn) -> tuple[TableResult, dict | None]:
             "measure": ("measure", same_text),
             "window_from": ("window_from", same_text),
             "window_to": ("window_to", same_text),
+            "list_p10": ("list_p10", same_amount),
+            "list_median": ("list_median", same_amount),
+            "list_p90": ("list_p90", same_amount),
         },
     )
     example = db.get(("CUSTOMER", "4711", "20", "80", "GROUPAGE", "KG_2500"))
@@ -996,7 +999,7 @@ def main() -> int:
         "",
         "`ref.lane_price_history` vs `lane_history_expected.csv`: "
         f"{history.expected} expected lane rows, {history.found} found, "
-        f"{history.rows_ok} identical (n, p10, median, p90, measure, window).",
+        f"{history.rows_ok} identical (n, p10, median, p90, list p10/median/p90, measure, window).",
         "The generator was aligned to the pipeline's rule (decision 63): clean shipments only, no "
         "per-shipment prices, outliers beyond 3 x MAD removed, FTL per road km.",
         "",

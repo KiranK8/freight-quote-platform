@@ -858,6 +858,9 @@ models:
       - name: measure_value
         data_type: numeric(12,4)
         description: "Value of the measure"
+      - name: list_measure_value
+        data_type: numeric(12,4)
+        description: "The measure before discount (list-equivalent: net base / (1 - discount share)); phase 7"
       - name: lane_median
         data_type: numeric(12,4)
         description: "Median of the group (used rows)"
@@ -952,6 +955,18 @@ models:
       - name: p90
         data_type: numeric(12,2)
         description: "90th percentile"
+        data_tests: [not_null]
+      - name: list_p10
+        data_type: numeric(12,2)
+        description: "10th percentile of the list-equivalent measure (before discount); compared in scope ALL"
+        data_tests: [not_null]
+      - name: list_median
+        data_type: numeric(12,2)
+        description: "Median of the list-equivalent measure; base of the history fallback price"
+        data_tests: [not_null]
+      - name: list_p90
+        data_type: numeric(12,2)
+        description: "90th percentile of the list-equivalent measure"
         data_tests: [not_null]
       - name: min_value
         data_type: numeric(12,4)

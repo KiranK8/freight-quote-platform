@@ -1,6 +1,9 @@
 -- Counted shipments with the price measures the history needs and three price checks:
 --   net base freight = base freight - discount
 --   measure: net base per 100 kg chargeable (GROUPAGE, PART_LOAD) or per road km (FTL)
+--   list measure (phase 7): the same per list-equivalent price, i.e. net base / (1 - the
+--     shipment's discount share) = base freight before discount; the price history of all
+--     customers (scope ALL) compares a new price before discount with it
 --   road km and zone recalculated from the postcodes (phase 4 rules); zone compared with
 --     the zone in the file (ZONE_MISMATCH)
 --   list price: the price list valid on the ship date (the customer's contract names it,
@@ -148,6 +151,12 @@ measured as (
             when s.service_type = 'FTL' and z.road_km > 0
                 then round(s.net_freight / z.road_km, 2)
         end as measure_value,
+        case
+            when s.service_type in ('GROUPAGE', 'PART_LOAD') and s.chargeable_kg > 0
+                then round(s.base_freight * 100 / s.chargeable_kg, 2)
+            when s.service_type = 'FTL' and z.road_km > 0
+                then round(s.base_freight / z.road_km, 2)
+        end as list_measure_value,
         case when s.service_type = 'FTL' then 'NET_BASE_PER_KM' else 'NET_BASE_PER_100KG' end
             as measure,
         s.service_type = 'GROUPAGE' and s.chargeable_kg <= 100 as is_per_shipment_price,
@@ -205,6 +214,7 @@ select
     net_freight,
     measure,
     measure_value,
+    list_measure_value,
     band_code,
     is_per_shipment_price,
     diesel,

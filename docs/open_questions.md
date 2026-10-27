@@ -67,7 +67,7 @@ Current list of values and their status in the database:
 | Postcode 17440 | not in the island list | Mixed postcode: Krummin, Lütow, Sauzin, Zemitz are on Usedom, Lassan and Kröslin on the mainland. How to treat? | Operations |
 | PO-box and large customer postcodes | 2,642 postcodes have no located place (most are large customers, some ordinary, e.g. 24159 Kiel); they use the area centre with `location_accuracy` PLZ3/PLZ2_CENTROID and carry no names of their own (decision 39) | Freight cannot be delivered to a PO box: should these postcodes be refused, or reviewed like other fallback locations? A reliable list would be needed to tell them apart. | Pricing, operations |
 | Main city of multi-village postcodes | first listed place (25938 -> Nieblum, not Wyk auf Föhr) | Is the city shown on quotes important enough to maintain manually? | Pricing |
-| Fallback locations | PLZ3/PLZ2 area centroid with accuracy flag | Should quotes with a fallback location always go to review? (planned for phase 7) | Pricing |
+| Fallback locations | PLZ2 centre always review, PLZ3 centre only within 15 km of a zone edge (decision 78) | Is 15 km (`REVIEW_ZONE_EDGE_KM`) right? | Pricing |
 
 ## Synthetic data (phase 5)
 
@@ -78,7 +78,7 @@ consistent; each needs confirmation before phase 7 relies on it.
 |---|---|---|---|
 | Diesel index | synthetic monthly price; floater uses the month before the ship date | Which real index (publisher, fuel type, gross or net) and which month counts? | Pricing |
 | Floater bands | 0.05 EUR bands from 1.30, +0.75 points per band, 1.60-1.65 = 11.5 % | Our real floater table? | Pricing |
-| Toll method | % of net freight (catalogue 9.5 %) or contract per km; the toll table is information only | Should toll be calculated from road km x toll rate (vehicle class, CO2 class) instead? | Pricing |
+| Toll method | % of net freight (catalogue 9.5 %) or contract terms; full trucks without contract use the toll table (decision 73, phase 7) | Groupage and part load also by km? | Pricing |
 | Part load pricing | EUR per ldm by distance band; cost from the 40t cost per km x ldm share x 1.15 | Is a per-ldm price list right, or km x share of a full truck? | Pricing |
 | Groupage up to 100 kg | per shipment, chargeable weight in whole kg (no rounding to 100 kg) | Confirm; `GROUPAGE_ROUND_KG` says "rounded up to a multiple of 100" for all groupage | Pricing |
 | Diesel and toll basis | net freight (base - discount), extras excluded | Confirm | Pricing |
@@ -100,16 +100,25 @@ consistent; each needs confirmation before phase 7 relies on it.
 | Missing loading metres | recalculated from pallets and packaging, halved when the chargeable weight shows stacked goods | Is the stacking guess acceptable, or should such shipments be reviewed? | Operations |
 | Review queue: who and which tool | `ops.review_queue` filled by the pipeline; worked with SQL in DBeaver (`docs/data_quality.md`); `assigned_to` empty | Who works the queue (roles per entity: customers and contracts, shipments, invoices), how often, who may resolve which reasons, and in which tool: a review page in the website (phase 10) or the scheduler's alerts and a report (phase 12)? **To be decided in phase 10 / 12.** | Management, owner |
 
-## For phase 7 (pricing engine)
+## Pricing engine (phase 7)
 
-| Item | Proposal to decide in phase 7 |
-|---|---|
-| Review rule for postcode locations | Refine "fallback location -> review" to: `location_accuracy` **PLZ2_CENTROID: always review**; **PLZ3_CENTROID: review only if the shipment's road km is within 15 km of a zone band edge** (the area centre could put it in the neighbouring zone); **`review_required`: always review** (e.g. 87491). To be decided in phase 7. |
+| Item | Current value | Question | Who |
+|---|---|---|---|
+| Toll values (decision 73, method confirmed) | `TOLL_KM_SHARE` 0.9, `TOLL_CO2_CLASS` 1 | Share of toll roads and CO2 class of our fleet? Should the cost side also use the toll table instead of the catalogue %? | Pricing, operations |
+| Price data for 2027 | price lists, rates, surcharges, costs, toll table and contracts end 2027-01-01; quotes for 2027 pickups go to review or use the history (runbook: yearly price update) | Deliver all 2027 files before 1 December 2026 | Pricing, sales, operations |
+| Break weight `BREAK_WEIGHT_ENABLED` | 0 (off) | Charge the next bracket's first weight when that is cheaper? | Pricing |
+| Truck sizes `VEHICLE_*` | 7.5t up to 2,500 kg / 6 ldm, 12t up to 5,000 kg / 7.2 ldm, else 40t | Payloads and loading metres of our trucks? | Operations |
+| Part load cost `PART_LOAD_COST_FACTOR` | 1.15 | Real purchase price for part loads? | Operations |
+| Size limits `MAX_*` | 1,360 x 245 x 270 cm, 10,000 kg per package | Largest package we accept online? | Operations |
 
 ## Decided (kept for reference)
 
 | Item | Decision | Date |
 |---|---|---|
+| Pricing engine rules | minimum after discount (72), full-truck toll from the toll table (73), own/group list before the contract (74), gross amount for the auto-quote limit, validity capped at pickup, old version WITHDRAWN, inactive customers priced with a warning, holidays of the pickup state, no zero toll line, guests compared before discount | 2026-10-27 |
+| Requests with input errors | stored: bronze + `quote.rfq` REJECTED_INPUT with error codes (decision 82) | 2026-10-27 |
+| Review rule for postcode locations | `review_required` always, PLZ2 centre always, PLZ3 centre only within `REVIEW_ZONE_EDGE_KM` of a zone edge (decision 78) | 2026-10-27 |
+| Price history for all customers | compared before discount with list-equivalent prices (decision 77) | 2026-10-27 |
 | Customer names with typing errors | matched automatically by the TYPO rule (Damerau-Levenshtein, decision 61) instead of 26 manual decisions | 2026-10-27 |
 | Price history measure for FTL | net base freight per road km (decision 63) | 2026-10-27 |
 | Charge aliases of the old system | HB, HB Abholung, PT, FTG, FZT and others added to `charge_alias` (decision 60) | 2026-10-27 |

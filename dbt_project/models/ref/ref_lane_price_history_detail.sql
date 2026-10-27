@@ -5,7 +5,8 @@
 --   window   the 12 months (history_rule.lookback_months) up to and including history_as_of
 --   scopes   CUSTOMER (the shipment's customer) and ALL (every customer)
 --   lane     from PLZ2, to PLZ2, service type, history band (ref.history_weight_band)
---   measure  net base freight per 100 kg (GROUPAGE, PART_LOAD) or per road km (FTL)
+--   measure  net base freight per 100 kg (GROUPAGE, PART_LOAD) or per road km (FTL); the
+--            list measure is the same before discount (phase 7, compared in scope ALL)
 --   excluded DQ_NOT_OK (dq_status WARN or ERROR), PER_SHIPMENT_PRICE (groupage <= 100 kg),
 --            NO_BAND, OUTLIER_MAD (decision 71: in groups with at least outlier_min_lane_n
 --            shipments, more than outlier_mad_factor x MAD AND more than
@@ -92,6 +93,7 @@ select
     d.ship_date::date                                       as ship_date,
     d.measure::text                                         as measure,
     d.measure_value::numeric(12, 4)                         as measure_value,
+    d.list_measure_value::numeric(12, 4)                    as list_measure_value,
     round(d.lane_median::numeric, 4)::numeric(12, 4)        as lane_median,
     round(g.mad::numeric, 4)::numeric(12, 4)                as lane_mad,
     g.lane_n::integer                                       as lane_n,

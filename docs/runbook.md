@@ -136,6 +136,79 @@ extracts again; silver uses the newest run), then `python scripts\run_pipeline.p
 **Manual decision (customer name):** add a row to `dbt_project\seeds\customer_alias_manual.csv`,
 `python scripts\run_pipeline.py --from-step dbt`; the review item resolves itself.
 
+## Pricing engine
+| Task | Command |
+|---|---|
+| Price a request | `python -m pricing_engine.cli price pricing_engine\examples\request_4711.json` |
+| Price with another issue date | `... price <file> --today 2026-10-27` |
+| Price and save request and quotes | `... price <file> --save` (same request id again: nothing written) |
+| Explain a saved quote from its trace | `python -m pricing_engine.cli explain Q-2026-000088 [--version 2]` |
+| Re-price the shipment history (about 40 s) | `python scripts\crosscheck_pricing.py` (report `docs/reports/phase-07-crosscheck.md`) |
+| Quotes waiting for approval | `SELECT entity_id, detail FROM ops.review_queue WHERE entity IN ('QUOTE', 'RFQ') AND resolved_at IS NULL;` |
+
+After a rule load (`load_business_rules.py`) or a pipeline run, a long-running process
+must clear its snapshot cache (`engine.CACHE.clear()`); the CLI loads a fresh snapshot
+on every call.
+
+**A quote waits for approval (PENDING_APPROVAL)**: `decision_reasons` lists every reason
+(docs/pricing_rules.md, step 16); `explain` shows the numbers behind it.
+**A request was not priced (NEEDS_APPROVAL)**: the review item (entity RFQ) names the
+reason, e.g. `NO_TARIFF_NO_HISTORY` when no price list is valid on the pickup date.
+
+### Yearly price update (deadline: 1 December)
+Customers ask for pickups in January from early December on. Every quote uses the rows
+valid on its **pickup date**, so next year's prices must be loaded before 1 December.
+
+**Checklist** (next year = Y, e.g. 2027; files valid from Y-01-01):
+
+| # | What | Where it comes from | Loaded by | Done when |
+|---|---|---|---|---|
+| 1 | Standard price list Y | pricing (Excel) | pipeline (`ref.tariff`, `ref.tariff_line`) | `STD-Y0101` exists |
+| 2 | Customer and group price lists Y | sales (Excel) | pipeline | one list per customer / group with a list today |
+| 3 | Part load and FTL rates Y | pricing (Excel) | pipeline (`ref.part_load_rate`, `ref.ftl_rate`) | rows valid on Y-01-04 |
+| 4 | Surcharge catalogue Y (incl. TOLL %, EXPRESS %, INSURANCE) | pricing (Excel) | pipeline (`ref.surcharge_rule`) | every charge code of the current catalogue |
+| 5 | Cost rates and cost extras Y | operations (Excel) | pipeline (`ref.cost_rate`, `ref.cost_extra`) | every subcontractor, zone and weight bracket |
+| 6 | Toll table Y | pricing (PDF) | pipeline (`ref.toll_rate`) | one rate per vehicle class (scenario test `test_every_vehicle_has_one_toll_rate` with the new date) |
+| 7 | Contracts Y (renewals) | sales (Word/PDF) | pipeline (`ref.customer_contract`) | every customer with a contract today has one valid on Y-01-04 |
+| 8 | Business rules | `config/business_rules.yaml` | `load_business_rules.py` | versions are open-ended; change only if a value changes (new version from Y-01-01) |
+| 9 | VAT | law | `load_business_rules.py` | open-ended; check for legal changes |
+
+Steps:
+1. Put the new files into their source folders; run `python scripts\run_pipeline.py`
+   (new files become new file versions; nothing old is overwritten).
+2. Check coverage for a January date (all counts must be above 0; contracts: compare with
+   today):
+   ```sql
+   SELECT 'tariff' AS what, count(*) FROM ref.tariff WHERE valid_from <= '2027-01-04' AND (valid_to IS NULL OR '2027-01-04' < valid_to)
+   UNION ALL SELECT 'part_load_rate', count(*) FROM ref.part_load_rate WHERE valid_from <= '2027-01-04' AND (valid_to IS NULL OR '2027-01-04' < valid_to)
+   UNION ALL SELECT 'ftl_rate', count(*) FROM ref.ftl_rate WHERE valid_from <= '2027-01-04' AND (valid_to IS NULL OR '2027-01-04' < valid_to)
+   UNION ALL SELECT 'surcharge_rule', count(*) FROM ref.surcharge_rule WHERE valid_from <= '2027-01-04' AND (valid_to IS NULL OR '2027-01-04' < valid_to)
+   UNION ALL SELECT 'cost_rate', count(*) FROM ref.cost_rate WHERE valid_from <= '2027-01-04' AND (valid_to IS NULL OR '2027-01-04' < valid_to)
+   UNION ALL SELECT 'cost_extra', count(*) FROM ref.cost_extra WHERE valid_from <= '2027-01-04' AND (valid_to IS NULL OR '2027-01-04' < valid_to)
+   UNION ALL SELECT 'toll_rate', count(*) FROM ref.toll_rate WHERE valid_from <= '2027-01-04' AND (valid_to IS NULL OR '2027-01-04' < valid_to)
+   UNION ALL SELECT 'contract', count(*) FROM ref.customer_contract WHERE valid_from <= '2027-01-04' AND (valid_to IS NULL OR '2027-01-04' < valid_to);
+   ```
+3. Price test requests with a January pickup (edit `pickup_date` in a copy of
+   `pricing_engine\examples\request_4711.json` and `request_guest.json`, plus a part load
+   and a full truck): every option must come from a price list (`source TARIFF`) and must
+   not show `REFERENCE_DATA_MISSING` or `HISTORY_FALLBACK`.
+4. Restart the API (phase 9) or clear its snapshot cache.
+
+**What happens to quotes for next-year pickups until the data is loaded:**
+
+| Missing for year Y | Effect on a quote with a pickup in Y |
+|---|---|
+| Groupage price list | base freight from the price history (`HISTORY_FALLBACK`, always review); no history for the lane -> not priced (`NO_TARIFF_NO_HISTORY`, request NEEDS_APPROVAL) |
+| Part load / FTL rates | same as above |
+| Surcharge catalogue | every requested surcharge is left out and the quote goes to review (`REFERENCE_DATA_MISSING`); without a catalogue toll % also the toll |
+| Cost rates or cost extras | cost and margin unknown -> review (`REFERENCE_DATA_MISSING`) |
+| Toll table | full trucks without contract: toll left out -> review |
+| Contract renewal | **no review:** the customer is priced like a customer without contract (no discount, floater diesel, catalogue toll; own or group list if one is valid). Renew contracts in time or check the contract count in step 2 |
+| Diesel index of the month before pickup | not an error: the latest month is used, warning `DIESEL_PROVISIONAL` |
+
+Nothing is shown to a customer with missing data except the contract case: every other
+case waits for a person. The review queue (`entity IN ('QUOTE', 'RFQ')`) shows them.
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |

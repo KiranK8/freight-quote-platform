@@ -56,7 +56,24 @@ CONVERSION_RANGES: dict[str, tuple[Decimal, Decimal]] = {
     "STACKABLE_LDM_FACTOR": (Decimal("0.1"), Decimal("1")),
     "DETOUR_FACTOR": (Decimal("1"), Decimal("2")),
     "MIN_DISTANCE_KM": (Decimal("1"), Decimal("50")),
+    # phase 7 (pricing engine)
+    "BREAK_WEIGHT_ENABLED": (Decimal("0"), Decimal("1")),
+    "VEHICLE_7_5T_MAX_KG": (Decimal("1000"), Decimal("5000")),
+    "VEHICLE_7_5T_MAX_LDM": (Decimal("3"), Decimal("8")),
+    "VEHICLE_12T_MAX_KG": (Decimal("3000"), Decimal("8000")),
+    "VEHICLE_12T_MAX_LDM": (Decimal("5"), Decimal("10")),
+    "TOLL_KM_SHARE": (Decimal("0.5"), Decimal("1")),
+    "TOLL_CO2_CLASS": (Decimal("1"), Decimal("5")),
+    "REVIEW_ZONE_EDGE_KM": (Decimal("0"), Decimal("50")),
+    "PART_LOAD_COST_FACTOR": (Decimal("1"), Decimal("2")),
+    "MAX_LENGTH_CM": (Decimal("100"), Decimal("1400")),
+    "MAX_WIDTH_CM": (Decimal("50"), Decimal("260")),
+    "MAX_HEIGHT_CM": (Decimal("50"), Decimal("300")),
+    "MAX_UNIT_WEIGHT_KG": (Decimal("100"), Decimal("24000")),
 }
+
+# Rules that are switches or class numbers: only whole numbers are allowed.
+WHOLE_NUMBER_RULES = ("BREAK_WEIGHT_ENABLED", "TOLL_CO2_CLASS")
 
 
 class RulesValidationError(Exception):
@@ -396,6 +413,11 @@ class BusinessRules(_Model):
                 _in_range(
                     v.value, low, high, f"conversion_rules.{code}.versions[{i}].value", rule.unit
                 )
+                if code in WHOLE_NUMBER_RULES and v.value != v.value.to_integral_value():
+                    raise ValueError(
+                        f"conversion_rules.{code}.versions[{i}].value: {v.value} must be a "
+                        "whole number"
+                    )
             check_periods(rule.versions, f"conversion_rules.{code}")
 
         # Margin policy: every service type, sensible range, periods.

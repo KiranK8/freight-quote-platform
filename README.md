@@ -62,7 +62,7 @@ Details: [docs/architecture.md](docs/architecture.md)
 | 4 | Postcodes, zones, distances (GeoNames, zone map, geo module) | ✅ done |
 | 5 | Synthetic data (source files with planted issues, ground truth) | ✅ done |
 | 6 | Ingestion and dbt (load, extract, clean, publish, reconcile; data quality, review queue) | ✅ done |
-| 7 | Pricing engine | planned |
+| 7 | Pricing engine (16 steps, decision rules, calculation trace, quote storage) | ✅ done |
 | 8 | Test requests (ground truth) | planned |
 | 9 | Quote API | planned |
 | 10 | Website | planned |
@@ -275,6 +275,22 @@ latest result: [docs/reports/phase-06-reconciliation.md](docs/reports/phase-06-r
 | Update the review queue | `python scripts\sync_review_queue.py` |
 | Compare with the ground truth | `python scripts\reconcile_ground_truth.py` |
 | dbt documentation and lineage | `.\scripts\dbt.ps1 docs generate`, then `.\scripts\dbt.ps1 docs serve` |
+
+## Pricing engine
+A freight request goes in, priced quote options come out: 16 small steps (measures,
+service type, distance and zone, price list, base freight, discount, surcharges, diesel,
+toll, VAT, cost, margin, history check, decision) as pure functions on a snapshot of the
+reference data valid on the pickup date. Every quote stores its calculation trace and can
+be recalculated from it. Rules: [docs/pricing_rules.md](docs/pricing_rules.md); code,
+CLI and trace: [docs/pricing_engine.md](docs/pricing_engine.md); cross-check with the
+history: [docs/reports/phase-07-crosscheck.md](docs/reports/phase-07-crosscheck.md).
+
+| Task | Command |
+|---|---|
+| Price a request (JSON file) | `python -m pricing_engine.cli price pricing_engine\examples\request_4711.json` |
+| Price and save it | `python -m pricing_engine.cli price <file> --save` |
+| Explain a saved quote | `python -m pricing_engine.cli explain Q-2026-000088` |
+| Re-price the history and compare | `python scripts\crosscheck_pricing.py` |
 
 ## Data sources and attribution
 Postcode data © GeoNames (https://www.geonames.org), licensed under CC BY 4.0

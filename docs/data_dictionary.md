@@ -448,8 +448,8 @@ a file load, so `load_id` has no foreign key: the API creates one id per request
 
 | Column | Type | Null | Default | Rule | Meaning |
 |---|---|---|---|---|---|
-| rule_code | text | no | | upper-case code | Code, e.g. `CBM_TO_KG`, `LDM_TO_KG`, `TRUCK_LDM` |
-| value | numeric(12,4) | no | | `> 0` | Factor value |
+| rule_code | text | no | | upper-case code | Code, e.g. `CBM_TO_KG`, `LDM_TO_KG`, `TRUCK_LDM`; phase 7 adds `BREAK_WEIGHT_ENABLED`, `VEHICLE_7_5T_MAX_KG`/`_LDM`, `VEHICLE_12T_MAX_KG`/`_LDM`, `TOLL_KM_SHARE`, `TOLL_CO2_CLASS`, `REVIEW_ZONE_EDGE_KM`, `PART_LOAD_COST_FACTOR`, `MAX_LENGTH_CM`, `MAX_WIDTH_CM`, `MAX_HEIGHT_CM`, `MAX_UNIT_WEIGHT_KG` |
+| value | numeric(12,4) | no | | `>= 0` (V018; was `> 0`) | Factor value; 0/1 for switches such as `BREAK_WEIGHT_ENABLED` |
 | unit | text | no | | | Unit of the factor, e.g. `kg/m3` |
 | description | text | no | | | What the factor is used for |
 | valid_from | date | no | `current_date` | | First day the factor applies |
@@ -620,6 +620,7 @@ a file load, so `load_id` has no foreign key: the API creates one id per request
 | ref.packaging_type | one kind of packaging | `code` | `code` text, `name_de` text, `name_en` text, `length_cm` numeric(8,1), `width_cm` numeric(8,1), `max_height_cm` numeric(8,1), `tare_kg` numeric(12,3) (empty = no fixed size), `default_stackable` boolean, `counts_as_pallet` boolean |
 | ref.packaging_alias | one spelling of a packaging | `raw_name`; `normalized_name` unique | `raw_name` text, `normalized_name` text, `packaging_code` text (-> packaging_type) |
 | ref.service_level | one delivery speed or appointment | `code` | `code` text, `name_de` text, `name_en` text, `transit_days` smallint, `charge_code` text (-> charge_type; empty = no extra charge) |
+| ref.vehicle_toll_class (phase 7) | one truck size | `vehicle` | `vehicle` text (`7.5t`, `12t`, `40t` as in `ref.ftl_rate`), `toll_weight_class` text, `toll_axles` text, `toll_emission_class` text (exactly as in `ref.toll_rate`), `value_status` text, `note` text. Used for the full-truck toll without contract (decision 73) |
 
 ### dbt seeds in ref (phase 4: geography)
 - **Owner:** dbt seeds · **Phase:** 4 · tables owned by `role_transform`, read by `role_api`
@@ -931,6 +932,7 @@ Every shipment of the history window per lane group, with the value used and the
 | ship_date | date | Ship date |
 | measure | text | NET_BASE_PER_100KG or NET_BASE_PER_KM |
 | measure_value | numeric(12,4) | Value of the measure |
+| list_measure_value | numeric(12,4) | The measure before discount: net base / (1 - discount share) = base freight per 100 kg or per km (phase 7, decision 77) |
 | lane_median | numeric(12,4) | Median of the group (used rows) |
 | lane_mad | numeric(12,4) | Median absolute deviation of the group |
 | lane_n | integer | Usable shipments of the group before outlier exclusion (outliers only from outlier_min_lane_n) |
@@ -961,6 +963,9 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | p10 | numeric(12,2) | 10th percentile |
 | median | numeric(12,2) | Median |
 | p90 | numeric(12,2) | 90th percentile |
+| list_p10 | numeric(12,2) | 10th percentile of the list-equivalent measure (before discount); compared in scope ALL (phase 7) |
+| list_median | numeric(12,2) | Median of the list-equivalent measure; base of the history fallback price (phase 7) |
+| list_p90 | numeric(12,2) | 90th percentile of the list-equivalent measure (phase 7) |
 | min_value | numeric(12,4) | Smallest value used |
 | max_value | numeric(12,4) | Largest value used |
 | min_shipments | integer | Minimum shipments of the history rule |
@@ -1022,10 +1027,11 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 ## Schema `quote`: freight requests and quotes
 
 ### quote.rfq
-- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 9)
+- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 7 by `pricing_engine/store.py`)
 - **Grain:** one freight request (RFQ) submitted on the website
 - **Primary key:** `rfq_id`; `request_id` unique
-- **Extra rules:** a logged-in user or a guest e-mail must be present; `delivery_date >= pickup_date`; ADR requires UN numbers; insurance requires a goods value
+- **Extra rules:** a logged-in user, a guest e-mail or a customer number must be present (V019), and postcodes and pickup date, except for `REJECTED_INPUT` (V020); `delivery_date >= pickup_date`; ADR requires UN numbers; insurance requires a goods value; German postcodes have 5 digits
+- **Filled by:** `pricing_engine/store.py` (phase 7, command line `python -m pricing_engine.cli price <file> --save`), later by the quote API (phase 9). Requests with input errors are saved with status `REJECTED_INPUT` and `input_errors`, without lines and quotes (decision 82)
 
 | Column | Type | Null | Default | Rule | Meaning |
 |---|---|---|---|---|---|
@@ -1041,13 +1047,13 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | customer_reference | text | yes | | | Customer's own reference |
 | pickup_company | text | yes | | | Pickup company |
 | pickup_street | text | yes | | | Pickup street |
-| pickup_plz | char(5) | no | | PLZ | Pickup postcode |
+| pickup_plz | text | yes (only `REJECTED_INPUT`, V020) | | 5 digits if country DE (V019; was char(5)) | Pickup postcode |
 | pickup_city | text | yes | | | Pickup city |
-| pickup_date | date | no | | | Requested pickup date |
+| pickup_date | date | yes (only `REJECTED_INPUT`, V020) | | | Requested pickup date |
 | pickup_window | text | yes | | `HH:MM-HH:MM` | Pickup time window |
 | delivery_company | text | yes | | | Delivery company |
 | delivery_street | text | yes | | | Delivery street |
-| delivery_plz | char(5) | no | | PLZ | Delivery postcode |
+| delivery_plz | text | yes (only `REJECTED_INPUT`, V020) | | 5 digits if country DE (V019) | Delivery postcode |
 | delivery_city | text | yes | | | Delivery city |
 | delivery_date | date | yes | | `>= pickup_date` | Requested delivery date |
 | service_level | text | no | | code from `ref.service_level` | Requested service level |
@@ -1065,9 +1071,16 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | status | text | no | `'SUBMITTED'` | `SUBMITTED`, `PRICED`, `NEEDS_APPROVAL`, `REJECTED_INPUT` | Processing state |
 | created_at | timestamptz | no | `now()` | | Row created |
 | updated_at | timestamptz | no | `now()` | trigger | Row last changed |
+| requested_service_levels | text[] | no | `{STANDARD}` | codes | Service levels asked for; STANDARD is always priced too (V019) |
+| previous_rfq_id | bigint | yes | | FK `quote.rfq` | Request this changed request replaces; its quotes get a new version (V019) |
+| dedicated_truck | boolean | no | `false` | | A whole truck was requested, priced as FTL (V019) |
+| body_hash | char(64) | yes | | SHA-256 hex | Hash of the request body; the same `request_id` with another body is refused (V019) |
+| pickup_country | char(2) | no | `'DE'` | ISO 3166 | Country of the pickup address; not DE -> OUT_OF_SCOPE (V019) |
+| delivery_country | char(2) | no | `'DE'` | ISO 3166 | Country of the delivery address (V019) |
+| input_errors | jsonb | no | `'[]'` | not empty exactly when `REJECTED_INPUT` | Input errors `{code, message, step, field}` of a rejected request (V020) |
 
 ### quote.rfq_line
-- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 9)
+- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 7 by `pricing_engine/store.py`)
 - **Grain:** one goods line (e.g. "3 Euro pallets, 450 kg each") of one request
 - **Primary key:** `(rfq_id, line_no)`
 
@@ -1087,10 +1100,10 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | adr_class | text | yes | | e.g. `3`, `2.1` | ADR hazard class |
 
 ### quote.quote
-- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 9)
+- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 7 by `pricing_engine/store.py`)
 - **Grain:** one version of one quote
 - **Primary key:** `(quote_id, version)`; `public_token` unique
-- **Extra rules:** `gross = net + vat`; `chargeable_weight >= actual_weight`; `valid_until >= price_date`; history percentiles in order; `APPROVED` needs `approved_at`, `ACCEPTED` needs `accepted_at`
+- **Extra rules:** `gross = net + vat`; `chargeable_weight >= actual_weight`; `valid_until >= issue_date` (V019; was `>= price_date`); history percentiles in order; `APPROVED` needs `approved_at`, `ACCEPTED` needs `accepted_at`
 - **Quote number:** `quote.next_quote_id()` returns `Q-<year>-<6 digits>` from sequence `quote.quote_no_seq`. The number keeps counting across years (no yearly restart); gaps are possible and accepted (see decision 20)
 
 | Column | Type | Null | Default | Rule | Meaning |
@@ -1103,8 +1116,9 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | tariff_id | text | yes | | | Tariff used |
 | service_type | text | no | | `GROUPAGE`, `PART_LOAD`, `FTL` | Service type chosen by the engine |
 | service_level | text | no | | code from `ref.service_level` | Service level |
-| price_date | date | no | `current_date` | | Date whose prices (diesel, toll, tariff) were used |
-| valid_until | date | no | | `>= price_date` | Last day the quote can be accepted |
+| price_date | date | no | `current_date` | | Date whose prices were used: the pickup date (phase 7) |
+| issue_date | date | no | `current_date` | | Day the quote was issued (V019) |
+| valid_until | date | no | | `>= issue_date` | Last day the quote can be accepted: issue date + `validity_days`, not after the pickup date |
 | actual_weight_kg | numeric(12,3) | no | | `> 0` | Real total weight |
 | volume_m3 | numeric(12,3) | yes | | `> 0` | Total volume |
 | ldm | numeric(12,3) | yes | | `> 0` | Loading metres |
@@ -1125,7 +1139,7 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | hist_check | text | no | `'NO_HISTORY'` | `WITHIN`, `ABOVE`, `BELOW`, `NO_HISTORY` | Price compared with history |
 | price_source | text | no | `'TARIFF'` | `TARIFF`, `HISTORY_FALLBACK` | Where the base price came from |
 | status | text | no | `'DRAFT'` | `DRAFT`, `SHOWN`, `PENDING_APPROVAL`, `APPROVED`, `ACCEPTED`, `DECLINED`, `EXPIRED`, `WITHDRAWN` | Quote state |
-| decision_reasons | jsonb | no | `'[]'` | | Reasons for approval or rejection decisions |
+| decision_reasons | jsonb | no | `'[]'` | | Why the quote waits for approval: list of `{code, message, step}` (docs/pricing_rules.md) |
 | approved_by | text | yes | | FK `app.web_user`; set together with `approved_at` | Who approved |
 | approved_at | timestamptz | yes | | | When approved |
 | shown_at | timestamptz | yes | | | First shown to the customer |
@@ -1134,12 +1148,12 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | pdf_path | text | yes | | | Path of the PDF file |
 | public_token | text | yes | | unique, at least 32 characters | Secret token for the customer's download link |
 | engine_version | text | no | | | Pricing engine version that calculated it |
-| calc_trace | jsonb | no | `'{}'` | | Step-by-step calculation record |
+| calc_trace | jsonb | no | `'{}'` | | Calculation trace: engine version, request, snapshot rows, one entry per step; `engine.recompute()` must reproduce the quote from it (docs/pricing_engine.md) |
 | created_at | timestamptz | no | `now()` | | Row created |
 | updated_at | timestamptz | no | `now()` | trigger | Row last changed |
 
 ### quote.quote_line
-- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 9)
+- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 7 by `pricing_engine/store.py`)
 - **Grain:** one charge line of one quote version
 - **Primary key:** `(quote_id, version, line_no)`; FK `(quote_id, version)` to `quote.quote`
 
@@ -1155,12 +1169,12 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | quantity | numeric(12,3) | no | | `> 0` | Quantity the rate is applied to |
 | unit | text | no | | | Unit of the quantity, e.g. `100kg`, `km`, `%` |
 | amount_eur | numeric(12,2) | no | | | Line amount (negative for a discount) |
-| source_rule_id | text | yes | | | Surcharge rule used |
-| source_tariff_line_id | text | yes | | | Tariff line used |
+| source_rule_id | text | yes | | | Rule, contract or history row used (surcharge id, contract id, floater band, `HISTORY/...`) |
+| source_tariff_line_id | text | yes | | | Price list line used (`STD-20260101/7/2000`, `PART_LOAD-...`, `FTL-...`) |
 | vat_rate | numeric(6,2) | no | | `0..100` | VAT rate for this line |
 
 ### quote.quote_event
-- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 9)
+- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 7 by `pricing_engine/store.py`)
 - **Grain:** one thing that happened to one quote version
 - **Primary key:** `event_id`; FK `(quote_id, version)` to `quote.quote`
 

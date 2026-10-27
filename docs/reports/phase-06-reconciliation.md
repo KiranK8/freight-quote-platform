@@ -103,7 +103,7 @@ Rows flagged WARN or ERROR although the source row has no planted issue.
 
 ## Price history
 
-`ref.lane_price_history` vs `lane_history_expected.csv`: 158 expected lane rows, 158 found, 158 identical (n, p10, median, p90, measure, window).
+`ref.lane_price_history` vs `lane_history_expected.csv`: 158 expected lane rows, 158 found, 158 identical (n, p10, median, p90, list p10/median/p90, measure, window).
 The generator was aligned to the pipeline's rule (decision 63): clean shipments only, no per-shipment prices, outliers beyond 3 x MAD removed, FTL per road km.
 
 

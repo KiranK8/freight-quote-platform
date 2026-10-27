@@ -1,0 +1,14 @@
+{
+  "request_id": "EXAMPLE-GUEST-20261110",
+  "guest": {"email": "buyer@example.org", "company": "Example buyer"},
+  "pickup": {"plz": "20457", "city": "Hamburg"},
+  "delivery": {"plz": "80331", "city": "München"},
+  "pickup_date": "2026-11-10",
+  "lines": [
+    {"quantity": 4, "packaging_code": "EUP", "length_cm": 120, "width_cm": 80,
+     "height_cm": 150, "total_weight_kg": 1450}
+  ],
+  "accessorials": {"avis": true, "tail_lift_delivery": true, "pallet_exchange": true},
+  "goods_value_eur": 18000,
+  "insurance": true
+}

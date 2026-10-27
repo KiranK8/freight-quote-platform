@@ -1,0 +1,16 @@
+{
+  "request_id": "EXAMPLE-4711-20261110",
+  "customer_no": "4711",
+  "pickup": {"plz": "20457", "city": "Hamburg"},
+  "delivery": {"plz": "80331", "city": "München"},
+  "pickup_date": "2026-11-10",
+  "service_levels": ["STANDARD", "EXPRESS", "FIXED_DAY"],
+  "lines": [
+    {"quantity": 4, "packaging_code": "EUP", "description": "Machine parts",
+     "length_cm": 120, "width_cm": 80, "height_cm": 150, "total_weight_kg": 1450,
+     "stackable": false}
+  ],
+  "accessorials": {"avis": true, "tail_lift_delivery": true, "pallet_exchange": true},
+  "goods_value_eur": 18000,
+  "insurance": true
+}

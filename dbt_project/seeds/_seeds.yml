@@ -418,3 +418,44 @@ seeds:
         data_tests: [not_null]
       - name: note
         description: Why (e.g. two letters swapped in the name)
+
+  - name: vehicle_toll_class
+    description: >
+      Toll class of each truck size (phase 7): which row of ref.toll_rate the pricing engine
+      uses for a full truck without contract toll (road km x TOLL_KM_SHARE x ct/km of the
+      class and the CO2 class TOLL_CO2_CLASS). Vehicle sizes as in ref.ftl_rate.
+    config:
+      column_types:
+        vehicle: text
+        toll_weight_class: text
+        toll_axles: text
+        toll_emission_class: text
+        value_status: text
+        note: text
+    columns:
+      - name: vehicle
+        description: Vehicle size as in ref.ftl_rate and ref.cost_rate (7.5t, 12t, 40t)
+        data_tests:
+          - unique
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['7.5t', '12t', '40t']
+      - name: toll_weight_class
+        description: Weight class exactly as in ref.toll_rate.weight_class
+        data_tests: [not_null]
+      - name: toll_axles
+        description: Axle class exactly as in ref.toll_rate.axles
+        data_tests: [not_null]
+      - name: toll_emission_class
+        description: Emission class exactly as in ref.toll_rate.emission_class
+        data_tests: [not_null]
+      - name: value_status
+        description: ASSUMPTION or CONFIRMED
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [ASSUMPTION, CONFIRMED]
+      - name: note
+        description: Why this class
