@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0",
+  "request_id": "00000000-0000-4000-8000-000000000113",
+  "pickup": {
+    "plz": "20457",
+    "city": "Hamburg",
+    "date": "2026-11-10"
+  },
+  "delivery": {
+    "plz": "80331",
+    "city": "München"
+  },
+  "service_levels": [
+    "STANDARD"
+  ],
+  "extras": {
+    "avis": true,
+    "tail_lift_delivery": true,
+    "pallet_exchange": true
+  },
+  "lines": [],
+  "goods_value_eur": 18000,
+  "insurance_requested": true,
+  "terms_accepted": true
+}

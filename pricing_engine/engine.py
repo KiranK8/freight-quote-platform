@@ -287,7 +287,13 @@ def price(
         chargeable_kg=kg,
         ldm=measures.ldm,  # type: ignore[arg-type]
         road_km=km,
-        base_before_discount=bf.amount,
+        standard_base=history_step.standard_equivalent(
+            snap,
+            bf.tariff_id if bf.price_source == "TARIFF" and stype == "GROUPAGE" else None,
+            zone_no,
+            kg,
+            bf.amount,
+        ),
         net_base=nb.net_base,
     )
     goods_value = request.goods_value_eur if request.insurance else None

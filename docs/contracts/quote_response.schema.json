@@ -1,0 +1,279 @@
+{
+  "$defs": {
+    "DefaultApplied": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "value",
+        "source"
+      ],
+      "title": "DefaultApplied",
+      "type": "object"
+    },
+    "Line": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "title": "Amount",
+          "type": "string"
+        },
+        "basis": {
+          "title": "Basis",
+          "type": "string"
+        },
+        "charge_code": {
+          "title": "Charge Code",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "quantity": {
+          "title": "Quantity",
+          "type": "string"
+        },
+        "rate": {
+          "title": "Rate",
+          "type": "string"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "vat_rate": {
+          "title": "Vat Rate",
+          "type": "string"
+        }
+      },
+      "required": [
+        "charge_code",
+        "description",
+        "basis",
+        "rate",
+        "quantity",
+        "unit",
+        "amount",
+        "vat_rate"
+      ],
+      "title": "Line",
+      "type": "object"
+    },
+    "Option": {
+      "additionalProperties": false,
+      "properties": {
+        "gross_eur": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gross Eur"
+        },
+        "guest_link": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Guest Link"
+        },
+        "lines": {
+          "description": "Empty while being checked",
+          "items": {
+            "$ref": "#/$defs/Line"
+          },
+          "title": "Lines",
+          "type": "array"
+        },
+        "net_eur": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Net Eur"
+        },
+        "quote_number": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Quote Number"
+        },
+        "service_level": {
+          "title": "Service Level",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "SHOWN",
+            "PENDING_APPROVAL"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "valid_until": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Valid Until"
+        },
+        "vat_eur": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vat Eur"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Version"
+        }
+      },
+      "required": [
+        "quote_number",
+        "version",
+        "service_level",
+        "status",
+        "valid_until"
+      ],
+      "title": "Option",
+      "type": "object"
+    },
+    "Text": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message_de": {
+          "title": "Message De",
+          "type": "string"
+        },
+        "message_en": {
+          "title": "Message En",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message_de",
+        "message_en"
+      ],
+      "title": "Text",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Answer to customers and guests.",
+  "properties": {
+    "defaults_applied": {
+      "items": {
+        "$ref": "#/$defs/DefaultApplied"
+      },
+      "title": "Defaults Applied",
+      "type": "array"
+    },
+    "messages": {
+      "items": {
+        "$ref": "#/$defs/Text"
+      },
+      "title": "Messages",
+      "type": "array"
+    },
+    "options": {
+      "items": {
+        "$ref": "#/$defs/Option"
+      },
+      "title": "Options",
+      "type": "array"
+    },
+    "price_date": {
+      "format": "date",
+      "title": "Price Date",
+      "type": "string"
+    },
+    "request_id": {
+      "title": "Request Id",
+      "type": "string"
+    },
+    "request_status": {
+      "enum": [
+        "PRICED",
+        "NEEDS_APPROVAL"
+      ],
+      "title": "Request Status",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "warnings": {
+      "items": {
+        "$ref": "#/$defs/Text"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "request_id",
+    "request_status",
+    "price_date"
+  ],
+  "title": "QuoteResponse",
+  "type": "object"
+}

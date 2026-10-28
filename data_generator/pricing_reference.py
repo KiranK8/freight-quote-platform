@@ -17,6 +17,13 @@ Steps (each a small function below):
  7. cost (subcontractor of the delivery area, diesel and toll at the catalogue
     percentages, cost extras)
 All amounts are Decimal, rounded half-up to cents at every step that produces an amount.
+
+quote_rules=True (phase 8, acceptance tests) switches on the rules confirmed for quotes in
+phase 7, written from docs/decisions.md and docs/pricing_rules.md, not from the engine:
+minimum charge after the discount (decision 72), price list own -> group -> standard also
+without a contract (decision 74), and a diesel month not yet published replaced by the
+latest published month (pricing rules, step 10). Without it, the history is priced as in
+phase 5.
 """
 
 from __future__ import annotations
@@ -79,6 +86,8 @@ class PriceResult:
     toll: Decimal
     extras: dict[str, Decimal] = field(default_factory=dict)
     insurance: Decimal = Decimal("0.00")
+    min_top_up: Decimal = Decimal("0.00")  # quote_rules: minimum charge after the discount
+    diesel_month: date | None = None
     sub_id: str = ""
     cost_freight: Decimal = Decimal("0.00")
     cost_diesel: Decimal = Decimal("0.00")
@@ -170,6 +179,55 @@ def tariff_for(book: PriceBook, contract: Contract | None, day: date) -> Tariff:
 # --- 3. base freight ---------------------------------------------------------------------------
 
 
+def quote_tariff(book: PriceBook, customer_no: str | None, day: date) -> Tariff:
+    """Quotes (decision 74): the customer's own list, else its group's, else the standard
+    list valid on the day - with or without a contract; guests the standard list."""
+    customer = book.customers.get(customer_no) if customer_no else None
+    owners = []
+    if customer is not None:
+        owners += [("CUSTOMER", customer.customer_no), ("GROUP", customer.group)]
+    owners.append(("STANDARD", ""))
+    for owner, ref in owners:
+        found = [
+            t
+            for t in book.tariffs
+            if t.owner == owner and t.owner_ref == ref and valid_on(t.valid_from, t.valid_to, day)
+        ]
+        if found:
+            return version_for(found, day)
+    raise LookupError(f"no price list valid on {day}")
+
+
+def standard_factor(
+    book: PriceBook, tariff_id: str, day: date, zone: int, kg: int
+) -> Decimal | None:
+    """Price history of all customers (decision 90): standard list price / price of the list
+    actually used, same zone and weight bracket on the day. 1 for the standard list and for
+    part loads and full trucks (no groupage price list); None when either list has no price.
+    """
+    used = next((t for t in book.tariffs if t.tariff_id == tariff_id), None)
+    if used is None or used.tariff_ref == "STD":
+        return Decimal(1)
+    standard = version_for([t for t in book.tariffs if t.tariff_ref == "STD"], day)
+    try:
+        own, std = used.line(zone, kg), standard.line(zone, kg)
+    except LookupError:
+        return None
+    if not own.price or std.price is None or own.unit != std.unit:
+        return None
+    return std.price / own.price
+
+
+def groupage_price(tariff: Tariff, zone: int, kg: int) -> Decimal:
+    """The price list amount without the minimum charge (quote_rules)."""
+    line = tariff.line(zone, kg)
+    if line.price is None:
+        raise PriceOnRequest(f"{tariff.tariff_id}: zone {zone}, {kg} kg on request")
+    if line.unit == "PER_SHIPMENT":
+        return line.price
+    return money(line.price * Decimal(kg) / HUNDRED)
+
+
 def groupage_base(tariff: Tariff, zone: int, kg: int) -> Decimal:
     line = tariff.line(zone, kg)
     if line.price is None:
@@ -210,10 +268,17 @@ def surcharge(book: PriceBook, code: str, day: date) -> SurchargeRule:
     return version_for([s for s in book.surcharges if s.code == code], day)
 
 
-def floater_pct(book: PriceBook, day: date) -> Decimal:
-    """Diesel floater: index of the month before the ship date, band [from, to)."""
+def diesel_month(book: PriceBook, day: date, provisional: bool = False) -> date:
+    """Month before the ship date; with provisional, the latest published month up to it."""
     previous = (day.replace(day=1) - timedelta(days=1)).replace(day=1)
-    price = book.diesel_index[previous]
+    if provisional and previous not in book.diesel_index:
+        return max(m for m in book.diesel_index if m <= previous)
+    return previous
+
+
+def floater_pct(book: PriceBook, day: date, provisional: bool = False) -> Decimal:
+    """Diesel floater: index of the month before the ship date, band [from, to)."""
+    price = book.diesel_index[diesel_month(book, day, provisional)]
     for band in book.floater_bands:
         if band.price_from <= price < band.price_to:
             return band.pct
@@ -238,6 +303,7 @@ def price(
     base_factor: Decimal | None = None,
     base_override: Decimal | None = None,
     price_zone: int | None = None,
+    quote_rules: bool = False,
 ) -> PriceResult:
     """Price a request. The optional arguments are used by the history generator only:
     base_factor scales the base freight (noise, odd prices), base_override replaces it,
@@ -250,8 +316,15 @@ def price(
     contract = contract_for(book, req.customer_no, day)
 
     if stype == "GROUPAGE":
-        tariff = tariff_for(book, contract, day)
-        base = groupage_base(tariff, price_zone or req.zone, kg)
+        tariff = (
+            quote_tariff(book, req.customer_no, day)
+            if quote_rules
+            else tariff_for(book, contract, day)
+        )
+        if quote_rules:
+            base = groupage_price(tariff, price_zone or req.zone, kg)
+        else:
+            base = groupage_base(tariff, price_zone or req.zone, kg)
         tariff_id = tariff.tariff_id
     elif stype == "PART_LOAD":
         base = part_load_base(book, day, req.road_km, req.ldm)
@@ -268,11 +341,15 @@ def price(
 
     discount = money(base * (contract.discount_pct if contract else Decimal(0)) / HUNDRED)
     net = base - discount
+    min_top_up = Decimal("0.00")
+    if quote_rules and stype == "GROUPAGE" and net < tariff.minimum_charge:
+        min_top_up = money(tariff.minimum_charge - net)
+        net = net + min_top_up
 
     if contract and contract.diesel_mode == "FIXED":
         diesel_pct = contract.diesel_fixed_pct
     else:
-        diesel_pct = floater_pct(book, day)
+        diesel_pct = floater_pct(book, day, provisional=quote_rules)
     diesel = money(net * diesel_pct / HUNDRED)
 
     catalogue_toll = surcharge(book, "TOLL", day).value
@@ -335,7 +412,9 @@ def price(
         extras=extras,
         insurance=insurance,
     )
-    add_cost(book, req, result, catalogue_toll)
+    result.min_top_up = min_top_up
+    result.diesel_month = diesel_month(book, day, provisional=quote_rules)
+    add_cost(book, req, result, catalogue_toll, provisional=quote_rules)
     return result
 
 
@@ -351,7 +430,13 @@ def subcontractor_for(book: PriceBook, req: Request) -> str:
     raise LookupError(f"no subcontractor for area {area[:2]}")
 
 
-def add_cost(book: PriceBook, req: Request, result: PriceResult, toll_pct: Decimal) -> None:
+def add_cost(
+    book: PriceBook,
+    req: Request,
+    result: PriceResult,
+    toll_pct: Decimal,
+    provisional: bool = False,
+) -> None:
     day = req.ship_date
     sub_id = subcontractor_for(book, req)
     kg = result.chargeable_kg
@@ -381,7 +466,7 @@ def add_cost(book: PriceBook, req: Request, result: PriceResult, toll_pct: Decim
 
     result.sub_id = sub_id
     result.cost_freight = cost
-    result.cost_diesel = money(cost * floater_pct(book, day) / HUNDRED)
+    result.cost_diesel = money(cost * floater_pct(book, day, provisional) / HUNDRED)
     result.cost_toll = money(cost * toll_pct / HUNDRED)
 
     def extra(code: str) -> Decimal:

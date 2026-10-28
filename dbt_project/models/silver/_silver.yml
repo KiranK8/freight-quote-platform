@@ -83,6 +83,15 @@ models:
       - name: extraction_id
         data_tests: [unique, not_null]
 
+  - name: extraction_versions
+    description: >
+      The extractor run per file version (all versions, not only the latest) and
+      extractor. Sources with validity periods read it and keep per period the newest
+      version containing it (decision 92).
+    columns:
+      - name: extraction_id
+        data_tests: [unique, not_null]
+
   # --- phase 6: customers -------------------------------------------------------------
   - name: customer_source
     description: >

@@ -139,7 +139,7 @@ Confirms: finance/tax (already confirmed by law; review on every legal change).
 
 | Value | Setting | Status | Meaning | Confirms |
 |---|---|---|---|---|
-| `rule_id` | HIST_2026 | ASSUMPTION | Version of the rule | Pricing |
+| `rule_id` | HIST_2026B (from 2026-10-28; HIST_2026 before) | ASSUMPTION | Version of the rule | Pricing |
 | `lookback_months` | 12 | ASSUMPTION | Compare with shipments of the last 12 months | Pricing |
 | `min_shipments` | 5 | ASSUMPTION | Fewer comparable shipments -> `NO_HISTORY` | Pricing |
 | `low_percentile` / `high_percentile` | 10 / 90 | ASSUMPTION | Normal range = middle 80 % of past prices | Pricing |
@@ -149,14 +149,15 @@ Confirms: finance/tax (already confirmed by law; review on every legal change).
 
 | Service type | Measure | Bands |
 |---|---|---|
-| GROUPAGE | kg | 0-500, 500-1000, 1000-1500, 1500-2000, 2000-2500, 2500-3000 |
+| GROUPAGE | kg | 0-500, 500-750, 750-1000, 1000-1500, 1500-2000, 2000-2500, 2500-3000 (from 500 kg = the price brackets, decision 91; HIST_2026 had one band 500-1000) |
 | PART_LOAD | ldm | 0-8, 8-10, 10-11 (decided 2026-10-26: a part load can be under 6 ldm when over 3000 kg) |
 | FTL | ldm | one band, no upper limit |
 
 **Used in step 9 (engine step 15):** the new price per 100 kg is compared with p10 and
 p90 of past shipments on the same lane and band: `WITHIN`, `ABOVE`, `BELOW` or
 `NO_HISTORY`. The customer's own band compares the net price after discount; the band of
-all customers compares the price before discount with list-equivalent prices (decision 77).
+all customers compares the price in standard-list terms (base before discount x standard
+price / price of the list used) with past prices converted the same way (decision 90).
 Example: 2,400 kg falls into the band 2000-2500 kg; 14.54 lies between 13.90 and 15.40.
 
 ## Company profile (`ref.company_profile`)

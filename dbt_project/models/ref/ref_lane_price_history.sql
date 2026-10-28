@@ -5,8 +5,9 @@
 -- ref.lane_price_history_detail. Published only with at least min_shipments shipments
 -- (history_rule valid on history_as_of). Phase 7 compares a new price with this band:
 -- the customer's own row first (p10/median/p90: net base after the customer's discount),
--- else the ALL row with the list-equivalent band (list_p10/list_median/list_p90: base
--- before discount, so customers with different discounts are comparable).
+-- else the ALL row with the band of standard-list equivalents (list_p10/list_median/
+-- list_p90, decision 90: base before discount converted to the standard list, so customers
+-- with different discounts and own price lists are comparable).
 
 with used as (
     select *

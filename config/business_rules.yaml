@@ -220,6 +220,26 @@ conversion_rules:
         status: ASSUMPTION
         source_note: Working value against typing errors; heavier single pieces go through sales (phase 7)
 
+  # --- added in phase 8 (request contract), 2026-10-27
+  PICKUP_LEAD_WORKING_DAYS:
+    unit: working days
+    description: Earliest pickup = this many working days after today (1 = next working day)
+    versions:
+      - valid_from: 2024-01-01
+        valid_to: null
+        value: 1
+        status: ASSUMPTION
+        source_note: Online requests are picked up from the next working day; to be confirmed by operations (phase 8)
+  PICKUP_MAX_DAYS_AHEAD:
+    unit: days
+    description: Latest pickup accepted online = today + this many calendar days
+    versions:
+      - valid_from: 2024-01-01
+        valid_to: null
+        value: 90
+        status: ASSUMPTION
+        source_note: Prices further ahead are uncertain; to be confirmed by management (phase 8)
+
 # ---------------------------------------------------------------------------
 # Limits deciding the service type. The engine tries priority 1 first and takes the
 # first service type whose limits the shipment fits (chargeable kg AND ldm).
@@ -366,7 +386,7 @@ history_rules:
   versions:
     - rule_id: HIST_2026
       valid_from: 2024-01-01
-      valid_to: null
+      valid_to: 2026-10-28
       lookback_months: 12
       min_shipments: 5
       low_percentile: 10
@@ -383,6 +403,41 @@ history_rules:
           bands:
             - {code: KG_0500, from: 0, to: 500}
             - {code: KG_1000, from: 500, to: 1000}
+            - {code: KG_1500, from: 1000, to: 1500}
+            - {code: KG_2000, from: 1500, to: 2000}
+            - {code: KG_2500, from: 2000, to: 2500}
+            - {code: KG_3000, from: 2500, to: 3000}
+        PART_LOAD:
+          measure: LDM
+          bands:
+            - {code: LDM_00_08, from: 0, to: 8}
+            - {code: LDM_08_10, from: 8, to: 10}
+            - {code: LDM_10_11, from: 10, to: 11}
+        FTL:
+          measure: LDM
+          bands:
+            - {code: FTL_ALL, from: 0, to: null}
+    - rule_id: HIST_2026B
+      valid_from: 2026-10-28
+      valid_to: null
+      lookback_months: 12
+      min_shipments: 5
+      low_percentile: 10
+      high_percentile: 90
+      compare_measure: NET_BASE_PER_100KG
+      status: ASSUMPTION
+      source_note: >-
+        Groupage bands from 500 kg upward equal the price list brackets (501-750, 751-1000,
+        1001-1500, 1501-2000, 2001-2500, 2501-3000), so one band never mixes two prices per
+        100 kg; below 500 kg unchanged. Decided by the project owner in the phase 8 review
+        on 2026-10-28 (decision 91). PART_LOAD and FTL bands unchanged.
+      weight_bands:
+        GROUPAGE:
+          measure: KG
+          bands:
+            - {code: KG_0500, from: 0, to: 500}
+            - {code: KG_0750, from: 500, to: 750}
+            - {code: KG_1000, from: 750, to: 1000}
             - {code: KG_1500, from: 1000, to: 1500}
             - {code: KG_2000, from: 1500, to: 2000}
             - {code: KG_2500, from: 2000, to: 2500}

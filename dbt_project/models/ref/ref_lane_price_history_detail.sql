@@ -6,7 +6,8 @@
 --   scopes   CUSTOMER (the shipment's customer) and ALL (every customer)
 --   lane     from PLZ2, to PLZ2, service type, history band (ref.history_weight_band)
 --   measure  net base freight per 100 kg (GROUPAGE, PART_LOAD) or per road km (FTL); the
---            list measure is the same before discount (phase 7, compared in scope ALL)
+--            list measure is its standard-list equivalent (decision 90, compared in
+--            scope ALL; see silver.shipment_priced)
 --   excluded DQ_NOT_OK (dq_status WARN or ERROR), PER_SHIPMENT_PRICE (groupage <= 100 kg),
 --            NO_BAND, OUTLIER_MAD (decision 71: in groups with at least outlier_min_lane_n
 --            shipments, more than outlier_mad_factor x MAD AND more than

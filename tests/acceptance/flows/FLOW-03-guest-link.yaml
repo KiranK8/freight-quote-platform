@@ -1,0 +1,10 @@
+# A guest gets a private link per quote. Its token finds the quote; any other token does not.
+title: Guest link works only with its own token
+auth: {kind: GUEST}
+steps:
+  - submit: requests/REQ-0003.json
+    expect: {http_status: 200, options: 1, guest_link: true}
+  - open_guest_link: {from_step: 1}
+    expect: {found: true}
+  - open_guest_link: {token: other}
+    expect: {found: false}

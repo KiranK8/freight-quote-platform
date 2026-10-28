@@ -1,0 +1,493 @@
+{
+  "$defs": {
+    "AnalystHistory": {
+      "additionalProperties": false,
+      "properties": {
+        "band_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Band Code"
+        },
+        "compared": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Compared"
+        },
+        "median": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Median"
+        },
+        "n": {
+          "title": "N",
+          "type": "integer"
+        },
+        "p10": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P10"
+        },
+        "p90": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P90"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Scope"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "verdict": {
+          "title": "Verdict",
+          "type": "string"
+        }
+      },
+      "required": [
+        "verdict",
+        "scope",
+        "compared",
+        "band_code",
+        "value",
+        "n",
+        "p10",
+        "median",
+        "p90"
+      ],
+      "title": "AnalystHistory",
+      "type": "object"
+    },
+    "AnalystOption": {
+      "additionalProperties": false,
+      "properties": {
+        "contract_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Contract Id"
+        },
+        "cost_eur": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cost Eur"
+        },
+        "decision_reasons": {
+          "items": {
+            "$ref": "#/$defs/Text"
+          },
+          "title": "Decision Reasons",
+          "type": "array"
+        },
+        "gross_eur": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gross Eur"
+        },
+        "guest_link": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Guest Link"
+        },
+        "history": {
+          "$ref": "#/$defs/AnalystHistory"
+        },
+        "lines": {
+          "description": "Empty while being checked",
+          "items": {
+            "$ref": "#/$defs/Line"
+          },
+          "title": "Lines",
+          "type": "array"
+        },
+        "margin_pct": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Margin Pct"
+        },
+        "net_eur": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Net Eur"
+        },
+        "price_source": {
+          "title": "Price Source",
+          "type": "string"
+        },
+        "quote_number": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Quote Number"
+        },
+        "road_km": {
+          "title": "Road Km",
+          "type": "integer"
+        },
+        "service_level": {
+          "title": "Service Level",
+          "type": "string"
+        },
+        "service_type": {
+          "title": "Service Type",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "SHOWN",
+            "PENDING_APPROVAL"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "tariff_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tariff Id"
+        },
+        "valid_until": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Valid Until"
+        },
+        "vat_eur": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vat Eur"
+        },
+        "vehicle": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Vehicle"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Version"
+        },
+        "zone": {
+          "title": "Zone",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "quote_number",
+        "version",
+        "service_level",
+        "status",
+        "valid_until",
+        "service_type",
+        "vehicle",
+        "price_source",
+        "contract_id",
+        "tariff_id",
+        "zone",
+        "road_km",
+        "cost_eur",
+        "margin_pct",
+        "history",
+        "decision_reasons"
+      ],
+      "title": "AnalystOption",
+      "type": "object"
+    },
+    "DefaultApplied": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "value",
+        "source"
+      ],
+      "title": "DefaultApplied",
+      "type": "object"
+    },
+    "Line": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "title": "Amount",
+          "type": "string"
+        },
+        "basis": {
+          "title": "Basis",
+          "type": "string"
+        },
+        "charge_code": {
+          "title": "Charge Code",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "quantity": {
+          "title": "Quantity",
+          "type": "string"
+        },
+        "rate": {
+          "title": "Rate",
+          "type": "string"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "vat_rate": {
+          "title": "Vat Rate",
+          "type": "string"
+        }
+      },
+      "required": [
+        "charge_code",
+        "description",
+        "basis",
+        "rate",
+        "quantity",
+        "unit",
+        "amount",
+        "vat_rate"
+      ],
+      "title": "Line",
+      "type": "object"
+    },
+    "Text": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message_de": {
+          "title": "Message De",
+          "type": "string"
+        },
+        "message_en": {
+          "title": "Message En",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message_de",
+        "message_en"
+      ],
+      "title": "Text",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Everything of the customer answer plus the figures behind the decision.",
+  "properties": {
+    "customer_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Customer Id"
+    },
+    "defaults_applied": {
+      "items": {
+        "$ref": "#/$defs/DefaultApplied"
+      },
+      "title": "Defaults Applied",
+      "type": "array"
+    },
+    "options": {
+      "items": {
+        "$ref": "#/$defs/AnalystOption"
+      },
+      "title": "Options",
+      "type": "array"
+    },
+    "price_date": {
+      "format": "date",
+      "title": "Price Date",
+      "type": "string"
+    },
+    "request_id": {
+      "title": "Request Id",
+      "type": "string"
+    },
+    "request_status": {
+      "enum": [
+        "PRICED",
+        "NEEDS_APPROVAL"
+      ],
+      "title": "Request Status",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "trace_summary": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Trace Summary",
+      "type": "array"
+    },
+    "unpriced_reasons": {
+      "items": {
+        "$ref": "#/$defs/Text"
+      },
+      "title": "Unpriced Reasons",
+      "type": "array"
+    },
+    "warnings": {
+      "items": {
+        "$ref": "#/$defs/Text"
+      },
+      "title": "Warnings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "request_id",
+    "request_status",
+    "customer_id",
+    "price_date"
+  ],
+  "title": "AnalystQuoteView",
+  "type": "object"
+}

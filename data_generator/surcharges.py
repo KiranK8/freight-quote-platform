@@ -1,4 +1,4 @@
-"""Surcharge catalogue, versions 2025 and 2026.
+"""Surcharge catalogue, versions 2025, 2026 and 2027 (2027: Avis 16.00, rest unchanged).
 
 Fixed amounts in 2025 are the 2026 amounts divided by 1.035 (Avis: 12.00 as given);
 percentages and the insurance minimum are the same in both years. The catalogue has one
@@ -79,6 +79,8 @@ def build_surcharges(cfg: dict[str, Any]) -> list[SurchargeRule]:
         for key, spec in cfg["surcharges_2026"].items():
             name, codes, method, conditions = CATALOGUE[key]
             value = D(spec["value"])
+            if label == "2027":
+                value = D(cfg["year_2027"]["surcharge_values"].get(key, spec["value"]))
             if label == "2025":
                 if "value_2025" in spec:
                     value = D(spec["value_2025"])

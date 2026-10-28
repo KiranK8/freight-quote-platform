@@ -70,10 +70,18 @@ CONVERSION_RANGES: dict[str, tuple[Decimal, Decimal]] = {
     "MAX_WIDTH_CM": (Decimal("50"), Decimal("260")),
     "MAX_HEIGHT_CM": (Decimal("50"), Decimal("300")),
     "MAX_UNIT_WEIGHT_KG": (Decimal("100"), Decimal("24000")),
+    # phase 8 (request contract)
+    "PICKUP_LEAD_WORKING_DAYS": (Decimal("0"), Decimal("10")),
+    "PICKUP_MAX_DAYS_AHEAD": (Decimal("7"), Decimal("365")),
 }
 
 # Rules that are switches or class numbers: only whole numbers are allowed.
-WHOLE_NUMBER_RULES = ("BREAK_WEIGHT_ENABLED", "TOLL_CO2_CLASS")
+WHOLE_NUMBER_RULES = (
+    "BREAK_WEIGHT_ENABLED",
+    "TOLL_CO2_CLASS",
+    "PICKUP_LEAD_WORKING_DAYS",
+    "PICKUP_MAX_DAYS_AHEAD",
+)
 
 
 class RulesValidationError(Exception):

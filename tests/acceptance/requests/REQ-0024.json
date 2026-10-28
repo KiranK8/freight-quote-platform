@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "request_id": "00000000-0000-4000-8000-000000000024",
+  "pickup": {
+    "plz": "21029",
+    "city": "Hamburg",
+    "date": "2026-11-10"
+  },
+  "delivery": {
+    "plz": "48079",
+    "city": "Münster"
+  },
+  "service_levels": [
+    "STANDARD"
+  ],
+  "extras": {},
+  "lines": [
+    {
+      "quantity": 2,
+      "packaging": "EUP",
+      "length_cm": 120,
+      "width_cm": 80,
+      "height_cm": 150,
+      "total_weight_kg": 1250,
+      "stackable": false
+    }
+  ],
+  "insurance_requested": false,
+  "terms_accepted": true
+}

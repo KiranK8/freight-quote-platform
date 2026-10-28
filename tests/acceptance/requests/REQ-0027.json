@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "request_id": "00000000-0000-4000-8000-000000000027",
+  "pickup": {
+    "plz": "20457",
+    "city": "Hamburg",
+    "date": "2026-11-10"
+  },
+  "delivery": {
+    "plz": "79098",
+    "city": "Freiburg im Breisgau"
+  },
+  "service_levels": [
+    "STANDARD"
+  ],
+  "extras": {},
+  "lines": [
+    {
+      "quantity": 4,
+      "packaging": "EUP",
+      "length_cm": 120,
+      "width_cm": 80,
+      "height_cm": 150,
+      "total_weight_kg": 2600,
+      "stackable": false
+    }
+  ],
+  "insurance_requested": false,
+  "terms_accepted": true
+}

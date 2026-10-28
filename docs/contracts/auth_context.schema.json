@@ -1,0 +1,50 @@
+{
+  "additionalProperties": false,
+  "description": "Who asks; set by the API from the login (Keycloak, phase 11) or the captcha.",
+  "properties": {
+    "captcha_verified": {
+      "default": false,
+      "title": "Captcha Verified",
+      "type": "boolean"
+    },
+    "customer_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "CUSTOMER: from the user account",
+      "title": "Customer Id"
+    },
+    "kind": {
+      "enum": [
+        "CUSTOMER",
+        "GUEST",
+        "ANALYST"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "user_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "User Id"
+    }
+  },
+  "required": [
+    "kind"
+  ],
+  "title": "AuthContext",
+  "type": "object"
+}

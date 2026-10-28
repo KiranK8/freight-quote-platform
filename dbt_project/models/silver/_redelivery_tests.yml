@@ -1,0 +1,187 @@
+version: 2
+
+# Re-delivery scenarios (decision 92): a newer file version replaces only the validity
+# periods it contains; periods found only in older versions stay. Price lists: (a) a
+# 2027-only file keeps 2026, (b) a corrected 2026-only file replaces 2026 and keeps 2027,
+# (c) a full file replaces both. Surcharges, rates, costs and toll: version 1 with 2026 and
+# 2027, version 2 with only 2027, version 3 with only a corrected 2026 -> 2026 from
+# version 3, 2027 from version 2.
+
+unit_tests:
+  - name: tariff_redelivery_2027_only_keeps_2026
+    model: tariff
+    given:
+      - input: ref('extraction_versions')
+        rows:
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", load_id: "00000000-0000-0000-0000-0000000000a1", logical_key: "tariff:standard_groupage", file_version: 1, file_name: standard_groupage.xlsx, number_locale: de}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", load_id: "00000000-0000-0000-0000-0000000000a2", logical_key: "tariff:standard_groupage", file_version: 2, file_name: standard_groupage.xlsx, number_locale: de}
+      - input: source('bronze', 'extracted_tariff')
+        rows:
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", item_no: 1, table_no: 1, sheet: Tarif 2026, validity_text: "gültig vom 01.01.2026 bis 31.12.2026", minimum_text: "45,00"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", item_no: 1, table_no: 1, sheet: Tarif 2027, validity_text: "gültig vom 01.01.2027 bis 31.12.2027", minimum_text: "46,35"}
+    expect:
+      rows:
+        - {tariff_id: STD-20260101, valid_from: 2026-01-01, valid_to: 2027-01-01, minimum_charge: "45.00", file_version: 1}
+        - {tariff_id: STD-20270101, valid_from: 2027-01-01, valid_to: 2028-01-01, minimum_charge: "46.35", file_version: 2}
+
+  - name: tariff_redelivery_corrected_2026_keeps_2027
+    model: tariff
+    given:
+      - input: ref('extraction_versions')
+        rows:
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", load_id: "00000000-0000-0000-0000-0000000000a1", logical_key: "tariff:customer_4711", file_version: 1, file_name: customer_4711.xlsx, number_locale: de}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", load_id: "00000000-0000-0000-0000-0000000000a2", logical_key: "tariff:customer_4711", file_version: 2, file_name: customer_4711.xlsx, number_locale: de}
+      - input: source('bronze', 'extracted_tariff')
+        rows:
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", item_no: 1, table_no: 1, sheet: KT-4711 2026, validity_text: "gültig vom 01.01.2026 bis 31.12.2026", minimum_text: "45,00"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", item_no: 2, table_no: 2, sheet: KT-4711 2027, validity_text: "gültig vom 01.01.2027 bis 31.12.2027", minimum_text: "46,35"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", item_no: 1, table_no: 1, sheet: KT-4711 2026, validity_text: "gültig vom 01.01.2026 bis 31.12.2026", minimum_text: "44,00"}
+    expect:
+      rows:
+        - {tariff_id: KT-4711-20260101, valid_from: 2026-01-01, minimum_charge: "44.00", file_version: 2}
+        - {tariff_id: KT-4711-20270101, valid_from: 2027-01-01, minimum_charge: "46.35", file_version: 1}
+
+  - name: tariff_redelivery_full_file_replaces_both
+    model: tariff
+    given:
+      - input: ref('extraction_versions')
+        rows:
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", load_id: "00000000-0000-0000-0000-0000000000a1", logical_key: "tariff:group_retail_partners", file_version: 1, file_name: group_retail_partners.xlsx, number_locale: de}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", load_id: "00000000-0000-0000-0000-0000000000a2", logical_key: "tariff:group_retail_partners", file_version: 2, file_name: group_retail_partners.xlsx, number_locale: de}
+      - input: source('bronze', 'extracted_tariff')
+        rows:
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", item_no: 1, table_no: 1, validity_text: "gültig vom 01.01.2026 bis 31.12.2026", minimum_text: "45,00"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", item_no: 2, table_no: 2, validity_text: "gültig vom 01.01.2027 bis 31.12.2027", minimum_text: "46,35"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", item_no: 1, table_no: 1, validity_text: "gültig vom 01.01.2026 bis 31.12.2026", minimum_text: "44,00"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", item_no: 2, table_no: 2, validity_text: "gültig vom 01.01.2027 bis 31.12.2027", minimum_text: "47,00"}
+    expect:
+      rows:
+        - {tariff_id: GRP-RETAIL_PARTNERS-20260101, minimum_charge: "44.00", file_version: 2}
+        - {tariff_id: GRP-RETAIL_PARTNERS-20270101, minimum_charge: "47.00", file_version: 2}
+
+  - name: part_load_rate_redelivery_per_period
+    model: part_load_rate
+    given:
+      - input: ref('extraction_versions')
+        rows: &rates_versions
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", load_id: "00000000-0000-0000-0000-0000000000a1", logical_key: "rates:ftl_part_load", file_version: 1, file_name: ftl_part_load.xlsx, number_locale: de}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", load_id: "00000000-0000-0000-0000-0000000000a2", logical_key: "rates:ftl_part_load", file_version: 2, file_name: ftl_part_load.xlsx, number_locale: de}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e3", load_id: "00000000-0000-0000-0000-0000000000a3", logical_key: "rates:ftl_part_load", file_version: 3, file_name: ftl_part_load.xlsx, number_locale: de}
+      - input: source('bronze', 'extracted_part_load_rate')
+        rows:
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", item_no: 1, load_id: "00000000-0000-0000-0000-0000000000a1", validity_text: "gültig vom 01.01.2026 bis 31.12.2026", km_band_text: "0-300 km", price_text: "100,00"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", item_no: 2, load_id: "00000000-0000-0000-0000-0000000000a1", validity_text: "gültig vom 01.01.2027 bis 31.12.2027", km_band_text: "0-300 km", price_text: "103,00"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", item_no: 1, load_id: "00000000-0000-0000-0000-0000000000a2", validity_text: "gültig vom 01.01.2027 bis 31.12.2027", km_band_text: "0-300 km", price_text: "104,00"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e3", item_no: 1, load_id: "00000000-0000-0000-0000-0000000000a3", validity_text: "gültig vom 01.01.2026 bis 31.12.2026", km_band_text: "0-300 km", price_text: "101,00"}
+      - input: source('bronze', 'raw_excel_cell')
+        rows: []
+    expect:
+      rows:
+        - {valid_from: 2026-01-01, price_per_ldm: "101.00", file_version: 3}
+        - {valid_from: 2027-01-01, price_per_ldm: "104.00", file_version: 2}
+
+  - name: ftl_rate_redelivery_per_period
+    model: ftl_rate
+    given:
+      - input: ref('extraction_versions')
+        rows: *rates_versions
+      - input: source('bronze', 'extracted_ftl_rate')
+        rows:
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", item_no: 1, load_id: "00000000-0000-0000-0000-0000000000a1", validity_text: "gültig vom 01.01.2026 bis 31.12.2026", vehicle_text: 40t, km_band_text: "0-300 km", price_text: "2,00", min_price_text: "350,00"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", item_no: 2, load_id: "00000000-0000-0000-0000-0000000000a1", validity_text: "gültig vom 01.01.2027 bis 31.12.2027", vehicle_text: 40t, km_band_text: "0-300 km", price_text: "2,06", min_price_text: "360,00"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", item_no: 1, load_id: "00000000-0000-0000-0000-0000000000a2", validity_text: "gültig vom 01.01.2027 bis 31.12.2027", vehicle_text: 40t, km_band_text: "0-300 km", price_text: "2,07", min_price_text: "360,00"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e3", item_no: 1, load_id: "00000000-0000-0000-0000-0000000000a3", validity_text: "gültig vom 01.01.2026 bis 31.12.2026", vehicle_text: 40t, km_band_text: "0-300 km", price_text: "2,01", min_price_text: "350,00"}
+      - input: source('bronze', 'raw_excel_cell')
+        rows: []
+    expect:
+      rows:
+        - {valid_from: 2026-01-01, price_per_km: "2.01", file_version: 3}
+        - {valid_from: 2027-01-01, price_per_km: "2.07", file_version: 2}
+
+  - name: surcharge_redelivery_per_period
+    model: surcharge
+    given:
+      - input: ref('extraction_versions')
+        rows:
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", load_id: "00000000-0000-0000-0000-0000000000a1", logical_key: "surcharges:surcharge_catalogue", file_version: 1, file_name: surcharge_catalogue.xlsx, number_locale: de}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", load_id: "00000000-0000-0000-0000-0000000000a2", logical_key: "surcharges:surcharge_catalogue", file_version: 2, file_name: surcharge_catalogue.xlsx, number_locale: de}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e3", load_id: "00000000-0000-0000-0000-0000000000a3", logical_key: "surcharges:surcharge_catalogue", file_version: 3, file_name: surcharge_catalogue.xlsx, number_locale: de}
+      - input: source('bronze', 'extracted_surcharge')
+        rows:
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", item_no: 1, load_id: "00000000-0000-0000-0000-0000000000a1", validity_text: "Zuschlagsliste 2026, gültig vom 01.01.2026 bis 31.12.2026", name_text: Avisierung, unit_text: EUR/Sendung, value_text: "15,00"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", item_no: 2, load_id: "00000000-0000-0000-0000-0000000000a1", validity_text: "Zuschlagsliste 2027, gültig vom 01.01.2027 bis 31.12.2027", name_text: Avisierung, unit_text: EUR/Sendung, value_text: "16,00"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", item_no: 1, load_id: "00000000-0000-0000-0000-0000000000a2", validity_text: "Zuschlagsliste 2027, gültig vom 01.01.2027 bis 31.12.2027", name_text: Avisierung, unit_text: EUR/Sendung, value_text: "16,50"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e3", item_no: 1, load_id: "00000000-0000-0000-0000-0000000000a3", validity_text: "Zuschlagsliste 2026, gültig vom 01.01.2026 bis 31.12.2026", name_text: Avisierung, unit_text: EUR/Sendung, value_text: "15,50"}
+      - input: ref('charge_alias')
+        rows:
+          - {normalized_name: avisierung, charge_code: AVIS}
+      - input: source('bronze', 'raw_excel_cell')
+        rows: []
+    expect:
+      rows:
+        - {charge_code: AVIS, valid_from: 2026-01-01, value: "15.50", file_version: 3}
+        - {charge_code: AVIS, valid_from: 2027-01-01, value: "16.50", file_version: 2}
+
+  - name: cost_rate_redelivery_per_period
+    model: cost_rate
+    given:
+      - input: ref('extraction_versions')
+        rows: &cost_versions
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", load_id: "00000000-0000-0000-0000-0000000000a1", logical_key: "costs:subcontractor_costs", file_version: 1, file_name: subcontractor_costs.xlsx, number_locale: de}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", load_id: "00000000-0000-0000-0000-0000000000a2", logical_key: "costs:subcontractor_costs", file_version: 2, file_name: subcontractor_costs.xlsx, number_locale: de}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e3", load_id: "00000000-0000-0000-0000-0000000000a3", logical_key: "costs:subcontractor_costs", file_version: 3, file_name: subcontractor_costs.xlsx, number_locale: de}
+      - input: source('bronze', 'extracted_cost_rate')
+        rows: &cost_rows
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", item_no: 1, load_id: "00000000-0000-0000-0000-0000000000a1", sub_id_text: SUB01, validity_text: "Stückgut-Einkaufspreise, gültig vom 01.01.2026 bis 31.12.2026", zone_text: Zone 1, bracket_text: "101-200 kg", unit_text: EUR/100 kg, cost_text: "10,00"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", item_no: 2, load_id: "00000000-0000-0000-0000-0000000000a1", sub_id_text: SUB01, validity_text: "Stückgut-Einkaufspreise, gültig vom 01.01.2027 bis 31.12.2027", zone_text: Zone 1, bracket_text: "101-200 kg", unit_text: EUR/100 kg, cost_text: "10,25"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", item_no: 1, load_id: "00000000-0000-0000-0000-0000000000a2", sub_id_text: SUB01, validity_text: "Stückgut-Einkaufspreise, gültig vom 01.01.2027 bis 31.12.2027", zone_text: Zone 1, bracket_text: "101-200 kg", unit_text: EUR/100 kg, cost_text: "10,30"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e3", item_no: 1, load_id: "00000000-0000-0000-0000-0000000000a3", sub_id_text: SUB01, validity_text: "Stückgut-Einkaufspreise, gültig vom 01.01.2026 bis 31.12.2026", zone_text: Zone 1, bracket_text: "101-200 kg", unit_text: EUR/100 kg, cost_text: "10,10"}
+      - input: source('bronze', 'extracted_ftl_cost')
+        rows: []
+      - input: source('bronze', 'raw_excel_cell')
+        rows: []
+    expect:
+      rows:
+        - {service_type: GROUPAGE, valid_from: 2026-01-01, cost: "10.10", file_version: 3}
+        - {service_type: GROUPAGE, valid_from: 2027-01-01, cost: "10.30", file_version: 2}
+
+  - name: cost_extra_redelivery_per_period
+    model: cost_extra
+    given:
+      - input: ref('extraction_versions')
+        rows: *cost_versions
+      - input: source('bronze', 'extracted_cost_rate')
+        rows: *cost_rows
+      - input: source('bronze', 'extracted_cost_extra')
+        rows:
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", item_no: 1, load_id: "00000000-0000-0000-0000-0000000000a1", year_text: "2026", name_text: Avisierung, unit_text: EUR/Sendung, value_text: "8,00"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", item_no: 2, load_id: "00000000-0000-0000-0000-0000000000a1", year_text: "2027", name_text: Avisierung, unit_text: EUR/Sendung, value_text: "8,20"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", item_no: 1, load_id: "00000000-0000-0000-0000-0000000000a2", year_text: "2027", name_text: Avisierung, unit_text: EUR/Sendung, value_text: "8,30"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e3", item_no: 1, load_id: "00000000-0000-0000-0000-0000000000a3", year_text: "2026", name_text: Avisierung, unit_text: EUR/Sendung, value_text: "8,10"}
+      - input: ref('charge_alias')
+        rows:
+          - {normalized_name: avisierung, charge_code: AVIS}
+      - input: source('bronze', 'raw_excel_cell')
+        rows: []
+    expect:
+      rows:
+        - {charge_code: AVIS, valid_from: 2026-01-01, value: "8.10", file_version: 3}
+        - {charge_code: AVIS, valid_from: 2027-01-01, value: "8.30", file_version: 2}
+
+  - name: toll_rate_redelivery_per_period
+    model: toll_rate
+    given:
+      - input: ref('extraction_versions')
+        rows:
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", load_id: "00000000-0000-0000-0000-0000000000a1", logical_key: "toll:2026", file_version: 1, file_name: toll_rates_2026.pdf, number_locale: de}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", load_id: "00000000-0000-0000-0000-0000000000a2", logical_key: "toll:2026", file_version: 2, file_name: toll_rates_2026.pdf, number_locale: de}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e3", load_id: "00000000-0000-0000-0000-0000000000a3", logical_key: "toll:2027", file_version: 1, file_name: toll_rates_2027.pdf, number_locale: de}
+      - input: source('bronze', 'extracted_toll_rate')
+        rows:
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e1", item_no: 1, title_text: "Mautsätze 2026", validity_text: "Gültig ab 01.01.2026.", weight_class_text: "über 18 t", axles_text: "5+", emission_class_text: Euro 6, co2_class_text: "CO2-Klasse 1", ct_per_km_text: "34,80"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e2", item_no: 1, title_text: "Mautsätze 2026", validity_text: "Gültig ab 01.01.2026.", weight_class_text: "über 18 t", axles_text: "5+", emission_class_text: Euro 6, co2_class_text: "CO2-Klasse 1", ct_per_km_text: "35,00"}
+          - {extraction_id: "00000000-0000-0000-0000-0000000000e3", item_no: 1, title_text: "Mautsätze 2027", validity_text: "Gültig ab 01.01.2027.", weight_class_text: "über 18 t", axles_text: "5+", emission_class_text: Euro 6, co2_class_text: "CO2-Klasse 1", ct_per_km_text: "34,80"}
+    expect:
+      rows:
+        - {valid_from: 2026-01-01, valid_to: 2027-01-01, ct_per_km: "35.00", file_version: 2}
+        - {valid_from: 2027-01-01, valid_to: 2028-01-01, ct_per_km: "34.80", file_version: 1}

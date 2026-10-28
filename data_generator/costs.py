@@ -3,7 +3,8 @@
 Three invented subcontractors, each serving postcode areas by first digit. Groupage cost
 = standard sell price x the subcontractor's factor (about 75-80 %); with factor 0.7532 the
 cost for zone 7, 2001-2500 kg in 2026 is 11.90 per 100 kg. FTL cost = sell price per km x
-0.75. Versions 2025 and 2026 like the price lists.
+0.75. Versions 2025 and 2026 like the price lists; 2027 (phase 8) = 2026 x cost_increase
+(1.025), the insurance premium % unchanged.
 """
 
 from __future__ import annotations
@@ -45,8 +46,13 @@ def build_costs(cfg: dict[str, Any], tariffs: list[Tariff], ftl: list[FtlRate]):
         Subcontractor(s["id"], s["name"], D(s["factor"]), tuple(s["areas"]))
         for s in c["subcontractors"]
     ]
+    later = {start for label, start, _ in price_versions(cfg) if label == "2027"}
+    cost_up = D(cfg["year_2027"]["cost_increase"]) if later else D(1)
     lines = []
-    for t in sorted((t for t in tariffs if t.owner == "STANDARD"), key=lambda t: t.valid_from):
+    standard = sorted((t for t in tariffs if t.owner == "STANDARD"), key=lambda t: t.valid_from)
+    for t in standard:
+        if t.valid_from in later:
+            continue  # 2027: from the 2026 cost below
         for s in subs:
             for ln in t.lines:
                 lines.append(
@@ -61,6 +67,23 @@ def build_costs(cfg: dict[str, Any], tariffs: list[Tariff], ftl: list[FtlRate]):
                         money(ln.price * s.factor),
                     )
                 )
+    for t in standard:
+        if t.valid_from not in later:
+            continue
+        before = [ln for ln in lines if ln.valid_to == t.valid_from]
+        lines += [
+            CostLine(
+                ln.sub_id,
+                t.valid_from,
+                t.valid_to,
+                ln.zone,
+                ln.kg_from,
+                ln.kg_to,
+                ln.unit,
+                money(ln.cost * cost_up),
+            )
+            for ln in before
+        ]
     ftl_costs = [
         FtlCost(
             r.valid_from,
@@ -71,13 +94,33 @@ def build_costs(cfg: dict[str, Any], tariffs: list[Tariff], ftl: list[FtlRate]):
             money(r.price_per_km * D(c["ftl_cost_factor"])),
         )
         for r in ftl
+        if r.valid_from not in later
     ]
+    for r in ftl:
+        if r.valid_from in later:
+            prev = [
+                x
+                for x in ftl_costs
+                if x.valid_to == r.valid_from and (x.vehicle, x.km_from) == (r.vehicle, r.km_from)
+            ][0]
+            ftl_costs.append(
+                FtlCost(
+                    r.valid_from,
+                    r.valid_to,
+                    r.vehicle,
+                    r.km_from,
+                    r.km_to,
+                    money(prev.cost_per_km * cost_up),
+                )
+            )
     extras = []
     for label, start, end in price_versions(cfg):
         for code, value in c["extras_2026"].items():
             v = D(value)
             if label == "2025" and code != "INSURANCE_PCT":
                 v = money(v / increase)
+            if label == "2027" and code != "INSURANCE_PCT":
+                v = money(v * cost_up)
             extras.append(CostExtra(start, end, code, v, EXTRA_NAMES[code][1]))
     return subs, lines, ftl_costs, extras
 

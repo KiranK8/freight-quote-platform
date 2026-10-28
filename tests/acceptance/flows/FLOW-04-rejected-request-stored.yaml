@@ -1,0 +1,7 @@
+# A request with errors is answered with the errors and stored (decision 82): raw body in
+# bronze, quote.rfq with status REJECTED_INPUT and the error codes, no quotes.
+title: Rejected request is stored
+auth: {kind: CUSTOMER, customer_id: "4711"}
+steps:
+  - submit: invalid/INV-01-sunday.json
+    expect: {http_status: 422, rfq_status: REJECTED_INPUT, input_errors: [PICKUP_NOT_WORKING_DAY]}

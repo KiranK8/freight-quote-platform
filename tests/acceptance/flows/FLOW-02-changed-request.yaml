@@ -1,0 +1,9 @@
+# The customer changes the weight: new request_id, previous_request_id = the first one.
+# The quotes keep their numbers, the new prices are version 2, version 1 is WITHDRAWN.
+title: Changed request gets version 2
+auth: {kind: CUSTOMER, customer_id: "4711"}
+steps:
+  - submit: requests/REQ-0001.json
+    expect: {http_status: 200, options: 1, version: 1}
+  - submit: flows/FLOW-02-changed.json
+    expect: {http_status: 200, same_quote_numbers_as_step: 1, version: 2, previous_status: WITHDRAWN}

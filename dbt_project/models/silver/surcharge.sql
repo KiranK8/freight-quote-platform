@@ -4,11 +4,12 @@
 -- stands for two charges (TAIL_LIFT_PICKUP and TAIL_LIFT_DELIVERY).
 -- calc_method: PERCENT_OF_BASE (% of the net freight), PERCENT_OF_GOODS_VALUE,
 -- PER_SHIPMENT, PER_UNIT (per pallet), PER_KM, PER_100KG, PER_HOUR (per started hour).
+-- Re-delivery (decision 92): per validity start the newest file version containing it.
 
 with x as (
     select r.*, e.number_locale, e.logical_key, e.file_version
     from {{ source('bronze', 'extracted_surcharge') }} as r
-    join {{ ref('extraction_latest') }} as e using (extraction_id)
+    join {{ ref('extraction_versions') }} as e using (extraction_id)
 ),
 
 typed as (
@@ -25,12 +26,16 @@ typed as (
         on a2.normalized_name = lower(btrim(regexp_replace(x.name_text, '\s*\([^)]*\)', '', 'g')))
 ),
 
+current_periods as (
+    {{ newest_version_per_period('typed', ['valid_from']) }}
+),
+
 expanded as (
     select
         t.*,
         c.charge_code,
         c.stop
-    from typed as t
+    from current_periods as t
     cross join lateral (
         select * from (values
             ('TAIL_LIFT_PICKUP', 'PICKUP'),

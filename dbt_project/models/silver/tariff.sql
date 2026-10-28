@@ -1,4 +1,6 @@
--- One row per price table found in a price list (latest file version and extraction).
+-- One row per price table found in a price list. Re-delivery (decision 92): every file
+-- version is read; per price list and validity start the newest version containing it
+-- wins, periods only in older versions stay.
 -- Identity from the file: standard_groupage -> STD (owner STANDARD), customer_<no> ->
 -- KT-<no> (CUSTOMER), group_<name> -> GRP-<NAME> (GROUP). Validity from the text nearest
 -- above the table: "gültig vom A bis B" -> [A, B + 1 day); "gültig ab A" ends where the
@@ -14,7 +16,7 @@ with extracted as (
         e.file_name,
         e.number_locale
     from {{ source('bronze', 'extracted_tariff') }} as x
-    join {{ ref('extraction_latest') }} as e using (extraction_id)
+    join {{ ref('extraction_versions') }} as e using (extraction_id)
 ),
 
 named as (
@@ -30,6 +32,10 @@ named as (
     from extracted as x
 ),
 
+current_periods as (
+    {{ newest_version_per_period('named', ['stated_from']) }}
+),
+
 identified as (
     select
         n.*,
@@ -43,7 +49,7 @@ identified as (
             when n.file_key ~ '^group_' then upper(regexp_replace(n.file_key, '^group_', ''))
             else ''
         end as owner_ref
-    from named as n
+    from current_periods as n
 ),
 
 referenced as (

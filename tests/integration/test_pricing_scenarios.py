@@ -178,7 +178,7 @@ def test_guest_same_shipment_gets_standard_list_without_discount(run):
     assert (o.net_total, o.gross_total) == (D("534.83"), D("636.45"))
     assert (o.history.scope, o.history.compared, o.history.verdict) == (
         "ALL",
-        "LIST_BASE",
+        "STANDARD_EQUIVALENT",
         "WITHIN",
     )
 
@@ -342,17 +342,18 @@ def test_on_request_cell(api, run):
     assert "ON_REQUEST_PRICE" in codes
 
 
-def test_no_price_list_in_2027_uses_history_fallback(run):
-    result = run(body(pickup_date="2027-01-12"))
+def test_no_price_list_in_2028_uses_history_fallback(run):
+    # 2027 lists exist since phase 8; nothing is valid in 2028 yet
+    result = run(body(pickup_date="2028-01-11"))
     o = std(result)
     assert o.price_source == "HISTORY_FALLBACK" and o.tariff_id is None
-    assert o.lines[0].amount == D("380.88")  # list median 15.87 x 24, no contract in 2027
+    assert o.lines[0].amount == D("380.88")  # list median 15.87 x 24, no contract in 2028
     assert "HISTORY_FALLBACK" in reasons(o) and o.decision.status == "PENDING_APPROVAL"
     assert "DIESEL_PROVISIONAL" in [w.code for w in result.warnings]
 
 
 def test_no_price_list_and_no_history(run):
-    result = run(body(pickup_date="2027-01-12", delivery={"plz": "01067"}))
+    result = run(body(pickup_date="2028-01-11", delivery={"plz": "01067"}))
     assert result.status == "NEEDS_APPROVAL"
     assert result.unpriced[-1].code == "NO_TARIFF_NO_HISTORY"
 

@@ -6,11 +6,11 @@ Written by `python scripts/reconcile_ground_truth.py` (last step of the pipeline
 
 | Target | Result | Status |
 |---|---|---|
-| Reference data 100 % | 100.00 % (1903 of 1903 rows) | met |
+| Reference data 100 % | 100.00 % (2954 of 2954 rows) | met |
 | Shipments >= 99.5 % (exact, or wrong but flagged) | 100.00 % (7965 exact, 35 flagged, 0 silently wrong) | met |
 | Planted issues >= 95 % per type | lowest 100.00 % | met |
-| False alarms <= 0.5 % | 0.00 % (0 of 13054 rows) | met |
-| Price history = lane_history_expected | 100.00 % (158 of 158 lane rows) | met |
+| False alarms <= 0.5 % | 0.00 % (0 of 13756 rows) | met |
+| Price history = lane_history_expected | 100.00 % (137 of 137 lane rows) | met |
 | 4711 example row n=14, 13.90 / 14.60 / 15.40 | n=14, 13.90 / 14.60 / 15.40 | met |
 
 Customer names found in the files, by matching method: NORMALIZED_NAME 137, TYPO 26. Manual decisions in `seeds/customer_alias_manual.csv`: 0.
@@ -22,19 +22,19 @@ Customer names found in the files, by matching method: NORMALIZED_NAME 137, TYPO
 | customer | 40 | 40 | 40 | 100.00 % | none |
 | customer_contact | 36 | 36 | 36 | 100.00 % | none |
 | customer_alias (names found in files) | 163 | 163 | 163 | 100.00 % | none |
-| customer_contract | 40 | 40 | 40 | 100.00 % | none |
-| tariff | 9 | 9 | 9 | 100.00 % | none |
-| tariff_line | 864 | 864 | 864 | 100.00 % | none |
-| ftl_rate | 30 | 30 | 30 | 100.00 % | none |
-| part_load_rate | 10 | 10 | 10 | 100.00 % | none |
-| surcharge_rule | 24 | 24 | 24 | 100.00 % | none |
+| customer_contract | 70 | 70 | 70 | 100.00 % | none |
+| tariff | 16 | 16 | 16 | 100.00 % | none |
+| tariff_line | 1536 | 1536 | 1536 | 100.00 % | none |
+| ftl_rate | 45 | 45 | 45 | 100.00 % | none |
+| part_load_rate | 15 | 15 | 15 | 100.00 % | none |
+| surcharge_rule | 36 | 36 | 36 | 100.00 % | none |
 | diesel_index | 25 | 25 | 25 | 100.00 % | none |
 | diesel_floater_band | 14 | 14 | 14 | 100.00 % | none |
 | toll_rate | 25 | 25 | 25 | 100.00 % | none |
 | subcontractor | 3 | 3 | 3 | 100.00 % | none |
-| cost_rate (groupage) | 576 | 576 | 576 | 100.00 % | none |
-| cost_rate (FTL) | 30 | 30 | 30 | 100.00 % | none |
-| cost_extra | 14 | 14 | 14 | 100.00 % | none |
+| cost_rate (groupage) | 864 | 864 | 864 | 100.00 % | none |
+| cost_rate (FTL) | 45 | 45 | 45 | 100.00 % | none |
+| cost_extra | 21 | 21 | 21 | 100.00 % | none |
 
 ## Shipments
 
@@ -87,8 +87,8 @@ Rows flagged WARN or ERROR although the source row has no planted issue.
 |---|---|---|---|---|
 | shipment | 8000 | 0 | 0.00 % | - |
 | customer_source | 67 | 0 | 0.00 % | - |
-| contract | 40 | 0 | 0.00 % | - |
-| tariff_line | 864 | 0 | 0.00 % | - |
+| contract | 70 | 0 | 0.00 % | - |
+| tariff_line | 1536 | 0 | 0.00 % | - |
 | invoice | 4083 | 0 | 0.00 % | - |
 
 ## Invoices
@@ -103,7 +103,7 @@ Rows flagged WARN or ERROR although the source row has no planted issue.
 
 ## Price history
 
-`ref.lane_price_history` vs `lane_history_expected.csv`: 158 expected lane rows, 158 found, 158 identical (n, p10, median, p90, list p10/median/p90, measure, window).
+`ref.lane_price_history` vs `lane_history_expected.csv`: 137 expected lane rows, 137 found, 137 identical (n, p10, median, p90, list p10/median/p90, measure, window).
 The generator was aligned to the pipeline's rule (decision 63): clean shipments only, no per-shipment prices, outliers beyond 3 x MAD removed, FTL per road km.
 
 

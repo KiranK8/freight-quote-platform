@@ -10,3 +10,7 @@ reportlab==5.1.0
 numpy==2.5.4
 # Property tests of the pricing engine (phase 7): random requests, checked rules
 hypothesis==6.170.12
+# Acceptance tests (phase 8): request bodies against the JSON Schema; formulas of the
+# hand-check workbook evaluated without Excel
+jsonschema==4.26.0
+pycel==1.0b30

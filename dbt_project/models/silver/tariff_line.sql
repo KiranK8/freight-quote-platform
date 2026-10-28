@@ -1,4 +1,5 @@
 -- One row per price of a price table: zone, weight bracket (from, to], unit, price.
+-- Only tables of the price list versions in silver.tariff (re-delivery, decision 92).
 -- Brackets: "2001-2500" -> (2000, 2500]; "bis 50 kg" starts where the previous bracket of
 -- the zone ends. A gap between two brackets ("1501-1999" followed by "2001-2500") is
 -- closed by extending the lower bracket to the next start (BRACKET_GAP_CLOSED, WARN); an
@@ -17,7 +18,7 @@ with lines as (
         t.footnote_text,
         t.dq_status as tariff_dq_status
     from {{ source('bronze', 'extracted_tariff_line') }} as x
-    join {{ ref('extraction_latest') }} as e using (extraction_id)
+    join {{ ref('extraction_versions') }} as e using (extraction_id)
     join {{ ref('tariff') }} as t on t.extraction_id = x.extraction_id and t.table_no = x.table_no
 ),
 

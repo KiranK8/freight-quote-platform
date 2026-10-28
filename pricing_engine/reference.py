@@ -97,6 +97,10 @@ class Packaging:
     name_en: str
     max_height_cm: Decimal | None
     counts_as_pallet: bool
+    # phase 8: defaults for missing dimensions (request contract); empty = no fixed size
+    length_cm: Decimal | None = None
+    width_cm: Decimal | None = None
+    default_stackable: bool = False
 
 
 @dataclass(frozen=True)
@@ -713,6 +717,8 @@ def snapshot_builder(
         "MAX_WIDTH_CM": "245",
         "MAX_HEIGHT_CM": "270",
         "MAX_UNIT_WEIGHT_KG": "10000",
+        "PICKUP_LEAD_WORKING_DAYS": "1",
+        "PICKUP_MAX_DAYS_AHEAD": "90",
     }
     std, std_lines = "STD-20260101", []
     zone7 = [(1500, 2000, "16.40"), (2000, 2500, "15.80"), (2500, 3000, "15.10")]
@@ -823,10 +829,10 @@ def snapshot_builder(
             ServiceLevel("FIXED_TIME", "Fixed delivery time", 2, "FIXED_TIME"),
         ),
         packaging=(
-            Packaging("EUP", "Euro pallet", D(220), True),
-            Packaging("HALF_PAL", "Half pallet", D(220), True),
-            Packaging("CARTON", "Carton", None, False),
-            Packaging("OTHER", "Other package", None, False),
+            Packaging("EUP", "Euro pallet", D(220), True, D(120), D(80), False),
+            Packaging("HALF_PAL", "Half pallet", D(220), True, D(80), D(60), False),
+            Packaging("CARTON", "Carton", None, False, None, None, True),
+            Packaging("OTHER", "Other package", None, False, None, None, False),
         ),
         customers=(
             Customer("4711", "Example customer", "INDUSTRY", "ACTIVE"),

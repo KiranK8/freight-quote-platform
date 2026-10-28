@@ -448,7 +448,7 @@ a file load, so `load_id` has no foreign key: the API creates one id per request
 
 | Column | Type | Null | Default | Rule | Meaning |
 |---|---|---|---|---|---|
-| rule_code | text | no | | upper-case code | Code, e.g. `CBM_TO_KG`, `LDM_TO_KG`, `TRUCK_LDM`; phase 7 adds `BREAK_WEIGHT_ENABLED`, `VEHICLE_7_5T_MAX_KG`/`_LDM`, `VEHICLE_12T_MAX_KG`/`_LDM`, `TOLL_KM_SHARE`, `TOLL_CO2_CLASS`, `REVIEW_ZONE_EDGE_KM`, `PART_LOAD_COST_FACTOR`, `MAX_LENGTH_CM`, `MAX_WIDTH_CM`, `MAX_HEIGHT_CM`, `MAX_UNIT_WEIGHT_KG` |
+| rule_code | text | no | | upper-case code | Code, e.g. `CBM_TO_KG`, `LDM_TO_KG`, `TRUCK_LDM`; phase 7 adds `BREAK_WEIGHT_ENABLED`, `VEHICLE_7_5T_MAX_KG`/`_LDM`, `VEHICLE_12T_MAX_KG`/`_LDM`, `TOLL_KM_SHARE`, `TOLL_CO2_CLASS`, `REVIEW_ZONE_EDGE_KM`, `PART_LOAD_COST_FACTOR`, `MAX_LENGTH_CM`, `MAX_WIDTH_CM`, `MAX_HEIGHT_CM`, `MAX_UNIT_WEIGHT_KG`; phase 8 adds `PICKUP_LEAD_WORKING_DAYS`, `PICKUP_MAX_DAYS_AHEAD` |
 | value | numeric(12,4) | no | | `>= 0` (V018; was `> 0`) | Factor value; 0/1 for switches such as `BREAK_WEIGHT_ENABLED` |
 | unit | text | no | | | Unit of the factor, e.g. `kg/m3` |
 | description | text | no | | | What the factor is used for |
@@ -932,7 +932,7 @@ Every shipment of the history window per lane group, with the value used and the
 | ship_date | date | Ship date |
 | measure | text | NET_BASE_PER_100KG or NET_BASE_PER_KM |
 | measure_value | numeric(12,4) | Value of the measure |
-| list_measure_value | numeric(12,4) | The measure before discount: net base / (1 - discount share) = base freight per 100 kg or per km (phase 7, decision 77) |
+| list_measure_value | numeric(12,4) | Standard-list equivalent of the measure: net base / (1 - discount share) x standard list price / price of the list used, same zone and bracket on the ship date (decision 90); empty when either list has no price |
 | lane_median | numeric(12,4) | Median of the group (used rows) |
 | lane_mad | numeric(12,4) | Median absolute deviation of the group |
 | lane_n | integer | Usable shipments of the group before outlier exclusion (outliers only from outlier_min_lane_n) |
@@ -963,9 +963,9 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | p10 | numeric(12,2) | 10th percentile |
 | median | numeric(12,2) | Median |
 | p90 | numeric(12,2) | 90th percentile |
-| list_p10 | numeric(12,2) | 10th percentile of the list-equivalent measure (before discount); compared in scope ALL (phase 7) |
-| list_median | numeric(12,2) | Median of the list-equivalent measure; base of the history fallback price (phase 7) |
-| list_p90 | numeric(12,2) | 90th percentile of the list-equivalent measure (phase 7) |
+| list_p10 | numeric(12,2) | 10th percentile of the standard-list equivalent measure; compared in scope ALL (decision 90) |
+| list_median | numeric(12,2) | Median of the standard-list equivalent measure; base of the history fallback price |
+| list_p90 | numeric(12,2) | 90th percentile of the standard-list equivalent measure |
 | min_value | numeric(12,4) | Smallest value used |
 | max_value | numeric(12,4) | Largest value used |
 | min_shipments | integer | Minimum shipments of the history rule |
@@ -1050,12 +1050,12 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | pickup_plz | text | yes (only `REJECTED_INPUT`, V020) | | 5 digits if country DE (V019; was char(5)) | Pickup postcode |
 | pickup_city | text | yes | | | Pickup city |
 | pickup_date | date | yes (only `REJECTED_INPUT`, V020) | | | Requested pickup date |
-| pickup_window | text | yes | | `HH:MM-HH:MM` | Pickup time window |
+| pickup_window | text | yes | | `HH:MM-HH:MM` | Pickup time window (contract `pickup.time_window`, phase 8) |
 | delivery_company | text | yes | | | Delivery company |
 | delivery_street | text | yes | | | Delivery street |
 | delivery_plz | text | yes (only `REJECTED_INPUT`, V020) | | 5 digits if country DE (V019) | Delivery postcode |
 | delivery_city | text | yes | | | Delivery city |
-| delivery_date | date | yes | | `>= pickup_date` | Requested delivery date |
+| delivery_date | date | yes | | `>= pickup_date` | Requested delivery date: contract `fixed_date`, else `delivery.date`, else `delivery.deadline` (phase 8) |
 | service_level | text | no | | code from `ref.service_level` | Requested service level |
 | incoterm | text | yes | | Incoterms 2020 code | Delivery terms (EXW, FCA, DAP, DDP, ...) |
 | goods_value_eur | numeric(12,2) | yes | | `>= 0` | Value of the goods |
@@ -1077,7 +1077,7 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | body_hash | char(64) | yes | | SHA-256 hex | Hash of the request body; the same `request_id` with another body is refused (V019) |
 | pickup_country | char(2) | no | `'DE'` | ISO 3166 | Country of the pickup address; not DE -> OUT_OF_SCOPE (V019) |
 | delivery_country | char(2) | no | `'DE'` | ISO 3166 | Country of the delivery address (V019) |
-| input_errors | jsonb | no | `'[]'` | not empty exactly when `REJECTED_INPUT` | Input errors `{code, message, step, field}` of a rejected request (V020) |
+| input_errors | jsonb | no | `'[]'` | not empty exactly when `REJECTED_INPUT` | Input errors of a rejected request (V020): engine `{code, message, step, field}` or contract `{field, code, message_de, message_en, message}` (phase 8) |
 
 ### quote.rfq_line
 - **Owner:** SQL migrations · **Phase:** 2 (filled from phase 7 by `pricing_engine/store.py`)
@@ -1212,7 +1212,9 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
   (`load_id`, `source_file`, row or cell / block, `logical_key`, `file_version`) and data
   quality columns `dq_status` (`OK`, `WARN`, `ERROR`) and `dq_reasons` (text[]); nothing is
   dropped (decision 59, reasons in `docs/data_quality.md`). Only the latest file version and
-  the latest extraction are used.
+  the latest extraction are used, except for sources with validity periods (price lists,
+  surcharges, rates, cost rates and extras, toll): they read every version and keep per
+  validity period the newest version containing it (decision 92).
 - **silver.postal_code_place** (phase 4): one typed row per GeoNames row of the latest load (`load_id` with the newest `load_ts`). Columns: `plz` char(5), `place` text, `state` text, `state_code` text, `district` text, `county` text, `county_code` text, `lat` / `lon` numeric(9,6), `accuracy` smallint (empty source value -> NULL), `source_row` integer, `load_id` uuid. Empty strings become NULL.
 - **silver.postal_code_located** (phase 4): one row per postcode with at least one located place (GeoNames accuracy present). Columns: `plz`, `primary_city`, `all_places` text[], `lat` / `lon` numeric(9,6), `accuracy`, `place_count`. Only located places are used, so organisation names cannot appear (decision 39).
 
@@ -1220,6 +1222,7 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 |---|---|---|
 | `file_version` | one successfully loaded file version | load_id, source_name, logical_key, file_version, number_locale, is_latest |
 | `extraction_latest` | the extractor run used per latest file version and extractor | extraction_id, load_id, extractor, extractor_version |
+| `extraction_versions` | the extractor run per file version (every version) and extractor; read by the sources with validity periods (decision 92) | extraction_id, load_id, extractor, logical_key, file_version, is_latest |
 | `customer_source` | one row of a customer file (latest versions) | customer_no, name, street, plz (repaired), city, contact, email, phone, payment_terms_days, customer_group, credit_limit, status, is_duplicate |
 | `customer_master` | one customer number (ERP first, else old system) | customer_no, name, legal_form, address, group, terms, status, in_erp_file, in_legacy_file |
 | `customer_known_name` | one name a customer is known by in the customer files | customer_no, name, normalized_name |
@@ -1234,7 +1237,7 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | `subcontractor / cost_rate / cost_extra` | one subcontractor / purchase price / extra cost | sub_id, areas / service_type, zone, kg or km band, unit, cost / charge_code, value, version |
 | `shipment` | one row of a shipment file (latest versions; duplicates kept) | shipment_no, ship_date, customer_no, match_method, postcodes (repaired), service_type, service_level, packaging, pallets, weights, volume, ldm (recalculated if missing), zone, amounts, is_duplicate, is_counted, original texts |
 | `shipment_extra` | one item of a shipment's extras text | shipment_no, position, label, charge_code, quantity, unit_amount, amount (sign corrected), stated_amount |
-| `shipment_priced` | one counted shipment | net_freight, measure, measure_value, band_code, is_per_shipment_price, road_km, zone_calculated, contract_id, tariff_id, list_base_freight, list_deviation_pct, is_list_price_outlier, extras_total |
+| `shipment_priced` | one counted shipment | net_freight, measure, measure_value, list_measure_value, standard_factor (standard list price / price of the list used, decision 90), band_code, is_per_shipment_price, road_km, zone_calculated, contract_id, tariff_id, list_base_freight, list_deviation_pct, is_list_price_outlier, extras_total |
 | `invoice_line / invoice_check` | one invoice line | invoice_no, invoice_date, customer_no, shipment_no, net, vat, gross / invoiced_net, agreed_net, difference, reason_guess, needs_review |
 | `review_candidate` | one problem that needs a person | entity, entity_id, reason_code, detail (synced to ops.review_queue) |
 | `customer_snapshot (snapshot)` | one customer version (SCD2) | customer master columns + dbt_valid_from, dbt_valid_to, dbt_scd_id |

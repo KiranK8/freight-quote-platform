@@ -33,7 +33,7 @@ from typing import Any
 import psycopg
 from psycopg.types.json import Jsonb
 
-from pricing_engine.models import EngineMessage, QuoteOption, QuoteRequest, QuoteResult
+from pricing_engine.models import QuoteOption, QuoteRequest, QuoteResult
 from pricing_engine.reference import ReferenceSnapshot
 from pricing_engine.rounding import round_to
 from pricing_engine.trace import jsonable
@@ -55,6 +55,7 @@ class StoredQuote:
     service_level: str
     status: str
     public_token: str | None
+    valid_until: date | None = None
 
 
 @dataclass
@@ -78,8 +79,8 @@ def valid_until(issue: date, pickup: date, validity_days: int) -> date:
 
 def _existing(conn: psycopg.Connection, rfq_id: int) -> list[StoredQuote]:
     rows = conn.execute(
-        "SELECT quote_id, version, service_level, status, public_token FROM quote.quote "
-        "WHERE rfq_id = %s ORDER BY quote_id, version",
+        "SELECT quote_id, version, service_level, status, public_token, valid_until "
+        "FROM quote.quote WHERE rfq_id = %s ORDER BY quote_id, version",
         (rfq_id,),
     ).fetchall()
     return [StoredQuote(*r) for r in rows]
@@ -178,7 +179,14 @@ def save(
                     },
                 )
             stored.append(
-                StoredQuote(quote_id, version, option.service_level, option.decision.status, token)
+                StoredQuote(
+                    quote_id,
+                    version,
+                    option.service_level,
+                    option.decision.status,
+                    token,
+                    until,
+                )
             )
         by_code: dict[str, list[str]] = {}
         for reason in result.unpriced:
@@ -266,13 +274,19 @@ def _amount(value: Any) -> Decimal | None:
 
 
 def save_rejected(
-    conn: psycopg.Connection, body: Any, errors: Sequence[EngineMessage]
+    conn: psycopg.Connection,
+    body: Any,
+    errors: Sequence[Any],
+    customer_no: str | None = None,
 ) -> StoreResult:
     """Store a request with input errors: raw body, rfq header with its error codes.
 
     The body may be anything that arrived (also JSON that is no valid request). Only header
     values that pass the table checks are copied; the full body stays in bronze. A body
-    without a usable request_id gets "NO-ID-" + the start of its SHA-256.
+    without a usable request_id gets "NO-ID-" + the start of its SHA-256. Bodies in the
+    contract format (common.contracts, phase 8) are read as well; their customer comes
+    from the login (customer_no), never from the body. errors: engine messages or
+    contract error items (anything with code and message or message_en).
     """
     data = body if isinstance(body, dict) else {}
     digest = body_hash(body if isinstance(body, dict) else {"body": body})
@@ -292,26 +306,30 @@ def save_rejected(
     levels = levels or ["STANDARD"]
     pickup = data.get("pickup") if isinstance(data.get("pickup"), dict) else {}
     delivery = data.get("delivery") if isinstance(data.get("delivery"), dict) else {}
-    acc = data.get("accessorials") if isinstance(data.get("accessorials"), dict) else {}
+    acc = data.get("accessorials", data.get("extras"))
+    acc = acc if isinstance(acc, dict) else {}
+    adr = data.get("adr") if isinstance(data.get("adr"), dict) else {}
     goods_value = _amount(data.get("goods_value_eur"))
+    insurance = data.get("insurance", data.get("insurance_requested"))
     lines = data.get("lines") if isinstance(data.get("lines"), list) else []
     un_numbers = sorted(
         {
             n
-            for line in lines
-            if isinstance(line, dict) and isinstance(line.get("un_numbers"), list)
-            for n in line["un_numbers"]
+            for source in [*lines, adr]
+            if isinstance(source, dict) and isinstance(source.get("un_numbers"), list)
+            for n in source["un_numbers"]
             if isinstance(n, str) and re.match(r"[0-9]{4}\Z", n)
         }
     )
-    error_list = [e.model_dump() for e in errors] or [
+    error_list = [_error_dict(e) for e in errors] or [
         {"code": "REQUEST_INVALID", "message": "request could not be read", "step": 1}
     ]
     with conn.transaction():
         earlier = _saved_before(conn, request_id, digest)
         if earlier is not None:
             return earlier
-        _insert_raw(conn, request_id, data.get("customer_no") is None, body, digest)
+        customer = customer_no or _text(data.get("customer_no"))
+        _insert_raw(conn, request_id, customer is None, body, digest)
         rfq_id = conn.execute(
             """
             INSERT INTO quote.rfq (
@@ -327,21 +345,21 @@ def save_rejected(
             """,
             (
                 request_id,
-                _text(data.get("customer_no")),
+                customer,
                 _text(guest.get("company")),
                 email,
                 _text(data.get("customer_reference")),
                 _plz(pickup),
                 _text(pickup.get("city")),
                 _country(pickup),
-                _date(data.get("pickup_date")),
+                _date(data.get("pickup_date", pickup.get("date"))),
                 _plz(delivery),
                 _text(delivery.get("city")),
                 _country(delivery),
                 levels[0],
                 levels,
                 goods_value,
-                _flag(data.get("insurance")) and goods_value is not None,
+                _flag(insurance) and goods_value is not None,
                 bool(un_numbers),
                 un_numbers or None,
                 _flag(data.get("temperature_controlled")),
@@ -356,6 +374,26 @@ def save_rejected(
             ),
         ).fetchone()[0]
     return StoreResult(rfq_id, "REJECTED_INPUT", created=True)
+
+
+def _error_dict(e: Any) -> dict[str, Any]:
+    """An engine message or a contract error item as {code, message, field, ...}."""
+    data = e.model_dump() if hasattr(e, "model_dump") else dict(e)
+    data.setdefault("message", data.get("message_en"))
+    return data
+
+
+def quote_for_token(conn: psycopg.Connection, token: str) -> tuple[str, int] | None:
+    """The guest quote (id, version) behind a private link; None for any other token.
+    Withdrawn versions are not reachable."""
+    if not isinstance(token, str) or len(token) < 32:
+        return None
+    row = conn.execute(
+        "SELECT quote_id, version FROM quote.quote WHERE public_token = %s "
+        "AND status <> 'WITHDRAWN'",
+        (token,),
+    ).fetchone()
+    return (row[0], row[1]) if row else None
 
 
 def _rfq_status(result: QuoteResult) -> str:
@@ -397,9 +435,9 @@ def _insert_rfq(
             delivery_city, delivery_country, service_level, requested_service_levels,
             goods_value_eur, insurance_requested, adr, adr_un_numbers, temperature_controlled,
             tail_lift_pickup, tail_lift_delivery, avis, pallet_exchange, dedicated_truck,
-            notes, status, previous_rfq_id, body_hash)
+            notes, status, previous_rfq_id, body_hash, pickup_window, delivery_date)
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING rfq_id
         """,
         (
@@ -436,6 +474,8 @@ def _insert_rfq(
             _rfq_status(result),
             previous_rfq,
             digest,
+            request.pickup_window,
+            request.delivery_date,
         ),
     ).fetchone()[0]
 

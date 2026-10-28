@@ -1,0 +1,225 @@
+# Acceptance test set (phase 8): requests exactly as the website sends them, with the
+# login they come with and the fixed day ("clock") they are sent on. Expected answers:
+# expected/quote_expected.csv (source REFERENCE, HAND or BASELINE). Plan and coverage:
+# docs/acceptance/test_plan.md. Runner: python -m tests.acceptance.runner --report
+clock: 2026-11-02          # Monday; earliest pickup 2026-11-03, latest 2027-01-31
+
+cases:
+  - id: REQ-0001
+    title: Worked example, customer 4711, STANDARD
+    purpose: The reference example end to end through the contract
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: SHOWN, net 498.12, gross 592.76, history WITHIN (customer band)
+    source: REFERENCE
+  - id: REQ-0002
+    title: Worked example with STANDARD, EXPRESS and FIXED_DAY
+    purpose: Three options from one request, each its own quote
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: 3 options SHOWN, gross 592.76 / 738.06 / 616.56
+    source: REFERENCE
+  - id: REQ-0003
+    title: Worked example as guest
+    purpose: Guest gets the standard list without contract, catalogue toll, private link
+    auth: {kind: GUEST}
+    expected: SHOWN, gross 636.45, history ALL compared before discount, guest link
+    source: REFERENCE
+  - id: REQ-0004
+    title: Customer with own price list (2250)
+    purpose: Own list KT-2250, contract with toll included, no discount
+    auth: {kind: CUSTOMER, customer_id: "2250"}
+    expected: >-
+      PENDING_APPROVAL only for the margin (10.5 % < 12 %: own list 14 % below standard and
+      toll included); history WITHIN in standard-list terms (decision 90), no toll line
+    source: REFERENCE
+  - id: REQ-0005
+    title: Customer with group price list (4890)
+    purpose: Group list GRP-RETAIL_PARTNERS with 2.5 % discount and toll 10 %
+    auth: {kind: CUSTOMER, customer_id: "4890"}
+    expected: SHOWN, gross 603.69
+    source: REFERENCE
+  - id: REQ-0006
+    title: Customer without contract (1223)
+    purpose: Standard list, no discount, floater, catalogue toll
+    auth: {kind: CUSTOMER, customer_id: "1223"}
+    expected: SHOWN, gross 636.45 (same as a guest)
+    source: REFERENCE
+  - id: REQ-0007
+    title: Stackable pallets
+    purpose: Stackable halves the loading metres; chargeable from actual weight
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: chargeable 1500 kg, SHOWN
+    source: REFERENCE
+  - id: REQ-0008
+    title: Carton of 80 kg
+    purpose: Up to 100 kg the bracket price per shipment applies; no history
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: chargeable 80 kg, base 52.00 x zone factor, NO_HISTORY, SHOWN
+    source: REFERENCE
+  - id: REQ-0009
+    title: Minimum charge after discount
+    purpose: 20 kg in zone 1 - discount, then top-up to the 45.00 minimum (decision 72)
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: BASE 45.00, DISCOUNT -3.60, MIN_CHARGE 3.60, SHOWN
+    source: REFERENCE
+  - id: REQ-0010
+    title: Two lines without dimensions
+    purpose: Length, width and height from the packaging type, listed in defaults_applied
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: 8 defaults applied (length, width, height, stackable of both lines), chargeable 2100 kg, SHOWN
+    source: REFERENCE
+  - id: REQ-0011
+    title: Part load, 10 pallets 6,000 kg
+    purpose: Above 3,000 kg - price per loading metre and distance band
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: PART_LOAD, 4.00 ldm x 125.00 = 500.00, SHOWN
+    source: REFERENCE
+  - id: REQ-0012
+    title: Heavy short part load under 6 ldm
+    purpose: 4,000 kg on 1.6 ldm is a part load by weight
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: PART_LOAD, 1.60 ldm x 125.00 = 200.00, SHOWN
+    source: REFERENCE
+  - id: REQ-0013
+    title: Dedicated truck as guest (FTL, toll per km)
+    purpose: Whole truck, smallest vehicle that fits (12t), toll from the toll table (decision 73)
+    auth: {kind: GUEST}
+    expected: FTL 12t, 764 km x 1.13 = 863.32, toll 764 x 0.9 x 25.10 ct = 172.59, gross 1350.88
+    source: HAND
+  - id: REQ-0014
+    title: Dangerous goods (ADR)
+    purpose: ADR surcharge per 100 kg chargeable
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: ADR 72.00, SHOWN
+    source: REFERENCE
+  - id: REQ-0015
+    title: Delivery on Sylt
+    purpose: Island with ferry - island surcharge
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: ISLAND 45.00, zone 1 (both in depot area), SHOWN
+    source: REFERENCE
+  - id: REQ-0016
+    title: Delivery on Fehmarn
+    purpose: Island reached by bridge - no island surcharge
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: no ISLAND line, zone 1, SHOWN
+    source: REFERENCE
+  - id: REQ-0017
+    title: Both ends in the depot area
+    purpose: Relation rule - both ends in PLZ2 20-25 give zone 1
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: zone 1, SHOWN
+    source: REFERENCE
+  - id: REQ-0018
+    title: Cologne -> Munich, customer with fixed diesel and toll per km (2622)
+    purpose: Neither end in the depot area - zone by road km; contract toll EUR/km, fixed diesel 8 %
+    auth: {kind: CUSTOMER, customer_id: "2622"}
+    expected: zone 6 (570 km), toll 0.047 x 570, diesel 8 %, SHOWN
+    source: REFERENCE
+  - id: REQ-0019
+    title: Munich -> Hamburg with tail lift at pickup
+    purpose: Inbound lane, subcontractor of the delivery area (SUB3), both tail lifts
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: zone 7 from the zone map, TAIL_LIFT_PICKUP and _DELIVERY, SHOWN
+    source: REFERENCE
+  - id: REQ-0020
+    title: Insurance minimum
+    purpose: 0.10 % of 5,000 EUR = 5.00 is below the 10.00 minimum
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: INSURANCE 10.00, SHOWN
+    source: REFERENCE
+  - id: REQ-0021
+    title: Fixed delivery time
+    purpose: FIXED_TIME option with date and time
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: FIXED_TIME 45.00 in the second option, both SHOWN
+    source: REFERENCE
+  - id: REQ-0022
+    title: Gross above the auto-quote limit
+    purpose: Goods value 4,000,000 EUR - insurance 4,000.00 - gross above 5,000
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: PENDING_APPROVAL with GROSS_ABOVE_AUTO_LIMIT, no amounts for the customer
+    source: REFERENCE
+  - id: REQ-0023
+    title: Thin margin (group customer 8284 with 11.5 % discount)
+    purpose: Group list, high discount and fixed diesel below the floater - margin 4.7 %
+    auth: {kind: CUSTOMER, customer_id: "8284"}
+    expected: PENDING_APPROVAL with MARGIN_BELOW_FLOOR
+    source: REFERENCE
+  - id: REQ-0024
+    title: Price above the customer's history (2554)
+    purpose: Lane 21 -> 48, 1,300 kg - 14.23 per 100 kg above p90 14.05 of the customer's band
+    auth: {kind: CUSTOMER, customer_id: "2554"}
+    expected: PENDING_APPROVAL with HISTORY_ABOVE
+    source: REFERENCE
+  - id: REQ-0025
+    title: Delivery to Jungholz (87491)
+    purpose: Postcode on the exception list - always manual review
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: PENDING_APPROVAL with POSTCODE_REVIEW_REQUIRED (and PLZ3 near zone edge)
+    source: BASELINE
+  - id: REQ-0026
+    title: PLZ3 centre near a zone edge (02619)
+    purpose: Located by its PLZ3 area centre, 499 km is 1 km from the 500 km edge
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: PENDING_APPROVAL with POSTCODE_PLZ3_NEAR_ZONE_EDGE
+    source: BASELINE
+  - id: REQ-0027
+    title: Price "auf Anfrage" (customer 6373, zone 8, 2,600 kg)
+    purpose: Cell on request and no history for the lane - not priced
+    auth: {kind: CUSTOMER, customer_id: "6373"}
+    expected: NEEDS_APPROVAL, review ON_REQUEST_PRICE and NO_TARIFF_NO_HISTORY
+    source: BASELINE
+  - id: REQ-0028
+    title: Pickup in January 2027
+    purpose: 2027 price list, contract and surcharges; diesel index not yet published
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: STD-20270101, RV-2027-4711, AVIS 16.00, gross 608.90, DIESEL_PROVISIONAL, SHOWN
+    source: REFERENCE
+  - id: REQ-0029
+    title: More than one truck
+    purpose: 40 pallets not stackable = 16 ldm > 13.6 - not priced
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: NEEDS_APPROVAL, review OVER_TRUCK_CAPACITY
+    source: BASELINE
+  - id: REQ-0030
+    title: Temperature-controlled goods
+    purpose: Not offered - not priced
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: NEEDS_APPROVAL, review OUT_OF_SCOPE
+    source: BASELINE
+  - id: REQ-0031
+    title: PLZ2 centre location (40180)
+    purpose: Postcode located only by its PLZ2 area centre - always review (added for coverage)
+    auth: {kind: CUSTOMER, customer_id: "4711"}
+    expected: PENDING_APPROVAL with POSTCODE_PLZ2_CENTROID
+    source: BASELINE
+  - id: REQ-0032
+    title: Inactive customer (1638)
+    purpose: Priced like a customer without contract, warning only for analysts (added for coverage)
+    auth: {kind: CUSTOMER, customer_id: "1638"}
+    expected: SHOWN, gross 636.45, CUSTOMER_INACTIVE in the analyst view only
+    source: REFERENCE
+
+invalid:
+  - {id: INV-01, file: INV-01-sunday.json, auth: {kind: CUSTOMER, customer_id: "4711"}, field: pickup.date, code: PICKUP_NOT_WORKING_DAY}
+  - {id: INV-02, file: INV-02-holiday.json, auth: {kind: CUSTOMER, customer_id: "4711"}, field: pickup.date, code: PICKUP_NOT_WORKING_DAY}
+  - {id: INV-03, file: INV-03-past.json, auth: {kind: CUSTOMER, customer_id: "4711"}, field: pickup.date, code: PICKUP_IN_PAST}
+  - {id: INV-04, file: INV-04-120-days.json, auth: {kind: CUSTOMER, customer_id: "4711"}, field: pickup.date, code: PICKUP_TOO_FAR}
+  - {id: INV-05, file: INV-05-unknown-plz.json, auth: {kind: CUSTOMER, customer_id: "4711"}, field: delivery.plz, code: POSTCODE_UNKNOWN}
+  - {id: INV-06, file: INV-06-malformed-plz.json, auth: {kind: CUSTOMER, customer_id: "4711"}, field: pickup.plz, code: POSTCODE_INVALID}
+  - {id: INV-07, file: INV-07-height-0.json, auth: {kind: CUSTOMER, customer_id: "4711"}, field: "lines[0].height_cm", code: DIMENSION_INVALID}
+  - {id: INV-08, file: INV-08-25000-kg.json, auth: {kind: CUSTOMER, customer_id: "4711"}, field: lines, code: WEIGHT_TOO_HIGH}
+  - {id: INV-09, file: INV-09-adr-no-un.json, auth: {kind: CUSTOMER, customer_id: "4711"}, field: adr.un_numbers, code: ADR_NEEDS_UN_NUMBERS}
+  - {id: INV-10, file: INV-10-insurance-no-value.json, auth: {kind: CUSTOMER, customer_id: "4711"}, field: goods_value_eur, code: INSURANCE_NEEDS_GOODS_VALUE}
+  - {id: INV-11, file: INV-11-guest-no-email.json, auth: {kind: GUEST}, field: guest.email, code: GUEST_EMAIL_REQUIRED}
+  - {id: INV-12, file: INV-12-guest-bad-email.json, auth: {kind: GUEST}, field: guest.email, code: GUEST_EMAIL_INVALID}
+  - {id: INV-13, file: INV-13-no-lines.json, auth: {kind: CUSTOMER, customer_id: "4711"}, field: lines, code: LINES_MISSING}
+  - {id: INV-14, file: INV-14-terms.json, auth: {kind: CUSTOMER, customer_id: "4711"}, field: terms_accepted, code: TERMS_NOT_ACCEPTED}
+  - {id: INV-15, file: INV-15-packaging.json, auth: {kind: CUSTOMER, customer_id: "4711"}, field: "lines[0].packaging", code: PACKAGING_UNKNOWN}
+  - {id: INV-16, file: INV-16-customer-in-body.json, auth: {kind: CUSTOMER, customer_id: "4711"}, field: customer_no, code: FIELD_NOT_ALLOWED, schema_valid: false}
+
+flows:
+  - FLOW-01-same-request-twice.yaml
+  - FLOW-02-changed-request.yaml
+  - FLOW-03-guest-link.yaml
+  - FLOW-04-rejected-request-stored.yaml

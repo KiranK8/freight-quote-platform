@@ -173,6 +173,28 @@ valid on its **pickup date**, so next year's prices must be loaded before 1 Dece
 | 8 | Business rules | `config/business_rules.yaml` | `load_business_rules.py` | versions are open-ended; change only if a value changes (new version from Y-01-01) |
 | 9 | VAT | law | `load_business_rules.py` | open-ended; check for legal changes |
 
+**Re-delivered files (decision 92):** for price lists, surcharges, rates, cost rates and
+extras, and toll, a newer version of a file replaces only the validity periods (price
+list + "gültig vom" start) it contains. Periods found only in older versions stay.
+
+| Delivered file | Result |
+|---|---|
+| only next year (2027) | 2027 added, 2026 stays from the earlier version |
+| only a corrected current year (2026) | 2026 replaced, 2027 stays |
+| both years | both replaced by the new file |
+
+A period can therefore not be removed by leaving it out of a file: to shorten it, deliver
+it again with the shorter validity; to withdraw it completely, ask for a correction in the
+database (`docs/open_questions.md`). Which version a price comes from:
+`SELECT tariff_id, file_version, source_file FROM silver.tariff ORDER BY 1;`
+
+**Lessons from the 2027 practice run (phase 8):**
+- After the run, `ops.v_file_version` shows the re-delivered files as version 2 and the new
+  files as version 1; nothing is overwritten.
+- Missing contract renewals show up only in the contract check below, never as an error.
+- Diesel months are not part of the yearly update: until the December index is published,
+  January quotes carry `DIESEL_PROVISIONAL`.
+
 Steps:
 1. Put the new files into their source folders; run `python scripts\run_pipeline.py`
    (new files become new file versions; nothing old is overwritten).
@@ -188,6 +210,14 @@ Steps:
    UNION ALL SELECT 'toll_rate', count(*) FROM ref.toll_rate WHERE valid_from <= '2027-01-04' AND (valid_to IS NULL OR '2027-01-04' < valid_to)
    UNION ALL SELECT 'contract', count(*) FROM ref.customer_contract WHERE valid_from <= '2027-01-04' AND (valid_to IS NULL OR '2027-01-04' < valid_to);
    ```
+   Customers with a contract today but none for the new year:
+   ```sql
+   SELECT k.customer_no FROM ref.customer_contract AS k
+   WHERE k.valid_from <= '2026-12-31' AND (k.valid_to IS NULL OR '2026-12-31' < k.valid_to)
+     AND NOT EXISTS (SELECT 1 FROM ref.customer_contract AS n WHERE n.customer_no = k.customer_no
+                     AND n.valid_from <= '2027-01-04' AND (n.valid_to IS NULL OR '2027-01-04' < n.valid_to));
+   ```
+   (2027 practice run: 3935, 4800, 5136, 5804 - deliberately not renewed.)
 3. Price test requests with a January pickup (edit `pickup_date` in a copy of
    `pricing_engine\examples\request_4711.json` and `request_guest.json`, plus a part load
    and a full truck): every option must come from a price list (`source TARIFF`) and must
@@ -208,6 +238,17 @@ Steps:
 
 Nothing is shown to a customer with missing data except the contract case: every other
 case waits for a person. The review queue (`entity IN ('QUOTE', 'RFQ')`) shows them.
+
+## Acceptance tests
+| Task | Command |
+|---|---|
+| Run the set (about 40 s with the mutation check) | `pytest -m acceptance` |
+| Report for the case table | `python -m tests.acceptance.runner --report` |
+| After a deliberate rule or price change | rebuild REFERENCE/HAND rows (`python -m tests.acceptance.build_expected --hand`), review the differences, rerun |
+| After reviewing changed BASELINE cases | `python -m tests.acceptance.runner --write-baseline`, update `docs/acceptance/baseline_review.md` |
+
+The clock of the set is fixed (2026-11-02); when the dates of the set run out of the price
+validity, move the clock and the pickup dates together and rebuild the expected answers.
 
 ## Troubleshooting
 

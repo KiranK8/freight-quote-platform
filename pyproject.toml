@@ -23,4 +23,5 @@ pythonpath = ["."]
 addopts = "--strict-markers"
 markers = [
     "db: needs the running PostgreSQL database (docker compose up -d); run with: pytest -m db",
+    "acceptance: acceptance test set of phase 8 (database needed); run with: pytest -m acceptance",
 ]

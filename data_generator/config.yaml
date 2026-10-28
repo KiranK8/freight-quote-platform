@@ -83,6 +83,17 @@ contracts:
 price_versions:
   "2025": {valid_from: 2024-11-01, valid_to: 2026-01-01}
   "2026": {valid_from: 2026-01-01, valid_to: 2027-01-01}
+  "2027": {valid_from: 2027-01-01, valid_to: 2028-01-01}   # yearly price update (phase 8)
+
+# Yearly price update 2027 (phase 8): every 2027 version is derived from its 2026 version
+# with its own random stream, so the 2025/2026 files and the history stay unchanged.
+year_2027:
+  standard_increase: "1.03"                  # standard price list
+  list_increase: {min: "1.02", max: "1.04", step: "0.01"}   # each customer and the group list
+  rates_increase: "1.03"                     # FTL and part load rates
+  surcharge_values: {AVIS: "16.00"}          # all other catalogue values unchanged
+  cost_increase: "1.025"                     # groupage and FTL cost, cost extras (insurance % unchanged)
+  contracts_not_renewed: 4                   # contracts ending 31.12.2026 without renewal (never 4711)
 
 tariffs:
   increase_2026: "1.035"     # 2025 prices = 2026 prices / 1.035
@@ -136,6 +147,7 @@ diesel:
 
 toll:
   anchor_ct_per_km: "34.8"   # over 18 t, 5+ axles, CO2 class 1, Euro VI
+  years: [2026, 2027]        # one PDF per year (toll_rates_<year>.pdf); 2027 values unchanged
 
 costs:
   subcontractors:           # chosen by the first digit of the delivery postcode

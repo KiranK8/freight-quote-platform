@@ -1,10 +1,11 @@
 -- Part load rates: distance band (km_from, km_to] and EUR per loading metre, per price
 -- version (validity from the sheet text).
+-- Re-delivery (decision 92): per validity start the newest file version containing it.
 
 with x as (
     select r.*, e.number_locale, e.logical_key, e.file_version
     from {{ source('bronze', 'extracted_part_load_rate') }} as r
-    join {{ ref('extraction_latest') }} as e using (extraction_id)
+    join {{ ref('extraction_versions') }} as e using (extraction_id)
 ),
 
 typed as (
@@ -27,6 +28,10 @@ typed as (
     from x
 ),
 
+current_periods as (
+    {{ newest_version_per_period('typed', ['valid_from']) }}
+),
+
 checked as (
     select
         t.*,
@@ -36,7 +41,7 @@ checked as (
             "case when t.price_per_ldm is null or t.price_per_ldm <= 0 then 'PRICE_UNREADABLE' end",
         ]) }} as dq_errors,
         array[]::text[] as dq_warnings
-    from typed as t
+    from current_periods as t
 )
 
 select

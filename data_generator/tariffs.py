@@ -1,10 +1,12 @@
-"""Groupage price lists: the standard list (2025 and 2026), 5 customer lists, 1 group list.
+"""Groupage price lists: the standard list (2025, 2026, 2027), 5 customer lists, 1 group list.
 
 Prices per 100 kg fall with the weight and rise with the zone. Up to 100 kg the price is
 per shipment. The standard 2026 price for zone 7, 2001-2500 kg is the anchor (15.80);
 2025 prices are the 2026 prices divided by 1.035. Customer lists are 5-15 % below the
 standard and each uses a different layout. Planted: a bracket gap, overlapping validity
 and a price "auf Anfrage".
+2027 (phase 8, yearly price update): standard list x 1.03, each customer and the group list
+x 1.02-1.04 (own random stream "tariffs-2027"), each as an extra sheet of its workbook.
 """
 
 from __future__ import annotations
@@ -83,7 +85,7 @@ def build_tariffs(cfg: dict[str, Any], contracts: list[Contract]) -> list[Tariff
     increase = D(t["increase_2026"])
     std26 = standard_lines(cfg)
     std25 = scaled(std26, increase, divide=True)
-    (_, from25, to25), (_, from26, to26) = price_versions(cfg)
+    (_, from25, to25), (_, from26, to26) = price_versions(cfg)[:2]
     tariffs = [
         Tariff(
             "STD-2025",
@@ -155,21 +157,85 @@ def build_tariffs(cfg: dict[str, Any], contracts: list[Contract]) -> list[Tariff
                 file,
             )
         )
-    tariffs.append(
-        Tariff(
-            "GRP-RETAIL_PARTNERS-2025",
-            "GROUP",
-            "RETAIL_PARTNERS",
-            "GRP-RETAIL_PARTNERS",
-            "Verbandstarif Handelspartner",
-            Y2025,
-            Y2027,
-            minimum,
-            scaled(std26, D(t["group_factor"])),
-            GROUP_FILE,
-        )
+    group = Tariff(
+        "GRP-RETAIL_PARTNERS-2025",
+        "GROUP",
+        "RETAIL_PARTNERS",
+        "GRP-RETAIL_PARTNERS",
+        "Verbandstarif Handelspartner",
+        Y2025,
+        Y2027,
+        minimum,
+        scaled(std26, D(t["group_factor"])),
+        GROUP_FILE,
     )
+    tariffs.append(group)
+    tariffs += tariffs_2027(cfg, tariffs, std26, kt_customers)
     return tariffs
+
+
+def tariffs_2027(
+    cfg: dict[str, Any], tariffs: list[Tariff], std26: list[TariffLine], kt_customers: list[str]
+) -> list[Tariff]:
+    """2027 versions derived from the versions valid on 31.12.2026."""
+    versions = [v for v in price_versions(cfg) if v[0] == "2027"]
+    if not versions:
+        return []
+    _, start, end = versions[0]
+    y = cfg["year_2027"]
+    rng = py_rng(cfg["seed"], "tariffs-2027")
+    low, high = D(y["list_increase"]["min"]), D(y["list_increase"]["max"])
+    step = D(y["list_increase"]["step"])
+    choices = [low + step * k for k in range(int((high - low) / step) + 1)]
+    last_day = date(start.year - 1, 12, 31)
+    out = [
+        Tariff(
+            "STD-2027",
+            "STANDARD",
+            "",
+            "STD",
+            "Haustarif Stückgut 2027",
+            start,
+            end,
+            D(cfg["tariffs"]["minimum_charge"]),
+            scaled(std26, D(y["standard_increase"])),
+            STANDARD_FILE,
+        )
+    ]
+    for no in [*kt_customers, "RETAIL_PARTNERS"]:
+        current = [
+            x for x in tariffs if x.owner_ref == no and x.valid_from <= last_day < x.valid_to
+        ][0]
+        factor = rng.choice(choices)
+        # cells "auf Anfrage" in 2026 get a price in 2027 (from the standard list ratio)
+        base = [
+            ln
+            if ln.price is not None
+            else TariffLine(
+                ln.zone,
+                ln.kg_from,
+                ln.kg_to,
+                ln.unit,
+                next(s.price for s in std26 if (s.zone, s.kg_from) == (ln.zone, ln.kg_from)),
+            )
+            for ln in current.lines
+        ]
+        tid = current.tariff_ref + "-2027"
+        out.append(
+            Tariff(
+                tid,
+                current.owner,
+                current.owner_ref,
+                current.tariff_ref,
+                current.name,
+                start,
+                end,
+                current.minimum_charge,
+                scaled(base, factor),
+                current.file,
+            )
+        )
+    return out
 
 
 # --- rendering -----------------------------------------------------------------------------------
@@ -269,9 +335,14 @@ def render_group(cfg, tariffs: list[Tariff], company: dict) -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.title = "Verbandstarif"
-    t = [t for t in tariffs if t.owner == "GROUP"][0]
+    groups = sorted((t for t in tariffs if t.owner == "GROUP"), key=lambda t: t.valid_from)
+    t = groups[0]
     _standard_sheet(ws, t, company, bold, _validity_text(t))
     ws["A3"] = "Für Mitglieder der Einkaufsgruppe Handelspartner (Kundengruppe RETAIL_PARTNERS)"
+    for later in groups[1:]:  # yearly versions as extra sheets (2027, phase 8)
+        ws = wb.create_sheet(f"Verbandstarif {version_year(later.valid_to)}")
+        _standard_sheet(ws, later, company, bold, _validity_text(later))
+        ws["A3"] = "Für Mitglieder der Einkaufsgruppe Handelspartner (Kundengruppe RETAIL_PARTNERS)"
     return xlsx_bytes(wb, fixed_datetime(cfg), company["name"])
 
 
@@ -283,8 +354,10 @@ def render_customer(
     company: dict,
     customer_name: str,
     out: Output,
+    later: list[Tariff] | None = None,
 ) -> bytes:
-    """One customer price list in its own layout (L1-L5)."""
+    """One customer price list in its own layout (L1-L5); later versions (2027) are extra
+    sheets in the standard layout."""
     bold = Font(bold=True)
     wb = Workbook()
     ws = wb.active
@@ -398,6 +471,10 @@ def render_customer(
         last_day = date(versions[-1].valid_to.year - 1, 12, 31)
         ws["A5"] = f"gültig vom {de_date(versions[0].valid_from)} bis {de_date(last_day)}"
         _footnotes(ws, row, t.minimum_charge)
+    for v in later or []:
+        ws = wb.create_sheet(f"KT-{no} {version_year(v.valid_to)}")
+        _standard_sheet(ws, v, company, bold, _validity_text(v))
+        ws["A4"] = f"{v.name} {version_year(v.valid_to)} für {customer_name}"
     return xlsx_bytes(wb, fixed_datetime(cfg), company["name"])
 
 
@@ -414,7 +491,11 @@ def render_tariffs(
     layouts = layout_of(kt)
     for no in kt:
         versions = sorted([t for t in tariffs if t.owner_ref == no], key=lambda t: t.valid_from)
-        data = render_customer(cfg, no, layouts[no], versions, company, customer_names[no], out)
+        layout_versions = [v for v in versions if not v.tariff_id.endswith("-2027")]
+        later = [v for v in versions if v.tariff_id.endswith("-2027")]
+        data = render_customer(
+            cfg, no, layouts[no], layout_versions, company, customer_names[no], out, later
+        )
         out.add(versions[0].file, data)
     out.add(GROUP_FILE, render_group(cfg, tariffs, company))
     return out

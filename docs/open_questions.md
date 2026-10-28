@@ -111,6 +111,18 @@ consistent; each needs confirmation before phase 7 relies on it.
 | Part load cost `PART_LOAD_COST_FACTOR` | 1.15 | Real purchase price for part loads? | Operations |
 | Size limits `MAX_*` | 1,360 x 245 x 270 cm, 10,000 kg per package | Largest package we accept online? | Operations |
 
+## Contract and acceptance tests (phase 8)
+
+| Item | Current value | Question | Who |
+|---|---|---|---|
+| **Margin of customer 2250's own list** (case REQ-0004, after decision 90) | the worked-example shipment on KT-2250 (14 % below standard, toll included in the contract) has 10.5 % margin, below the 12 % floor; the history check is now WITHIN | Are KT-2250's prices and toll terms intended on long lanes, or should the list be raised? The quote correctly waits for approval | Sales, pricing |
+| History for 751-1,000 kg (after decision 91) | only 3 lanes have 5 or more shipments in this band; most such quotes get `NO_HISTORY` (no review reason) | Accept, or lower `min_shipments` for this band? | Pricing |
+| Withdrawing a whole price period (decision 92) | a period missing from a newer file stays from the older version | Is a database correction enough, or should a file be able to say "period withdrawn"? | Pricing, operations |
+| `PICKUP_LEAD_WORKING_DAYS`, `PICKUP_MAX_DAYS_AHEAD` | 1 working day, 90 days | Earliest and latest pickup accepted online? | Operations, management |
+| Default height of a pallet without height | the packaging's maximum height (220 cm for EUP) | Conservative default (higher volume weight) or ask the customer? | Pricing |
+| BASELINE values of the acceptance set | 12 values in 6 cases (`docs/acceptance/baseline_review.md`) | Please review and approve | Owner |
+| Delivery date / deadline | stored with the request, not used for the price | Should a deadline shorter than the transit days change the service level? | Operations |
+
 ## Decided (kept for reference)
 
 | Item | Decision | Date |
@@ -118,7 +130,9 @@ consistent; each needs confirmation before phase 7 relies on it.
 | Pricing engine rules | minimum after discount (72), full-truck toll from the toll table (73), own/group list before the contract (74), gross amount for the auto-quote limit, validity capped at pickup, old version WITHDRAWN, inactive customers priced with a warning, holidays of the pickup state, no zero toll line, guests compared before discount | 2026-10-27 |
 | Requests with input errors | stored: bronze + `quote.rfq` REJECTED_INPUT with error codes (decision 82) | 2026-10-27 |
 | Review rule for postcode locations | `review_required` always, PLZ2 centre always, PLZ3 centre only within `REVIEW_ZONE_EDGE_KM` of a zone edge (decision 78) | 2026-10-27 |
-| Price history for all customers | compared before discount with list-equivalent prices (decision 77) | 2026-10-27 |
+| Price history for all customers | compared in standard-list terms: base before discount x standard price / price of the list used (decision 90, replaces 77 for scope ALL) | 2026-10-28 |
+| Groupage history bands | from 500 kg the price brackets 500-750, 750-1000, ... 2500-3000 (decision 91, rule `HIST_2026B`) | 2026-10-28 |
+| Re-delivered price files | a newer version replaces only the validity periods it contains (decision 92) | 2026-10-28 |
 | Customer names with typing errors | matched automatically by the TYPO rule (Damerau-Levenshtein, decision 61) instead of 26 manual decisions | 2026-10-27 |
 | Price history measure for FTL | net base freight per road km (decision 63) | 2026-10-27 |
 | Charge aliases of the old system | HB, HB Abholung, PT, FTG, FZT and others added to `charge_alias` (decision 60) | 2026-10-27 |

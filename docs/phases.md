@@ -98,6 +98,15 @@ updated documentation, including study notes in `docs/learning/`.
 - **Deliverables:** hand-checked reference cases in `ground_truth/` and a test that
   compares engine results against them.
 - **Done when:** all reference cases match to the cent.
+- **Status:** done. (A) 2027 reference data through the generator (yearly price update
+  practised: 41 files loaded, 10 as version 2; 4 customers without 2027 contract); (B) the
+  request/response contract `common/contracts` with JSON Schemas and `docs/api_contract.md`;
+  (C) acceptance set: 32 cases, 16 invalid requests, 4 flows, expected answers REFERENCE /
+  HAND / BASELINE, runner with EngineDriver (HttpDriver for phase 9), mutation check
+  (5 of 5 caught); decisions 83-89. Review 2026-10-28: history of all customers in
+  standard-list terms (decision 90), groupage history bands = price brackets from 500 kg
+  (rule `HIST_2026B`, decision 91), re-delivered files replace only the periods they
+  contain (decision 92, 9 dbt scenario tests).
 
 ## Phase 9: Quote API
 - **Goal:** prices available over HTTP.

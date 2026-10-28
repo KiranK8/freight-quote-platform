@@ -6,6 +6,8 @@ import re
 import subprocess
 import sys
 from collections import Counter
+from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -59,28 +61,29 @@ def test_manifest_records_seed_and_reference_date():
 
 def test_file_counts(raw):
     folders = Counter(p.split("/")[0] for p in raw)
-    assert len(raw) == 91
+    # 91 files of phase 5 + 30 renewed 2027 contracts + the 2027 toll table (phase 8)
+    assert len(raw) == 122
     assert folders == {
         "customers": 2,
-        "contracts": 40,
+        "contracts": 70,
         "tariffs": 7,
         "rates": 1,
         "surcharges": 1,
         "diesel": 2,
-        "toll": 1,
+        "toll": 2,
         "costs": 1,
         "shipments": 24,
         "invoices": 12,
     }
     contracts = [p for p in raw if p.startswith("contracts/")]
-    assert Counter(p.rsplit(".", 1)[1] for p in contracts) == {"docx": 36, "pdf": 4}
+    assert Counter(p.rsplit(".", 1)[1] for p in contracts) == {"docx": 66, "pdf": 4}
     shipments = [p for p in raw if p.startswith("shipments/")]
     assert Counter(p.rsplit(".", 1)[1] for p in shipments) == {"txt": 6, "csv": 18}
 
 
 def test_record_counts(world, gt):
     assert len(world.customers) == len(gt["customers.csv"]) == 40
-    assert len(world.contracts) == len(gt["contracts.csv"]) == 40
+    assert len(world.contracts) == len(gt["contracts.csv"]) == 70  # 40 + 30 renewals 2027
     assert sum(c.in_erp for c in world.customers) == 36
     assert sum(c.in_legacy for c in world.customers) == 30
     assert sum(c.in_legacy and not c.in_erp for c in world.customers) == 4
@@ -187,3 +190,41 @@ def test_output_paths_stay_in_the_two_generator_folders(files):
     assert all(p.startswith(("data/raw/synthetic/", "data/ground_truth/")) for p in files), (
         "generator must never write elsewhere (for example data/raw/geonames)"
     )
+
+
+def test_yearly_update_2027(world, gt):
+    """Phase 8: 2027 versions derived from 2026 as configured (year_2027)."""
+    y27 = date(2027, 1, 1)
+    renewals = [c for c in world.contracts if c.valid_from == y27]
+    ending = {c.customer_no for c in world.contracts if c.valid_to == y27}
+    assert len(renewals) == 30 and len(ending - {c.customer_no for c in renewals}) == 4
+    assert all(c.valid_to == date(2028, 1, 1) and c.file.endswith("_2027.docx") for c in renewals)
+    example = [c for c in renewals if c.customer_no == "4711"][0]
+    assert example.discount_pct == 8
+    std = {t.tariff_id: t for t in world.tariffs if t.owner == "STANDARD"}
+    anchor = {
+        k: next(ln.price for ln in t.lines if (ln.zone, ln.kg_from) == (7, 2000))
+        for k, t in std.items()
+    }
+    assert (anchor["STD-2026"], anchor["STD-2027"]) == (Decimal("15.80"), Decimal("16.27"))
+    for t in world.tariffs:
+        if t.tariff_id.endswith("-2027") and t.owner != "STANDARD":
+            before = [x for x in world.tariffs if x.owner_ref == t.owner_ref and x.valid_to == y27][
+                0
+            ]
+            ratios = {
+                ln.price / b.price for ln, b in zip(t.lines, before.lines, strict=True) if b.price
+            }
+            assert all(Decimal("1.015") < r < Decimal("1.045") for r in ratios), t.tariff_id
+            assert all(ln.price is not None for ln in t.lines)
+    avis = {r.valid_from: r.value for r in world.book.surcharges if r.code == "AVIS"}
+    assert avis[y27] == Decimal("16.00") and avis[date(2026, 1, 1)] == Decimal("15.00")
+    cost = {
+        (c.valid_from, c.sub_id): c.cost
+        for c in world.book.cost_lines
+        if (c.zone, c.kg_from) == (7, 2000)
+    }
+    assert cost[(y27, "SUB1")] == Decimal("12.20")  # 11.90 x 1.025
+    tolls = {r["valid_from"] for r in world.toll_rows}
+    assert tolls == {"2026-01-01", "2027-01-01"}
+    assert len(gt["toll_rates.csv"]) == 50

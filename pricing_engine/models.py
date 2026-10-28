@@ -150,6 +150,9 @@ class QuoteRequest(_Model):
     dedicated_truck: bool = False
     temperature_controlled: bool = False
     notes: str | None = None
+    # phase 8 (request contract): stored with the request, not used for the price
+    pickup_window: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}-\d{2}:\d{2}$")
+    delivery_date: date | None = None
 
     @model_validator(mode="after")
     def _who_and_insurance(self) -> QuoteRequest:
@@ -237,7 +240,7 @@ class HistoryResult(_Model):
 
     verdict: HistoryVerdict
     scope: Literal["CUSTOMER", "ALL"] | None = None
-    compared: Literal["NET_BASE", "LIST_BASE"] | None = None
+    compared: Literal["NET_BASE", "STANDARD_EQUIVALENT"] | None = None
     band_code: str | None = None
     measure: str | None = None
     value: Decimal | None = None  # unrounded

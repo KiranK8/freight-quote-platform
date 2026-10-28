@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "request_id": "00000000-0000-4000-8000-000000000010",
+  "pickup": {
+    "plz": "20457",
+    "city": "Hamburg",
+    "date": "2026-11-10"
+  },
+  "delivery": {
+    "plz": "80331",
+    "city": "München"
+  },
+  "service_levels": [
+    "STANDARD"
+  ],
+  "extras": {},
+  "lines": [
+    {
+      "quantity": 2,
+      "packaging": "EUP",
+      "description": "ohne Maße",
+      "total_weight_kg": 800
+    },
+    {
+      "quantity": 3,
+      "packaging": "HALF_PAL",
+      "description": "ohne Maße",
+      "weight_per_unit_kg": 100
+    }
+  ],
+  "insurance_requested": false,
+  "terms_accepted": true
+}

@@ -1,4 +1,4 @@
-"""Full truck load (FTL) and part load rates, versions 2025 and 2026.
+"""Full truck load (FTL) and part load rates, versions 2025, 2026 and 2027.
 
 FTL: price per km by vehicle and distance band, with a minimum price. Part load: price per
 loading metre by distance band. 2025 = 2026 / 1.035.
@@ -6,6 +6,7 @@ loading metre by distance band. 2025 = 2026 / 1.035.
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 from openpyxl import Workbook
@@ -25,15 +26,19 @@ from data_generator.model import FtlRate, PartLoadRate
 FILE = "rates/ftl_part_load.xlsx"
 
 
-def _factor(cfg: dict[str, Any], label: str):
-    return D(1) if label == "2026" else D(cfg["tariffs"]["increase_2026"])
+def _scale(cfg: dict[str, Any], label: str, value: str) -> Decimal:
+    """2026 as configured; 2025 = 2026 / increase_2026; 2027 = 2026 x rates_increase."""
+    if label == "2025":
+        return money(D(value) / D(cfg["tariffs"]["increase_2026"]))
+    if label == "2027":
+        return money(D(value) * D(cfg["year_2027"]["rates_increase"]))
+    return money(D(value))
 
 
 def build_rates(cfg: dict[str, Any]) -> tuple[list[FtlRate], list[PartLoadRate]]:
     f = cfg["ftl"]
     ftl, part = [], []
     for label, start, end in price_versions(cfg):
-        div = _factor(cfg, label)
         for v in f["vehicles"]:
             for (km_from, km_to), per_km in zip(f["km_bands"], v["per_km"], strict=True):
                 ftl.append(
@@ -43,12 +48,12 @@ def build_rates(cfg: dict[str, Any]) -> tuple[list[FtlRate], list[PartLoadRate]]
                         v["code"],
                         km_from,
                         km_to,
-                        money(D(per_km) / div),
-                        money(D(v["min_price"]) / div),
+                        _scale(cfg, label, per_km),
+                        _scale(cfg, label, v["min_price"]),
                     )
                 )
         for (km_from, km_to), per_ldm in zip(f["km_bands"], f["part_load_per_ldm"], strict=True):
-            part.append(PartLoadRate(start, end, km_from, km_to, money(D(per_ldm) / div)))
+            part.append(PartLoadRate(start, end, km_from, km_to, _scale(cfg, label, per_ldm)))
     return ftl, part
 
 

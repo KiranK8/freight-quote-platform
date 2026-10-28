@@ -273,6 +273,43 @@ def test_letter_swaps_are_matched_by_the_typo_rule_not_by_hand(admin_db):
     )
 
 
+# --- price history bands and re-delivered price lists ------------------------------------------
+
+
+def test_groupage_history_bands_from_500_kg_are_the_price_brackets(admin_db):
+    # decision 91: from 500 kg upward one band = one bracket of the standard list
+    bands = admin_db.execute(
+        "SELECT b.from_value, b.to_value FROM ref.history_weight_band AS b "
+        "JOIN ref.history_rule AS r USING (rule_id) "
+        "WHERE b.service_type = 'GROUPAGE' AND b.from_value >= 500 "
+        "AND r.valid_from <= current_date AND (r.valid_to IS NULL OR current_date < r.valid_to) "
+        "ORDER BY 1"
+    ).fetchall()
+    brackets = admin_db.execute(
+        "SELECT DISTINCT l.kg_from, l.kg_to FROM ref.tariff_line AS l "
+        "JOIN ref.tariff AS t USING (tariff_id) "
+        "WHERE t.tariff_ref = 'STD' AND t.valid_from <= current_date AND current_date < t.valid_to "
+        "AND l.kg_from >= 500 ORDER BY 1"
+    ).fetchall()
+    assert [(int(f), int(t)) for f, t in bands] == [(f, t) for f, t in brackets]
+    assert [(int(f), int(t)) for f, t in bands][:2] == [(500, 750), (750, 1000)]
+
+
+def test_every_price_list_period_of_any_file_version_is_in_silver(admin_db):
+    # decision 92: a newer version replaces only the periods it contains
+    def periods(sql: str) -> set:
+        return set(admin_db.execute(sql).fetchall())
+
+    received = periods(
+        "SELECT DISTINCT e.logical_key, to_date(substring(x.validity_text from "
+        "'(\\d{2}\\.\\d{2}\\.\\d{4})'), 'DD.MM.YYYY') "
+        "FROM bronze.extracted_tariff AS x "
+        "JOIN silver.extraction_versions AS e USING (extraction_id)"
+    )
+    in_silver = periods("SELECT DISTINCT logical_key, stated_from FROM silver.tariff")
+    assert received and received == in_silver
+
+
 # --- grants -------------------------------------------------------------------------------------
 
 

@@ -2,8 +2,10 @@
 
 34 customers have a contract; 6 of them (including 4711) have a 2025 contract and a
 renewed 2026 contract. The wording varies on purpose (validity, discount, diesel and toll
-clauses). Planted: a typo in one customer number, one validity given only as
-"für das Jahr 2026", one discount that is only stated in a table.
+clauses). 2027 (phase 8): renewals with unchanged terms as new files, except a few
+customers left without a 2027 contract on purpose. Planted: a typo in one customer
+number, one validity given only as "für das Jahr 2026", one discount that is only stated
+in a table.
 """
 
 from __future__ import annotations
@@ -177,7 +179,35 @@ def build_contracts(cfg: dict[str, Any], customers: list[Customer]) -> list[Cont
                 }
             )
         )
-    return final
+    return final + renewals_2027(cfg, final)
+
+
+def renewals_2027(cfg: dict[str, Any], contracts: list[Contract]) -> list[Contract]:
+    """Yearly price update (phase 8): contracts ending 31.12.2026 renewed for 2027 with the
+    same terms, as new Word files; a few customers deliberately get no renewal (never 4711).
+    Own random stream, appended after all other contracts, so earlier files stay unchanged."""
+    if "year_2027" not in cfg:
+        return []
+    rng = py_rng(cfg["seed"], "contracts-2027")
+    ending = sorted((c for c in contracts if c.valid_to == Y2027), key=lambda c: c.customer_no)
+    pool = [c.customer_no for c in ending if c.customer_no != cfg["example"]["customer_no"]]
+    skipped = set(rng.sample(pool, cfg["year_2027"]["contracts_not_renewed"]))
+    y2028 = date(2028, 1, 1)
+    return [
+        Contract(
+            **{
+                **c.__dict__,
+                "contract_id": f"RV-2027-{c.customer_no}",
+                "valid_from": Y2027,
+                "valid_to": y2028,
+                "file": f"contracts/contract_{c.customer_no}_2027.docx",
+                "file_format": "docx",
+                "variant": "NORMAL",
+            }
+        )
+        for c in ending
+        if c.customer_no not in skipped
+    ]
 
 
 # --- text --------------------------------------------------------------------------------------

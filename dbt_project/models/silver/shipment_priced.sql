@@ -1,9 +1,12 @@
 -- Counted shipments with the price measures the history needs and three price checks:
 --   net base freight = base freight - discount
 --   measure: net base per 100 kg chargeable (GROUPAGE, PART_LOAD) or per road km (FTL)
---   list measure (phase 7): the same per list-equivalent price, i.e. net base / (1 - the
---     shipment's discount share) = base freight before discount; the price history of all
---     customers (scope ALL) compares a new price before discount with it
+--   list measure (decision 90): the standard-list equivalent per 100 kg / per km, i.e.
+--     net base / (1 - the shipment's discount share) = base freight before discount, x
+--     standard list price / price of the list actually used, for the shipment's zone and
+--     weight bracket on its ship date (factor 1 for part loads, full trucks and shipments
+--     on the standard list; no value when either list has no price); the price history of
+--     all customers (scope ALL) compares a new price's standard equivalent with it
 --   road km and zone recalculated from the postcodes (phase 4 rules); zone compared with
 --     the zone in the file (ZONE_MISMATCH)
 --   list price: the price list valid on the ship date (the customer's contract names it,
@@ -102,7 +105,12 @@ list_price as (
                 where f.dq_status <> 'ERROR' and f.vehicle = '40t'
                   and f.valid_from <= s.ship_date and s.ship_date < f.valid_to
                   and z.road_km > f.km_from and (f.km_to is null or z.road_km <= f.km_to))
-        end as list_base_freight
+        end as list_base_freight,
+        case
+            when s.service_type <> 'GROUPAGE' or k.tariff_ref = 'STD' then 1::numeric
+            when l.price > 0 and ls.price is not null and l.unit = ls.unit
+                then ls.price / l.price
+        end as standard_factor
     from s
     join contracted as k using (shipment_no)
     left join zoned as z using (shipment_no)
@@ -112,6 +120,12 @@ list_price as (
     left join {{ ref('tariff_line') }} as l
         on l.tariff_id = t.tariff_id and l.zone = s.zone and l.dq_status <> 'ERROR'
        and s.chargeable_kg > l.kg_from and s.chargeable_kg <= l.kg_to
+    left join {{ ref('tariff') }} as ts
+        on s.service_type = 'GROUPAGE' and ts.tariff_ref = 'STD' and ts.dq_status <> 'ERROR'
+       and ts.valid_from <= s.ship_date and s.ship_date < ts.valid_to
+    left join {{ ref('tariff_line') }} as ls
+        on ls.tariff_id = ts.tariff_id and ls.zone = s.zone and ls.dq_status <> 'ERROR'
+       and s.chargeable_kg > ls.kg_from and s.chargeable_kg <= ls.kg_to
 ),
 
 bands as (
@@ -142,6 +156,7 @@ measured as (
         lp.tariff_ref,
         lp.tariff_id,
         lp.list_base_freight,
+        lp.standard_factor,
         case when lp.list_base_freight > 0
              then round((s.base_freight - lp.list_base_freight) / lp.list_base_freight * 100, 2)
         end as list_deviation_pct,
@@ -153,9 +168,9 @@ measured as (
         end as measure_value,
         case
             when s.service_type in ('GROUPAGE', 'PART_LOAD') and s.chargeable_kg > 0
-                then round(s.base_freight * 100 / s.chargeable_kg, 2)
+                then round(s.base_freight * lp.standard_factor * 100 / s.chargeable_kg, 2)
             when s.service_type = 'FTL' and z.road_km > 0
-                then round(s.base_freight / z.road_km, 2)
+                then round(s.base_freight * lp.standard_factor / z.road_km, 2)
         end as list_measure_value,
         case when s.service_type = 'FTL' then 'NET_BASE_PER_KM' else 'NET_BASE_PER_100KG' end
             as measure,
@@ -208,6 +223,7 @@ select
     tariff_id,
     base_freight,
     list_base_freight,
+    standard_factor,
     list_deviation_pct,
     abs(list_deviation_pct) > {{ var('list_price_tolerance_pct') }} as is_list_price_outlier,
     discount,

@@ -63,7 +63,7 @@ Details: [docs/architecture.md](docs/architecture.md)
 | 5 | Synthetic data (source files with planted issues, ground truth) | ✅ done |
 | 6 | Ingestion and dbt (load, extract, clean, publish, reconcile; data quality, review queue) | ✅ done |
 | 7 | Pricing engine (16 steps, decision rules, calculation trace, quote storage) | ✅ done |
-| 8 | Test requests (ground truth) | planned |
+| 8 | 2027 data, API contract, acceptance test set | ✅ done |
 | 9 | Quote API | planned |
 | 10 | Website | planned |
 | 11 | Login, downloads, security | planned |
@@ -291,6 +291,24 @@ history: [docs/reports/phase-07-crosscheck.md](docs/reports/phase-07-crosscheck.
 | Price and save it | `python -m pricing_engine.cli price <file> --save` |
 | Explain a saved quote | `python -m pricing_engine.cli explain Q-2026-000088` |
 | Re-price the history and compare | `python scripts\crosscheck_pricing.py` |
+
+## API contract and acceptance tests
+The agreement between website and API is in `common/contracts/` (schema version 1.0):
+request body, login context, customer answer, analyst view, error answer, with JSON Schemas
+in [docs/contracts/](docs/contracts/) and examples in [docs/api_contract.md](docs/api_contract.md).
+The acceptance set (`tests/acceptance/`) plays 32 requests, 16 invalid requests and 4 flows
+exactly as the website will send them; plan and coverage:
+[docs/acceptance/test_plan.md](docs/acceptance/test_plan.md), last result:
+[docs/reports/phase-08-acceptance.md](docs/reports/phase-08-acceptance.md).
+
+| Task | Command |
+|---|---|
+| Run the acceptance set | `pytest -m acceptance` |
+| Run it with a report | `python -m tests.acceptance.runner --report` |
+| Mutation check | `python -m tests.acceptance.mutations --report` |
+| Rebuild the expected answers (REFERENCE, HAND) | `python -m tests.acceptance.build_expected --hand` |
+| Rebuild the hand-check workbook | `python -m tests.acceptance.build_hand_checks` |
+| Export the JSON Schemas | `python -m common.contracts.export` |
 
 ## Data sources and attribution
 Postcode data © GeoNames (https://www.geonames.org), licensed under CC BY 4.0

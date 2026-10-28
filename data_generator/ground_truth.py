@@ -12,7 +12,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import TYPE_CHECKING, Any
 
 from data_generator.common import D, Output, csv_bytes, money
-from data_generator.pricing_reference import PriceResult, Request, price
+from data_generator.pricing_reference import PriceResult, Request, price, standard_factor
 from data_generator.reference import MemoryGeoRepository
 from pricing_engine.geo import zone_for
 
@@ -74,12 +74,18 @@ def history_measure(s: Shipment) -> tuple[str, Decimal]:
     return "NET_BASE_PER_100KG", s.result.net_per_100kg
 
 
-def history_list_measure(s: Shipment) -> Decimal:
-    """The same measure before discount (list-equivalent price: net base / (1 - discount
-    share) = base freight), used by the price check against all customers (phase 7)."""
+def history_list_measure(world: World, s: Shipment) -> Decimal | None:
+    """The standard-list equivalent of the measure (decision 90): net base / (1 - discount
+    share) = base freight, x standard list price / price of the list used for the
+    shipment's zone and bracket on its date; used by the price check against all customers.
+    None when either list has no price (left out of the list percentiles)."""
+    kg = s.result.chargeable_kg
+    factor = standard_factor(world.book, s.result.tariff_id, s.ship_date, s.zone, kg)
+    if factor is None:
+        return None
     if s.service_type == "FTL":
-        return money(s.result.base_freight / s.road_km)
-    return money(s.result.base_freight / (Decimal(s.result.chargeable_kg) / 100))
+        return money(s.result.base_freight * factor / s.road_km)
+    return money(s.result.base_freight * factor * 100 / kg)
 
 
 def lane_history(world: World) -> list[list[Any]]:
@@ -89,8 +95,8 @@ def lane_history(world: World) -> list[list[Any]]:
     ALL), lane and history band; in groups with at least outlier_min_lane_n shipments,
     values more than outlier_mad_factor x MAD AND more than outlier_min_deviation_pct
     percent from the group median are excluded (decision 71); percentiles of the rest,
-    published with at least min_shipments. The list-equivalent percentiles (before
-    discount, phase 7) use the same shipments."""
+    published with at least min_shipments. The percentiles of standard-list equivalents
+    (decision 90) use the same shipments."""
     start, end = history_window(world)
     hist = world.ref.history
     mad_factor = Decimal(str(world.cfg["history"].get("outlier_mad_factor", 3)))
@@ -107,7 +113,7 @@ def lane_history(world: World) -> list[list[Any]]:
         if band is None:
             continue
         measure, value = history_measure(s)
-        list_value = history_list_measure(s)
+        list_value = history_list_measure(world, s)
         key = (s.from_plz[:2], s.to_plz[:2], s.service_type, band)
         for scope_key in (("CUSTOMER", s.customer_no, *key), ("ALL", "", *key)):
             groups.setdefault(scope_key, []).append((value, list_value))
@@ -128,9 +134,14 @@ def lane_history(world: World) -> list[list[Any]]:
                 )
             ]
         values = [v for v, _ in pairs]
-        list_values = [lv for _, lv in pairs]
+        list_values = [lv for _, lv in pairs if lv is not None]
         if len(values) < hist["min_shipments"]:
             continue
+        list_band = (
+            [round2(percentile_cont(list_values, p)) for p in (low, Decimal("0.5"), high)]
+            if list_values
+            else ["", "", ""]
+        )
         rows.append(
             [
                 *key,
@@ -141,9 +152,7 @@ def lane_history(world: World) -> list[list[Any]]:
                 start,
                 end,
                 measures[key],
-                round2(percentile_cont(list_values, low)),
-                round2(percentile_cont(list_values, Decimal("0.5"))),
-                round2(percentile_cont(list_values, high)),
+                *list_band,
             ]
         )
     return rows

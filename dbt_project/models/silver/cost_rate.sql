@@ -3,17 +3,19 @@
 --   FTL:      per vehicle and distance band (from, to], EUR per road km
 -- Validity: the cost sheet text "gültig vom A bis B" (groupage) or the columns
 -- "gültig ab" / "gültig bis" (FTL; end day included -> + 1 day).
+-- Re-delivery (decision 92): per kind and validity start the newest file version
+-- containing it.
 
 with grid as (
     select r.*, e.number_locale, e.logical_key, e.file_version
     from {{ source('bronze', 'extracted_cost_rate') }} as r
-    join {{ ref('extraction_latest') }} as e using (extraction_id)
+    join {{ ref('extraction_versions') }} as e using (extraction_id)
 ),
 
 ftl as (
     select r.*, e.number_locale, e.logical_key, e.file_version
     from {{ source('bronze', 'extracted_ftl_cost') }} as r
-    join {{ ref('extraction_latest') }} as e using (extraction_id)
+    join {{ ref('extraction_versions') }} as e using (extraction_id)
 ),
 
 groupage_typed as (
@@ -63,6 +65,10 @@ combined as (
     select * from ftl_typed
 ),
 
+current_periods as (
+    {{ newest_version_per_period('combined', ['service_type', 'valid_from']) }}
+),
+
 checked as (
     select
         c.*,
@@ -74,7 +80,7 @@ checked as (
             "case when c.service_type = 'FTL' and c.km_from is null then 'KM_BAND_UNREADABLE' end",
         ]) }} as dq_errors,
         array[]::text[] as dq_warnings
-    from combined as c
+    from current_periods as c
 )
 
 select

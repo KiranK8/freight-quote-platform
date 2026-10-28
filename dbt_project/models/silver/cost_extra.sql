@@ -2,20 +2,31 @@
 -- names only a year; the year means the cost version of the same file that starts in that
 -- year, else the one that ends in that year (the groupage cost sheets give the exact
 -- validity, e.g. "Jahr 2024" -> 2024-11-01 to 2026-01-01; decision 65). A tail lift cost
--- "je Stopp" applies to pickup and delivery.
+-- "je Stopp" applies to pickup and delivery. Re-delivery (decision 92): the cost versions
+-- of every file version are read from bronze (a superseded version still knows its
+-- periods), then per validity start the newest file version containing it wins.
 
 with x as (
     select r.*, e.number_locale, e.logical_key, e.file_version
     from {{ source('bronze', 'extracted_cost_extra') }} as r
-    join {{ ref('extraction_latest') }} as e using (extraction_id)
+    join {{ ref('extraction_versions') }} as e using (extraction_id)
+),
+
+cost_versions as (
+    select distinct
+        r.load_id,
+        {{ validity_from('r.validity_text') }} as valid_from,
+        {{ validity_to('r.validity_text') }} as valid_to
+    from {{ source('bronze', 'extracted_cost_rate') }} as r
+    join {{ ref('extraction_versions') }} as e using (extraction_id)
 ),
 
 versions as (
-    select distinct load_id, valid_from, valid_to,
+    select load_id, valid_from, valid_to,
            extract(year from valid_from)::int as start_year,
            extract(year from valid_to - 1)::int as end_year
-    from {{ ref('cost_rate') }}
-    where service_type = 'GROUPAGE' and valid_from is not null
+    from cost_versions
+    where valid_from is not null
 ),
 
 typed as (
@@ -44,6 +55,10 @@ expanded as (
                            then array['TAIL_LIFT_PICKUP', 'TAIL_LIFT_DELIVERY']
                            else array[t.base_code] end) as charge_code
     ) as c
+),
+
+current_periods as (
+    {{ newest_version_per_period('expanded', ['valid_from']) }}
 )
 
 select
@@ -81,4 +96,4 @@ select
         "case when value is null then 'VALUE_UNREADABLE' end",
         "case when valid_from is null then 'VERSION_YEAR_UNKNOWN' end",
     ]) }} as dq_reasons
-from expanded
+from current_periods

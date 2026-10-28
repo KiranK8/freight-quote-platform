@@ -33,18 +33,18 @@ SHA-256, size and row count of every file.
 
 ## Output
 
-Source files in `data/raw/synthetic/` (91 files, about 3.4 MB), ground truth in
-`data/ground_truth/` (20 files, about 2.6 MB). Both folders are git-ignored.
+Source files in `data/raw/synthetic/` (122 files: 91 of phase 5 + 31 of the 2027 update),
+ground truth in `data/ground_truth/` (20 files). Both folders are git-ignored.
 
 | Source | Files | Format | Description |
 |---|---|---|---|
 | customers | `customers/customers_erp.csv`, `customers/customers_legacy.txt` | CSV UTF-8 `;` / fixed width cp1252 | 40 customers: 36 in the new ERP export, 30 in the old system (4 only there) — [details](sources/customers.md) |
-| contracts | `contracts/contract_<no>_<year>.docx` (36), `.pdf` (4) | Word, text PDF | 40 framework agreements of 34 customers — [details](sources/contracts.md) |
+| contracts | `contracts/contract_<no>_<year>.docx` (66), `.pdf` (4) | Word, text PDF | 40 framework agreements of 34 customers + 30 renewals for 2027 — [details](sources/contracts.md) |
 | tariffs | `tariffs/standard_groupage.xlsx`, `customer_<no>.xlsx` (5), `group_retail_partners.xlsx` | Excel | groupage price lists — [details](sources/tariffs.md) |
 | rates | `rates/ftl_part_load.xlsx` | Excel | FTL per km, part load per ldm — [details](sources/rates.md) |
-| surcharges | `surcharges/surcharge_catalogue.xlsx` | Excel | surcharge list 2025 and 2026 — [details](sources/surcharges.md) |
+| surcharges | `surcharges/surcharge_catalogue.xlsx` | Excel | surcharge list 2025, 2026 and 2027 — [details](sources/surcharges.md) |
 | diesel | `diesel/diesel_index_monthly.csv`, `diesel/diesel_floater_bands.csv` | CSV | monthly diesel price, floater bands — [details](sources/diesel.md) |
-| toll | `toll/toll_rates_2026.pdf` | text PDF | toll rates per km (synthetic) — [details](sources/toll.md) |
+| toll | `toll/toll_rates_2026.pdf`, `toll/toll_rates_2027.pdf` | text PDF | toll rates per km (synthetic) — [details](sources/toll.md) |
 | costs | `costs/subcontractor_costs.xlsx` | Excel | purchase prices of 3 subcontractors — [details](sources/costs.md) |
 | shipments | `shipments/shipments_2024-11.txt` ... `2025-04.txt`, `shipments_2025-05.csv` ... `2026-10.csv` | fixed width cp1252 / CSV | 8,000 shipments in 24 monthly files — [details](sources/shipments.md) |
 | invoices | `invoices/invoices_2025-11.csv` ... `2026-10.csv` | CSV | one line per shipment, last 12 months — [details](sources/invoices.md) |
@@ -65,7 +65,7 @@ Plain CSV: UTF-8, comma, ISO dates, dot decimals, LF. Validity always `[valid_fr
 | `subcontractors.csv`, `cost_rates.csv`, `ftl_costs.csv`, `cost_extras.csv` | cost side |
 | `shipments_clean.csv` | every shipment once, with list price, charged price, all amounts, cost, odd-price flag |
 | `invoices_clean.csv` | invoice lines with the correct and the invoiced net amount |
-| `lane_history_expected.csv` | p10 / median / p90 of net base freight per 100 kg per customer (and for all customers), PLZ2 pair, service type and weight band; last 12 months; only groups with at least 5 shipments; odd prices excluded |
+| `lane_history_expected.csv` | p10 / median / p90 of net base freight per 100 kg per customer (and for all customers), PLZ2 pair, service type and weight band; last 12 months; only groups with at least 5 shipments; odd prices excluded; `list_p10/list_median/list_p90` of the standard-list equivalents (decision 90); 137 rows with the bands of rule `HIST_2026B` (decision 91; 158 with the old 500-1000 kg band) |
 | `example_expected.csv` | the worked example, every intermediate value |
 | `planted_issues.csv` | every deliberate problem: file, line or cell, type, original value, correct value, expected handling |
 
@@ -124,6 +124,39 @@ double, or the price of a zone two steps away).
 All are listed in `planted_issues.csv`. The tests read every file back and prove that
 each deviation from the clean data is logged there.
 
+## Yearly price update 2027 (phase 8)
+
+Practice of the yearly price update (runbook, "Yearly price update"). Settings:
+`price_versions` "2027" (2027-01-01 to 2028-01-01, files say "gültig vom 01.01.2027 bis
+31.12.2027") and the block `year_2027` in `data_generator/config.yaml`. Every 2027 value
+is derived from the version valid on 31.12.2026, with its own random streams
+(`tariffs-2027`, `contracts-2027`), so no 2025/2026 value, no shipment, no invoice and
+neither `example_expected.csv` nor `lane_history_expected.csv` changed.
+
+| What | 2027 rule | Where |
+|---|---|---|
+| Standard price list | 2026 x 1.03 (zone 7, 2001-2500 kg: 15.80 -> 16.27) | new sheet "Tarif 2027" in `standard_groupage.xlsx` |
+| Customer lists (5) and group list | 2026 x 1.02-1.04 per list; the 2026 "auf Anfrage" cell gets a price | new sheet "KT-<no> 2027" / "Verbandstarif 2027" |
+| FTL and part load rates | 2026 x 1.03 (not in the original brief; the checklist needs every rate) | new sheets "FTL 2027", "Teilladung 2027" |
+| Surcharge catalogue | unchanged except Avis 16.00 | new sheet "Zuschläge 2027" |
+| Cost rates | groupage and FTL cost 2026 x 1.025 (zone 7, 2001-2500 kg SUB1: 11.90 -> 12.20), extras x 1.025, insurance premium % unchanged | new sheets "SUB<n> Stückgut 2027", rows in "FTL Kosten" and "Nebenkosten" |
+| Toll table | values unchanged | new file `toll_rates_2027.pdf` |
+| Contracts | 30 renewals with unchanged terms (4711: 8 %); **no 2027 contract for 3935, 4800, 5136, 5804** | new files `contract_<no>_2027.docx` |
+| Diesel index | no new months: January 2027 uses October 2026 (`DIESEL_PROVISIONAL`) | - |
+
+What changed after regeneration, and why:
+- **31 new files** (30 contracts, the 2027 toll PDF): loaded as version 1 of new logical files.
+- **10 changed workbooks** (standard, 5 customer, group price lists, surcharges, rates,
+  costs): a new sheet changes the file bytes, so the SHA-256 changes; the pipeline loads
+  them as **version 2** of the same logical file (re-delivery, decision 56). Their old
+  sheets are still inside, so version 2 replaces 2025 and 2026 as well. Since decision 92
+  a workbook with only the 2027 sheet would also have kept 2025 and 2026 (a newer version
+  replaces only the periods it contains).
+- **10 ground truth tables** gained 2027 rows (tariffs, tariff lines, rates, surcharges,
+  costs, contracts, toll); reconciliation: 2,954 of 2,954 reference rows (before 1,903).
+- The worked example with pickup 2027-01-12: base 16.27 x 24 = 390.48, Avis 16.00, net
+  511.68, gross 608.90, cost 403.03, margin 21.2 %, SHOWN, warning DIESEL_PROVISIONAL.
+
 ## How later phases use the data
 
 - **Phase 6:** load every file into `bronze`, clean into `silver` and `ref`, and compare
@@ -132,7 +165,8 @@ each deviation from the clean data is logged there.
 - **Phase 7:** the pricing engine must give the values of `example_expected.csv` and the
   prices of `shipments_clean.csv` (`list_base_freight` and the surcharges); lane
   statistics must match `lane_history_expected.csv`.
-- **Phase 8:** test requests built around the example and the history lanes.
+- **Phase 8:** the 2027 versions above; acceptance requests built around the example
+  and the history lanes (`tests/acceptance/`).
 
 ## Assumptions
 

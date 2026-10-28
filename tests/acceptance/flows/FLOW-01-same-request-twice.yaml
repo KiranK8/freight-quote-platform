@@ -1,0 +1,9 @@
+# Double click / retry: the same request_id with the same body returns the same quotes and
+# writes nothing.
+title: Same request twice
+auth: {kind: CUSTOMER, customer_id: "4711"}
+steps:
+  - submit: requests/REQ-0002.json
+    expect: {http_status: 200, options: 3}
+  - submit: requests/REQ-0002.json
+    expect: {http_status: 200, same_quotes_as_step: 1, no_new_rows: true}

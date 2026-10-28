@@ -1,11 +1,12 @@
 -- Toll rates from the toll table (PDF): weight class, axles, emission and CO2 class,
 -- cent per km. Validity: from the "Gültig ab" sentence; the table names its year in the
--- title ("Mautsätze 2026"), so it ends with that year (decision 66).
+-- title ("Mautsätze 2026"), so it ends with that year (decision 66). Re-delivery
+-- (decision 92): per validity start the newest file version containing it.
 
 with x as (
     select r.*, e.number_locale, e.logical_key, e.file_version
     from {{ source('bronze', 'extracted_toll_rate') }} as r
-    join {{ ref('extraction_latest') }} as e using (extraction_id)
+    join {{ ref('extraction_versions') }} as e using (extraction_id)
 ),
 
 typed as (
@@ -30,6 +31,10 @@ typed as (
     from x
 ),
 
+current_periods as (
+    {{ newest_version_per_period('typed', ['valid_from']) }}
+),
+
 checked as (
     select
         t.*,
@@ -41,7 +46,7 @@ checked as (
             "case when t.ct_per_km is null or t.ct_per_km < 0 then 'RATE_UNREADABLE' end",
         ]) }} as dq_errors,
         {{ reasons(["case when t.title_year is null then 'VALIDITY_END_FROM_TITLE_MISSING' end"]) }} as dq_warnings
-    from typed as t
+    from current_periods as t
 )
 
 select

@@ -225,11 +225,16 @@ decimal.
   `min_shipments` = 5); otherwise the ALL row; guests always ALL.
 - Measure: per 100 kg chargeable (GROUPAGE, PART_LOAD), per road km (FTL).
   - CUSTOMER scope: the quote's **net base** (after discount) vs `p10` / `p90`.
-  - ALL scope: the quote's **base before discount** vs `list_p10` / `list_p90`, the band of
-    list-equivalent prices (each past shipment's net base / (1 - its discount share)),
-    so customers with different discounts are compared fairly.
-- Result: value < p10 `BELOW`, value > p90 `ABOVE`, else `WITHIN`; no row or groupage up to
-  100 kg (per-shipment price) `NO_HISTORY`.
+  - ALL scope (decision 90): the quote's **standard-list equivalent** vs `list_p10` /
+    `list_p90`. Standard-list equivalent = base before discount x standard list price /
+    price of the list actually used, for the same zone and weight bracket on the date
+    (factor 1 on the standard list, for part loads and full trucks). Each past shipment is
+    converted the same way (net base / (1 - its discount share) x the same factor on its
+    ship date), so customers with different discounts **and own price lists** are
+    compared fairly. Example: KT-2250 charges 13.59 per 100 kg where the standard list
+    has 15.80; its standard equivalent is 15.80.
+- Result: value < p10 `BELOW`, value > p90 `ABOVE`, else `WITHIN`; no row, groupage up to
+  100 kg (per-shipment price), or no price on both lists `NO_HISTORY`.
 
 ### Step 16 - Decision
 `SHOWN` only if **all** hold, otherwise `PENDING_APPROVAL` with **every** reason that applies:

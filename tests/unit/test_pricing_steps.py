@@ -18,6 +18,7 @@ from pricing_engine.reference import (
     Geography,
     Location,
     MarginPolicy,
+    Tariff,
     from_json,
     snapshot_builder,
     subset_for,
@@ -358,8 +359,53 @@ def test_history_below_and_above():
 def test_all_scope_compares_list_price_before_discount():
     rows = tuple(h for h in SNAP.lane_history if h.scope == "ALL")
     o = standard(engine.price(req(), replace(SNAP, lane_history=rows)))
-    assert (o.history.scope, o.history.compared) == ("ALL", "LIST_BASE")
+    assert (o.history.scope, o.history.compared) == ("ALL", "STANDARD_EQUIVALENT")
     assert o.history.value == D("15.80") and o.history.verdict == "WITHIN"
+
+
+def _own_list(factor: str, skip_zone: int | None = None):
+    """SNAP plus an own price list of 4711: every standard price x factor."""
+    own = Tariff("KT-4711-20260101", "KT-4711", "CUSTOMER", "4711", date(2026, 1, 1), None, D(45))
+    lines = tuple(
+        replace(
+            line,
+            tariff_line_id=line.tariff_line_id.replace(line.tariff_id, own.tariff_id),
+            tariff_id=own.tariff_id,
+            price=(line.price * D(factor)).quantize(D("0.01")),
+        )
+        for line in SNAP.tariff_lines
+        if line.zone != skip_zone
+    )
+    rows = tuple(h for h in SNAP.lane_history if h.scope == "ALL")
+    return replace(
+        SNAP,
+        tariffs=SNAP.tariffs + (own,),
+        tariff_lines=SNAP.tariff_lines + lines,
+        lane_history=rows,
+    )
+
+
+def test_all_scope_converts_own_list_price_to_standard_terms():
+    # decision 90: 15.80 x 0.90 = 14.22 per 100 kg on the own list is 15.80 in standard terms
+    o = standard(engine.price(req(), _own_list("0.90")))
+    assert o.lines[0].rate == D("14.22")
+    assert (o.history.compared, o.history.value, o.history.verdict) == (
+        "STANDARD_EQUIVALENT",
+        D("15.80"),
+        "WITHIN",
+    )
+
+
+def test_standard_equivalent_cases():
+    snap = _own_list("0.90", skip_zone=7)
+    std_id = SNAP.tariffs[0].tariff_id
+    assert history.standard_equivalent(snap, None, 7, 2400, D("379.20")) == D("379.20")
+    assert history.standard_equivalent(snap, std_id, 7, 2400, D("379.20")) == D("379.20")
+    # 24 x 14.22 = 341.28 on the own list = 24 x 15.80 = 379.20 on the standard list
+    own = _own_list("0.90")
+    assert history.standard_equivalent(own, "KT-4711-20260101", 7, 2400, D("341.28")) == D("379.20")
+    # the own list has no price for zone 7: no fair comparison
+    assert history.standard_equivalent(snap, "KT-4711-20260101", 7, 2400, D(100)) is None
 
 
 def test_per_shipment_price_has_no_history():
@@ -373,7 +419,7 @@ def test_per_shipment_price_has_no_history():
             chargeable_kg=80,
             ldm=D("0.4"),
             road_km=764,
-            base_before_discount=D(52),
+            standard_base=D(52),
             net_base=D(52),
         ).verdict
         == "NO_HISTORY"

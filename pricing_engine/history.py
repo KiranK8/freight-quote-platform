@@ -2,7 +2,10 @@
 
 docs/pricing_rules.md, step 15. The customer's own row (scope CUSTOMER) compares the net
 base after discount with p10 / p90; without it the row of all customers (scope ALL)
-compares the base before discount with the list-equivalent band list_p10 / list_p90.
+compares the standard-list equivalent of the base with the band list_p10 / list_p90 of
+standard-list equivalents (decision 90): base before discount x standard list price / price
+of the list used, same zone and weight bracket on the price date (factor 1 for part loads,
+full trucks and the standard list itself).
 Measure: per 100 kg chargeable (GROUPAGE, PART_LOAD) or per road km (FTL).
 """
 
@@ -10,6 +13,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from pricing_engine.base import bracket
 from pricing_engine.models import HistoryResult
 from pricing_engine.reference import HistoryBand, LaneHistory, ReferenceSnapshot
 from pricing_engine.rounding import HUNDRED
@@ -52,6 +56,27 @@ def lane_row(
     return next((h for h in rows if h.scope == "ALL"), None)
 
 
+def standard_equivalent(
+    snap: ReferenceSnapshot, tariff_id: str | None, zone: int | None, kg: int, amount: Decimal
+) -> Decimal | None:
+    """The base before discount in standard-list terms (unrounded, decision 90).
+
+    tariff_id None (part load, full truck, history fallback) or the standard list itself:
+    the amount as it is. None when the standard list or the list used has no price for the
+    zone and bracket (no fair comparison possible).
+    """
+    standard = next((t for t in snap.tariffs if t.owner == "STANDARD"), None)
+    if tariff_id is None or (standard is not None and standard.tariff_id == tariff_id):
+        return amount
+    if standard is None or zone is None:
+        return None
+    used = bracket(snap, tariff_id, zone, kg)
+    std = bracket(snap, standard.tariff_id, zone, kg)
+    if used is None or std is None or not used.price or std.price is None or used.unit != std.unit:
+        return None
+    return amount * std.price / used.price
+
+
 def per_unit(amount: Decimal, service_type: str, chargeable_kg: int, road_km: int) -> Decimal:
     """Amount per 100 kg chargeable, or per road km for FTL (unrounded)."""
     if service_type == "FTL":
@@ -69,9 +94,10 @@ def check(
     chargeable_kg: int,
     ldm: Decimal,
     road_km: int,
-    base_before_discount: Decimal,
+    standard_base: Decimal | None,
     net_base: Decimal,
 ) -> HistoryResult:
+    """standard_base: the base before discount in standard-list terms (standard_equivalent)."""
     if service_type == "GROUPAGE" and chargeable_kg <= PER_SHIPMENT_MAX_KG:
         return HistoryResult(verdict="NO_HISTORY")
     band = band_for(snap, service_type, chargeable_kg, ldm)
@@ -83,7 +109,9 @@ def check(
     if row.scope == "CUSTOMER":
         compared, amount, p10, median, p90 = "NET_BASE", net_base, row.p10, row.median, row.p90
     else:
-        compared, amount = "LIST_BASE", base_before_discount
+        if standard_base is None or row.list_p10 is None or row.list_p90 is None:
+            return HistoryResult(verdict="NO_HISTORY", band_code=band.band_code)
+        compared, amount = "STANDARD_EQUIVALENT", standard_base
         p10, median, p90 = row.list_p10, row.list_median, row.list_p90
     value = per_unit(amount, service_type, chargeable_kg, road_km)
     verdict = "BELOW" if value < p10 else "ABOVE" if value > p90 else "WITHIN"
