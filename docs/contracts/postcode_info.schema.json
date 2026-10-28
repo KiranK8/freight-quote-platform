@@ -1,0 +1,37 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "city": {
+      "title": "City",
+      "type": "string"
+    },
+    "location_accuracy": {
+      "description": "EXACT, PLZ3_CENTROID or PLZ2_CENTROID",
+      "title": "Location Accuracy",
+      "type": "string"
+    },
+    "plz": {
+      "title": "Plz",
+      "type": "string"
+    },
+    "state": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "State"
+    }
+  },
+  "required": [
+    "plz",
+    "city",
+    "state",
+    "location_accuracy"
+  ],
+  "title": "PostcodeInfo",
+  "type": "object"
+}

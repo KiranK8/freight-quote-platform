@@ -250,6 +250,51 @@ case waits for a person. The review queue (`entity IN ('QUOTE', 'RFQ')`) shows t
 The clock of the set is fixed (2026-11-02); when the dates of the set run out of the price
 validity, move the clock and the pickup dates together and rebuild the expected answers.
 
+| Over HTTP (phase 9) | Command |
+|---|---|
+| In-process (TestClient on freight_test, rolled back) | `python -m tests.acceptance.runner --driver http-inprocess` |
+| Against the running container (see "Quote API", test mode) | `python -m tests.acceptance.runner --driver http --base-url http://127.0.0.1:8000 --report` |
+
+## Quote API
+
+Details and every endpoint: [api.md](api.md); protection: [security.md](security.md).
+
+| Task | Command |
+|---|---|
+| Start locally with reload (development database) | `uvicorn quote_api.main:create_app --factory --reload --port 8000` |
+| Development users (once per database, idempotent) | `python scripts\seed_dev_users.py` (`--acceptance` for the test customers, `--dbname freight_test`) |
+| Build the image | `docker compose build api` |
+| Start the container (development database) | `docker compose up -d api` |
+| Stop it | `docker compose stop api` |
+| Is it alive / ready? | `curl.exe http://127.0.0.1:8000/health` · `curl.exe http://127.0.0.1:8000/ready` |
+| Container state and health | `docker ps` (`healthy`), `docker inspect --format "{{.State.Health.Status}}" freight-api` |
+| Logs (JSON lines) | `docker logs freight-api --tail 50` · follow: `docker logs -f freight-api` |
+| One request in the logs | `docker logs freight-api 2>&1 \| Select-String "<X-Request-ID of the answer>"` |
+| State, cache, pool, e-mail orders | `GET /api/v1/admin/status` with `X-Dev-User: dev-admin` |
+| Reload reference data now | `POST /api/v1/admin/cache/refresh` (otherwise automatic within 5 s after a pipeline run or rule load) |
+
+**Test mode (freight_test).** Never run HTTP tests against the development database:
+
+```powershell
+python scripts\create_test_db.py                 # create or refresh freight_test (about 30 s)
+$env:API_POSTGRES_DB = "freight_test"; $env:API_FIXED_TODAY = "2026-11-02"
+$env:API_RATE_LIMIT_GUEST = "100000/hour"; $env:API_RATE_LIMIT_CUSTOMER = "100000/hour"
+$env:API_RATE_LIMIT_POSTCODE = "100000/minute"
+docker compose up -d api                         # the container now uses freight_test
+pytest -m "api or live"                          # API tests (in-process + container)
+python -m tests.acceptance.runner --driver http --base-url http://127.0.0.1:8000
+python -m tests.load.run_load_test               # 2 minutes, docs/reports/phase-09-load-test.md
+# back to the development database (new PowerShell window, or):
+Remove-Item Env:API_POSTGRES_DB, Env:API_FIXED_TODAY, Env:API_RATE_LIMIT_GUEST, Env:API_RATE_LIMIT_CUSTOMER, Env:API_RATE_LIMIT_POSTCODE
+docker compose up -d api
+```
+
+Refresh freight_test after every pipeline run or rule change you want to test (it is a
+copy). Local reload mode vs container: reload mode runs your current code from the
+project folder and restarts on every save (development); the container runs the code
+that was copied into the image at `docker compose build api` (rebuild after a change),
+exactly as it would run on a server.
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
@@ -278,6 +323,15 @@ validity, move the clock and the pickup dates together and rebuild the expected 
 | Loader: "REFUSED ... (marked !!)" | a value of a version in use was changed | end the version and add a new one (how_to_change_a_rule.md) |
 | Loader: `duplicate key` / `line N` | key written twice or wrong indentation | fix the YAML at that line (spaces, no tabs) |
 | `Env var required but not provided` (dbt) | dbt started directly | use `.\scripts\dbt.ps1 ...` |
+| API: "The quote API cannot start, the settings are wrong" | a value in `.env` / `config/api.yaml` is missing or wrong (e.g. `API_LOG_SALT`, or dev login with `APP_ENV` not dev) | the message names each setting; fix and start again |
+| API: `address already in use` / port 8000 taken | the local reload server and the container both want port 8000 | stop one: Ctrl+C in the uvicorn window, or `docker compose stop api` |
+| API: `/ready` 503, endpoints 503 `SERVICE_UNAVAILABLE` | database not reachable from the API | `docker compose up -d db`; in the container the host must be `db` (compose sets it) |
+| API: 401 `LOGIN_REQUIRED` with `X-Dev-User` | user missing in this database | `python scripts\seed_dev_users.py` (add `--dbname freight_test` for the test database) |
+| API: 422 `BODY_INVALID_JSON` for text with umlauts | the body was not sent as UTF-8 (Git Bash `-d '...'`, PowerShell string) | send UTF-8 bytes (docs/api.md, PowerShell) or a file |
+| API: every request about 2 s slower than expected | `localhost` in the URL (IPv6 first) | use `http://127.0.0.1:8000` |
+| API: old behaviour after a code change in Docker | the image still contains the old code | `docker compose build api; docker compose up -d api` |
+| HTTP acceptance run: "the API's date is not 2026-11-02" | container started without the test clock | start it in test mode (Quote API section) |
+| API 500 `INTERNAL_ERROR` with an `error_id` | an unexpected error | `docker logs freight-api 2>&1 \| Select-String <error_id>` shows the details |
 | dbt: `password authentication failed for user "dbt_runner"` | `.env` changed | `python scripts\create_db_users.py` |
 | Seed tables in a schema like `silver_ref` | macro `generate_schema_name` missing | restore `dbt_project/macros/generate_schema_name.sql` |
 | `api_user`: permission denied on a dbt table | table created without the `role_transform` session role | check `SELECT tableowner FROM pg_tables WHERE schemaname = 'ref'`; must be `role_transform` |

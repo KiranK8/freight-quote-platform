@@ -123,6 +123,20 @@ consistent; each needs confirmation before phase 7 relies on it.
 | BASELINE values of the acceptance set | 12 values in 6 cases (`docs/acceptance/baseline_review.md`) | Please review and approve | Owner |
 | Delivery date / deadline | stored with the request, not used for the price | Should a deadline shorter than the transit days change the service level? | Operations |
 
+## Quote API (phase 9)
+
+| Item | Current value | Question | Who |
+|---|---|---|---|
+| What "accept" triggers | status ACCEPTED, outcome WON, e-mail order `QUOTE_ACCEPTED_SALES` to sales (not sent before phase 12); no booking, no pickup order | Who books the pickup, and should accepting create an order in the TMS? Is accepting binding without a written confirmation? | Operations, sales, management |
+| Validity after approval | approval date + 14 days, not after the pickup date (decision 95) | Agreed, or keep the issue date? Should the customer get at least N days after approval? | Pricing, sales |
+| Guest data retention | guest requests (company, e-mail, phone, addresses) stay in `quote.rfq` without limit; guest links never expire except with the quote | How long do we keep guest data (GDPR), and should links stop working after expiry plus N days? | Management, data protection |
+| Who works the analyst queue | any user with role ANALYST or ADMIN; no assignment, no deadline | Who approves, within which time, and who may approve what amount? (also phase 6 review queue) | Pricing, management |
+| Reprice with a closed option | a request with an accepted, declined or expired option cannot be repriced (409) | Should a single open option be repriceable alone? | Pricing |
+| Client IP behind the HTTPS proxy (phase 11) | rate limits and log hashes use the direct connection | Which proxy, and trust only its `X-Forwarded-For` | IT |
+| Rate limit values | guests 10/hour per IP, customers 120/hour per user, postcodes 60/minute per IP | Enough for real customers (e.g. a dispatcher entering 50 requests in an hour)? Office networks share one IP for guests | Sales, IT |
+| Expiry job | quotes become EXPIRED on read or before an action; nothing runs at night | Nightly expiry and reminder e-mails in phase 12? | Operations |
+| Repeated identical requests days later | a replay returns the stored answer, even after the quote expired | Should a replay of an expired request say "expired" instead? | Sales |
+
 ## Decided (kept for reference)
 
 | Item | Decision | Date |

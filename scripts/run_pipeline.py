@@ -72,6 +72,21 @@ def summary_connection(env: dict[str, str]) -> psycopg.Connection:
     return connect(user="ingest_writer", password=env["INGEST_PASSWORD"], autocommit=True)
 
 
+def record_build(env: dict[str, str], run_id: str) -> str:
+    """After a successful dbt build: new id in ref.build_info (the quote API refreshes its
+    snapshot cache when it changes, decision 99). Written as dbt_runner, owner of ref."""
+    build_id = f"{run_id}-{datetime.now():%H%M%S%f}"
+    with connect(user="dbt_runner", password=env["DBT_PASSWORD"], autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO ref.build_info (singleton, build_id, built_at, run_id) "
+            "VALUES (true, %s, now(), %s) ON CONFLICT (singleton) DO UPDATE "
+            "SET build_id = EXCLUDED.build_id, built_at = EXCLUDED.built_at, "
+            "run_id = EXCLUDED.run_id",
+            (build_id, run_id),
+        )
+    return build_id
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the data pipeline.")
     parser.add_argument("--from-step", choices=STEPS, help="start with this step")
@@ -105,6 +120,8 @@ def main(argv: list[str] | None = None) -> int:
         results.append((step, status, seconds))
         if status == "FAILED":
             break
+        if step == "dbt":
+            print(f"  reference build id: {record_build(dotenv, run_id)} (ref.build_info)")
 
     failed = any(s == "FAILED" for _, s, _ in results)
     with summary_connection(dotenv) as conn:

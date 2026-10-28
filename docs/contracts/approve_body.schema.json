@@ -1,0 +1,21 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "note": {
+      "anyOf": [
+        {
+          "maxLength": 1000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Internal note",
+      "title": "Note"
+    }
+  },
+  "title": "ApproveBody",
+  "type": "object"
+}

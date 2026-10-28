@@ -29,6 +29,24 @@
       "title": "Kind",
       "type": "string"
     },
+    "role": {
+      "anyOf": [
+        {
+          "enum": [
+            "CUSTOMER",
+            "ANALYST",
+            "ADMIN"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Role of the logged-in user (phase 9); None for guests",
+      "title": "Role"
+    },
     "user_id": {
       "anyOf": [
         {

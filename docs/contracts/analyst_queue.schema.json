@@ -1,0 +1,124 @@
+{
+  "$defs": {
+    "AnalystQueueItem": {
+      "additionalProperties": false,
+      "properties": {
+        "customer_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Customer Id"
+        },
+        "decision_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Decision Reasons",
+          "type": "array"
+        },
+        "gross_eur": {
+          "title": "Gross Eur",
+          "type": "string"
+        },
+        "issue_date": {
+          "format": "date",
+          "title": "Issue Date",
+          "type": "string"
+        },
+        "margin_pct": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Margin Pct"
+        },
+        "price_date": {
+          "format": "date",
+          "title": "Price Date",
+          "type": "string"
+        },
+        "quote_number": {
+          "title": "Quote Number",
+          "type": "string"
+        },
+        "service_level": {
+          "title": "Service Level",
+          "type": "string"
+        },
+        "service_type": {
+          "title": "Service Type",
+          "type": "string"
+        },
+        "valid_until": {
+          "format": "date",
+          "title": "Valid Until",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "quote_number",
+        "version",
+        "customer_id",
+        "service_level",
+        "service_type",
+        "price_date",
+        "issue_date",
+        "valid_until",
+        "gross_eur",
+        "margin_pct",
+        "decision_reasons"
+      ],
+      "title": "AnalystQueueItem",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/AnalystQueueItem"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "limit": {
+      "title": "Limit",
+      "type": "integer"
+    },
+    "offset": {
+      "title": "Offset",
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "1.1",
+      "default": "1.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "total": {
+      "title": "Total",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "items",
+    "total",
+    "limit",
+    "offset"
+  ],
+  "title": "AnalystQueue",
+  "type": "object"
+}

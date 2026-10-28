@@ -1,0 +1,162 @@
+{
+  "$defs": {
+    "CodeName": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "name_de": {
+          "title": "Name De",
+          "type": "string"
+        },
+        "name_en": {
+          "title": "Name En",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "name_de",
+        "name_en"
+      ],
+      "title": "CodeName",
+      "type": "object"
+    },
+    "PackagingOption": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "default_stackable": {
+          "title": "Default Stackable",
+          "type": "boolean"
+        },
+        "dimensions_required": {
+          "description": "True: no fixed size, all three sizes needed",
+          "title": "Dimensions Required",
+          "type": "boolean"
+        },
+        "length_cm": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Length Cm"
+        },
+        "max_height_cm": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Max Height Cm"
+        },
+        "name_de": {
+          "title": "Name De",
+          "type": "string"
+        },
+        "name_en": {
+          "title": "Name En",
+          "type": "string"
+        },
+        "width_cm": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Width Cm"
+        }
+      },
+      "required": [
+        "code",
+        "name_de",
+        "name_en",
+        "length_cm",
+        "width_cm",
+        "max_height_cm",
+        "default_stackable",
+        "dimensions_required"
+      ],
+      "title": "PackagingOption",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "decline_reasons": {
+      "items": {
+        "$ref": "#/$defs/CodeName"
+      },
+      "title": "Decline Reasons",
+      "type": "array"
+    },
+    "earliest_pickup_date": {
+      "format": "date",
+      "title": "Earliest Pickup Date",
+      "type": "string"
+    },
+    "extras": {
+      "items": {
+        "$ref": "#/$defs/CodeName"
+      },
+      "title": "Extras",
+      "type": "array"
+    },
+    "latest_pickup_date": {
+      "format": "date",
+      "title": "Latest Pickup Date",
+      "type": "string"
+    },
+    "packaging": {
+      "items": {
+        "$ref": "#/$defs/PackagingOption"
+      },
+      "title": "Packaging",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.1",
+      "default": "1.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "service_levels": {
+      "items": {
+        "$ref": "#/$defs/CodeName"
+      },
+      "title": "Service Levels",
+      "type": "array"
+    },
+    "today": {
+      "format": "date",
+      "title": "Today",
+      "type": "string"
+    }
+  },
+  "required": [
+    "today",
+    "earliest_pickup_date",
+    "latest_pickup_date",
+    "service_levels",
+    "packaging",
+    "extras",
+    "decline_reasons"
+  ],
+  "title": "FormOptions",
+  "type": "object"
+}

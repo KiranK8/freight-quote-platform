@@ -1,0 +1,21 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "option": {
+      "description": "Service level of the option to accept; the other options of the request are withdrawn",
+      "enum": [
+        "STANDARD",
+        "EXPRESS",
+        "FIXED_DAY",
+        "FIXED_TIME"
+      ],
+      "title": "Option",
+      "type": "string"
+    }
+  },
+  "required": [
+    "option"
+  ],
+  "title": "AcceptBody",
+  "type": "object"
+}

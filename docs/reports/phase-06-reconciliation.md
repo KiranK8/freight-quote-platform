@@ -124,4 +124,4 @@ The generator was aligned to the pipeline's rule (decision 63): clean shipments 
 | SHIPMENT | WEIGHT_IMPLAUSIBLE | 15 |
 | SHIPMENT | WEIGHT_ZERO | 10 |
 | TARIFF | VALIDITY_OVERLAP_ADJUSTED | 1 |
-| | resolved so far | 26 |
+| | resolved so far | 28 |

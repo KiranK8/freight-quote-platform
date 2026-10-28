@@ -64,7 +64,7 @@ Details: [docs/architecture.md](docs/architecture.md)
 | 6 | Ingestion and dbt (load, extract, clean, publish, reconcile; data quality, review queue) | ✅ done |
 | 7 | Pricing engine (16 steps, decision rules, calculation trace, quote storage) | ✅ done |
 | 8 | 2027 data, API contract, acceptance test set | ✅ done |
-| 9 | Quote API | planned |
+| 9 | Quote API (FastAPI, lifecycle, outbox, Docker, acceptance over HTTP) | ✅ done |
 | 10 | Website | planned |
 | 11 | Login, downloads, security | planned |
 | 12 | Automation, email, reporting | planned |
@@ -299,7 +299,7 @@ in [docs/contracts/](docs/contracts/) and examples in [docs/api_contract.md](doc
 The acceptance set (`tests/acceptance/`) plays 32 requests, 16 invalid requests and 4 flows
 exactly as the website will send them; plan and coverage:
 [docs/acceptance/test_plan.md](docs/acceptance/test_plan.md), last result:
-[docs/reports/phase-08-acceptance.md](docs/reports/phase-08-acceptance.md).
+[docs/reports/phase-08-acceptance.md](docs/reports/phase-08-acceptance.md); over HTTP: [docs/reports/phase-09-acceptance-http.md](docs/reports/phase-09-acceptance-http.md).
 
 | Task | Command |
 |---|---|
@@ -309,6 +309,26 @@ exactly as the website will send them; plan and coverage:
 | Rebuild the expected answers (REFERENCE, HAND) | `python -m tests.acceptance.build_expected --hand` |
 | Rebuild the hand-check workbook | `python -m tests.acceptance.build_hand_checks` |
 | Export the JSON Schemas | `python -m common.contracts.export` |
+
+## Quote API
+The API (`quote_api/`, FastAPI) prices requests, stores quotes and runs their lifecycle
+(accept, decline, approve, reject, reprice, expiry). Every endpoint with examples:
+[docs/api.md](docs/api.md); protection: [docs/security.md](docs/security.md); try it with
+[api_examples.http](api_examples.http) (VS Code REST Client) or `/docs`.
+
+| Task | Command |
+|---|---|
+| Development users (once) | `python scripts\seed_dev_users.py` |
+| Start locally (reloads on save) | `uvicorn quote_api.main:create_app --factory --reload --port 8000` |
+| Start in Docker | `docker compose build api` then `docker compose up -d api` |
+| Check | `curl.exe http://127.0.0.1:8000/ready` · <http://127.0.0.1:8000/docs> |
+| Test database for HTTP tests | `python scripts\create_test_db.py` (then test mode, see runbook) |
+| API tests | `pytest -m api` (in-process) · `pytest -m live` (container on freight_test) |
+| Acceptance over HTTP | `python -m tests.acceptance.runner --driver http --base-url http://127.0.0.1:8000` |
+| Load test | `python -m tests.load.run_load_test` |
+
+Logins: development header `X-Dev-User: dev-customer-4711` (only with `APP_ENV=dev`);
+Keycloak replaces it in phase 11.
 
 ## Data sources and attribution
 Postcode data © GeoNames (https://www.geonames.org), licensed under CC BY 4.0

@@ -1,0 +1,31 @@
+# Nothing private and nothing large goes into the image build context.
+# Secrets and version control
+.env
+.env.*
+.git
+.gitignore
+# Data, backups, logs, generated output
+data/
+backups/
+logs/
+quotes/
+*.log
+# Python and tool caches, virtual environment
+.venv/
+venv/
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+# Not needed by the API
+dbt_project/
+data_generator/
+ingestion/
+scripts/
+sql/
+tests/
+docs/
+seeds/
+airflow/
+*.md

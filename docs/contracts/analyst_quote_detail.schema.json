@@ -1,0 +1,589 @@
+{
+  "$defs": {
+    "AnalystHistory": {
+      "additionalProperties": false,
+      "properties": {
+        "band_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Band Code"
+        },
+        "compared": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Compared"
+        },
+        "median": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Median"
+        },
+        "n": {
+          "title": "N",
+          "type": "integer"
+        },
+        "p10": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P10"
+        },
+        "p90": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P90"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Scope"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "verdict": {
+          "title": "Verdict",
+          "type": "string"
+        }
+      },
+      "required": [
+        "verdict",
+        "scope",
+        "compared",
+        "band_code",
+        "value",
+        "n",
+        "p10",
+        "median",
+        "p90"
+      ],
+      "title": "AnalystHistory",
+      "type": "object"
+    },
+    "Line": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "title": "Amount",
+          "type": "string"
+        },
+        "basis": {
+          "title": "Basis",
+          "type": "string"
+        },
+        "charge_code": {
+          "title": "Charge Code",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "quantity": {
+          "title": "Quantity",
+          "type": "string"
+        },
+        "rate": {
+          "title": "Rate",
+          "type": "string"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "vat_rate": {
+          "title": "Vat Rate",
+          "type": "string"
+        }
+      },
+      "required": [
+        "charge_code",
+        "description",
+        "basis",
+        "rate",
+        "quantity",
+        "unit",
+        "amount",
+        "vat_rate"
+      ],
+      "title": "Line",
+      "type": "object"
+    },
+    "OptionRef": {
+      "additionalProperties": false,
+      "properties": {
+        "quote_number": {
+          "title": "Quote Number",
+          "type": "string"
+        },
+        "service_level": {
+          "title": "Service Level",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "DRAFT",
+            "SHOWN",
+            "PENDING_APPROVAL",
+            "APPROVED",
+            "ACCEPTED",
+            "DECLINED",
+            "EXPIRED",
+            "WITHDRAWN"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "quote_number",
+        "version",
+        "service_level",
+        "status"
+      ],
+      "title": "OptionRef",
+      "type": "object"
+    },
+    "QuoteEventOut": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        },
+        "detail": {
+          "additionalProperties": true,
+          "title": "Detail",
+          "type": "object"
+        },
+        "event": {
+          "title": "Event",
+          "type": "string"
+        },
+        "user_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "User Id"
+        }
+      },
+      "required": [
+        "event",
+        "at",
+        "user_id",
+        "detail"
+      ],
+      "title": "QuoteEventOut",
+      "type": "object"
+    },
+    "Text": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message_de": {
+          "title": "Message De",
+          "type": "string"
+        },
+        "message_en": {
+          "title": "Message En",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message_de",
+        "message_en"
+      ],
+      "title": "Text",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The quote with the figures behind the decision, its events and all versions.",
+  "properties": {
+    "allowed_actions": {
+      "items": {
+        "enum": [
+          "ACCEPT",
+          "DECLINE"
+        ],
+        "type": "string"
+      },
+      "title": "Allowed Actions",
+      "type": "array"
+    },
+    "approved_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Approved At"
+    },
+    "approved_by": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Approved By"
+    },
+    "chargeable_weight_kg": {
+      "title": "Chargeable Weight Kg",
+      "type": "string"
+    },
+    "contract_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Contract Id"
+    },
+    "cost_eur": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Cost Eur"
+    },
+    "customer_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Customer Id"
+    },
+    "customer_reference": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Customer Reference"
+    },
+    "decision_reasons": {
+      "items": {
+        "$ref": "#/$defs/Text"
+      },
+      "title": "Decision Reasons",
+      "type": "array"
+    },
+    "delivery_city": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Delivery City"
+    },
+    "delivery_plz": {
+      "title": "Delivery Plz",
+      "type": "string"
+    },
+    "distance_km": {
+      "title": "Distance Km",
+      "type": "string"
+    },
+    "events": {
+      "items": {
+        "$ref": "#/$defs/QuoteEventOut"
+      },
+      "title": "Events",
+      "type": "array"
+    },
+    "gross_eur": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Gross Eur"
+    },
+    "history": {
+      "$ref": "#/$defs/AnalystHistory"
+    },
+    "issue_date": {
+      "format": "date",
+      "title": "Issue Date",
+      "type": "string"
+    },
+    "lines": {
+      "description": "Empty until the price is shown",
+      "items": {
+        "$ref": "#/$defs/Line"
+      },
+      "title": "Lines",
+      "type": "array"
+    },
+    "margin_pct": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Margin Pct"
+    },
+    "messages": {
+      "items": {
+        "$ref": "#/$defs/Text"
+      },
+      "title": "Messages",
+      "type": "array"
+    },
+    "net_eur": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Net Eur"
+    },
+    "other_options": {
+      "description": "The other options (service levels) of the request",
+      "items": {
+        "$ref": "#/$defs/OptionRef"
+      },
+      "title": "Other Options",
+      "type": "array"
+    },
+    "pickup_city": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pickup City"
+    },
+    "pickup_date": {
+      "format": "date",
+      "title": "Pickup Date",
+      "type": "string"
+    },
+    "pickup_plz": {
+      "title": "Pickup Plz",
+      "type": "string"
+    },
+    "price_date": {
+      "format": "date",
+      "title": "Price Date",
+      "type": "string"
+    },
+    "price_source": {
+      "title": "Price Source",
+      "type": "string"
+    },
+    "quote_number": {
+      "title": "Quote Number",
+      "type": "string"
+    },
+    "request_id": {
+      "title": "Request Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.1",
+      "default": "1.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "service_level": {
+      "title": "Service Level",
+      "type": "string"
+    },
+    "service_type": {
+      "title": "Service Type",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "DRAFT",
+        "SHOWN",
+        "PENDING_APPROVAL",
+        "APPROVED",
+        "ACCEPTED",
+        "DECLINED",
+        "EXPIRED",
+        "WITHDRAWN"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "tariff_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Tariff Id"
+    },
+    "valid_until": {
+      "format": "date",
+      "title": "Valid Until",
+      "type": "string"
+    },
+    "vat_eur": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Vat Eur"
+    },
+    "version": {
+      "title": "Version",
+      "type": "integer"
+    },
+    "versions": {
+      "items": {
+        "$ref": "#/$defs/OptionRef"
+      },
+      "title": "Versions",
+      "type": "array"
+    },
+    "zone": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Zone"
+    }
+  },
+  "required": [
+    "quote_number",
+    "version",
+    "status",
+    "service_level",
+    "request_id",
+    "price_date",
+    "issue_date",
+    "valid_until",
+    "pickup_plz",
+    "pickup_date",
+    "delivery_plz",
+    "chargeable_weight_kg",
+    "customer_id",
+    "service_type",
+    "contract_id",
+    "tariff_id",
+    "zone",
+    "distance_km",
+    "price_source",
+    "cost_eur",
+    "margin_pct",
+    "history",
+    "decision_reasons"
+  ],
+  "title": "AnalystQuoteDetail",
+  "type": "object"
+}

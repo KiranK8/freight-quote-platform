@@ -73,8 +73,10 @@ def db_locate(conn: psycopg.Connection):
     return locate
 
 
-def validation_context(conn: psycopg.Connection, today: date) -> ValidationContext:
-    snap = CACHE.get(conn, today, today)
+def validation_context(
+    conn: psycopg.Connection, today: date, cache: engine.SnapshotCache | None = None
+) -> ValidationContext:
+    snap = (cache or CACHE).get(conn, today, today)
     return context_from_snapshot(snap, today, db_locate(conn))
 
 
@@ -88,13 +90,18 @@ def submit(
     auth: AuthContext,
     today: date | None = None,
     adjust: Callable[[ReferenceSnapshot], ReferenceSnapshot] | None = None,
+    cache: engine.SnapshotCache | None = None,
+    previous_request_id: str | None = None,
 ) -> Outcome:
-    """adjust: test-only hook that changes the pricing snapshot (mutation check, phase 8)."""
+    """adjust: test-only hook that changes the pricing snapshot (mutation check, phase 8).
+    cache: the API's snapshot cache (default: this module's). previous_request_id: the
+    request a body with replaces_quote_no replaces (resolved by the API, phase 9)."""
     today = today or date.today()
+    cache = cache or CACHE
     request_id = data.get("request_id") if isinstance(data, dict) else None
     body, errors = parse_body(data)
     if body is not None:
-        errors = validate_body(body, auth, validation_context(conn, today))
+        errors = validate_body(body, auth, validation_context(conn, today, cache))
     if errors:
         try:
             store.save_rejected(conn, data, errors, customer_no=_customer(auth))
@@ -102,15 +109,21 @@ def submit(
             return Outcome(409, error_response([error(exc.code, "request_id")], request_id))
         return Outcome(422, error_response(errors, request_id))
     assert body is not None
-    request, defaults = to_engine_request(body, auth, validation_context(conn, today))
-    snap = engine.prepare(conn, request, today, CACHE)
+    request, defaults = to_engine_request(body, auth, validation_context(conn, today, cache))
+    if previous_request_id:
+        request = request.model_copy(update={"previous_request_id": previous_request_id})
+    snap = engine.prepare(conn, request, today, cache)
     if adjust is not None:
         snap = adjust(snap)
     result = engine.price(request, snap)
     try:
-        saved = store.save(conn, request, result, snap, data)
+        saved = store.save(conn, request, result, snap, data, user_id=auth.user_id)
     except store.StoreError as exc:
-        return Outcome(409, error_response([error(exc.code, "request_id")], request_id), result)
+        if exc.code == "PREVIOUS_REQUEST_UNKNOWN":
+            field_path = "replaces_quote_no" if previous_request_id else "previous_request_id"
+            return Outcome(422, error_response([error(exc.code, field_path)], request_id), result)
+        field_path = "replaces_quote_no" if exc.code == "QUOTE_CLOSED" else "request_id"
+        return Outcome(409, error_response([error(exc.code, field_path)], request_id), result)
     if result.status == "REJECTED_INPUT":
         return Outcome(422, error_response(engine_errors(result.errors), request_id), result, saved)
     if auth.kind == "ANALYST":

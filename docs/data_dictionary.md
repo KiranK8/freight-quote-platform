@@ -173,6 +173,33 @@ Run logs, load audit, the migration history and items that need a human decision
 | resolution | text | yes | | set together with `resolved_at` | What was decided |
 | last_seen_at | timestamptz | yes | | | Last pipeline run that still found the problem (V014) |
 
+### ops.email_outbox
+- **Owner:** SQL migrations (V021) · **Phase:** 9 (written by the quote API; sent from phase 12)
+- **Grain:** one e-mail to send, written in the same transaction as the change it reports (transactional outbox, decision 97)
+- **Primary key:** `id`; partial index on `created_at` of PENDING rows
+
+| Column | Type | Null | Default | Rule | Meaning |
+|---|---|---|---|---|---|
+| id | bigint identity | no | generated | | Running number |
+| template | text | no | | `REQUEST_RECEIVED`, `QUOTE_READY`, `QUOTE_REJECTED`, `QUOTE_ACCEPTED_SALES` | Which e-mail |
+| recipient_type | text | no | | `USER`, `GUEST_REQUEST`, `SALES` | Kind of recipient |
+| recipient_ref | text | no | | | `user_id`, request id or `SALES` - never an e-mail address |
+| quote_no | text | yes | | `Q-YYYY-NNNNNN` | Quote the e-mail is about |
+| payload | jsonb | no | `'{}'` | no personal data | Values for the template (versions, amounts, customer message) |
+| status | text | no | `'PENDING'` | `PENDING`, `SENT`, `FAILED` | Sending state |
+| created_at | timestamptz | no | `now()` | | When the order was written |
+| sent_at | timestamptz | yes | | set exactly when SENT | When it was sent |
+| attempts | integer | no | `0` | `>= 0` | Sending attempts |
+| last_error | text | yes | | | Error of the last failed attempt |
+
+Rights: `role_api` SELECT, INSERT (the phase 12 sender will get UPDATE).
+
+### Function ops.resolve_quote_review (V022)
+`ops.resolve_quote_review(p_quote text, p_resolution text, p_user text) returns integer`:
+resolves the open review items with entity `QUOTE` and entity id `Q-YYYY-NNNNNN/<version>`
+(SECURITY DEFINER, search_path fixed); only `role_api` may execute it. Called by the quote
+API on approve, reject and reprice.
+
 ### ops.watermark
 - **Owner:** SQL migrations · **Phase:** 2 (used from phase 6)
 - **Grain:** one incremental data source
@@ -413,6 +440,17 @@ a file load, so `load_id` has no foreign key: the API creates one id per request
 ---
 
 ## Schema `ref`: reference data and business rules
+
+### ref.build_info
+- **Owner:** SQL migrations (V021) · **Phase:** 9 · **Grain:** exactly one row (`singleton = true`)
+- Written by the pipeline after a successful `dbt build` (as `dbt_runner`) and by the business rule loader after a load with changes; the quote API empties its snapshot cache when `build_id` changes (decision 99).
+
+| Column | Type | Null | Default | Rule | Meaning |
+|---|---|---|---|---|---|
+| singleton | boolean | no | `true` | `CHECK (singleton)`, primary key | Makes the table hold one row |
+| build_id | text | no | | | Id of the last reference build (`<run_id>-<time>` or `rules-<time>`; `initial` after V021) |
+| built_at | timestamptz | no | `now()` | | When it was written |
+| run_id | text | yes | | | Pipeline run (`ops.run_summary.run_id`) |
 
 ### ref.company_profile
 - **Owner:** SQL migrations (filled by Python from `config/company.yaml`) · **Phase:** 2 (filled in phase 3)
@@ -979,7 +1017,7 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 ## Schema `app`: website users and their data
 
 ### app.web_user
-- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 11)
+- **Owner:** SQL migrations · **Phase:** 2 (development users from phase 9 by `scripts/seed_dev_users.py`, read by the quote API's development login `X-Dev-User`; real logins from phase 11)
 - **Grain:** one person who has logged in to the website
 - **Primary key:** `user_id`
 
@@ -1078,6 +1116,9 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | pickup_country | char(2) | no | `'DE'` | ISO 3166 | Country of the pickup address; not DE -> OUT_OF_SCOPE (V019) |
 | delivery_country | char(2) | no | `'DE'` | ISO 3166 | Country of the delivery address (V019) |
 | input_errors | jsonb | no | `'[]'` | not empty exactly when `REJECTED_INPUT` | Input errors of a rejected request (V020): engine `{code, message, step, field}` or contract `{field, code, message_de, message_en, message}` (phase 8) |
+| response | jsonb | yes | | set together with `response_status` | The answer sent (QuoteResponse or ErrorResponse); returned again for a replay of the same request id and body (V023, decision 96) |
+| response_status | smallint | yes | | 200-599 | HTTP status of that answer (201 or 422) (V023) |
+| analyst_view | jsonb | yes | | | AnalystQuoteView calculated at submission (cost, margin, history, reasons, trace summary); analysts only, `GET /api/v1/analyst/requests/{request_id}` (V025) |
 
 ### quote.rfq_line
 - **Owner:** SQL migrations · **Phase:** 2 (filled from phase 7 by `pricing_engine/store.py`)
@@ -1104,6 +1145,8 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 - **Grain:** one version of one quote
 - **Primary key:** `(quote_id, version)`; `public_token` unique
 - **Extra rules:** `gross = net + vat`; `chargeable_weight >= actual_weight`; `valid_until >= issue_date` (V019; was `>= price_date`); history percentiles in order; `APPROVED` needs `approved_at`, `ACCEPTED` needs `accepted_at`
+- **State machine (V021, decision 95):** trigger `quote_status_change` (function `quote.check_status_change()`) allows only DRAFT -> SHOWN / PENDING_APPROVAL / WITHDRAWN; SHOWN -> ACCEPTED / DECLINED / EXPIRED / WITHDRAWN; PENDING_APPROVAL -> APPROVED / WITHDRAWN / EXPIRED; APPROVED -> ACCEPTED / DECLINED / EXPIRED / WITHDRAWN; any other change raises a check violation
+- **Guest token lookup (V024):** index `ix_quote_token_selector` on `left(public_token, 8)`; the API compares the full token in constant time
 - **Quote number:** `quote.next_quote_id()` returns `Q-<year>-<6 digits>` from sequence `quote.quote_no_seq`. The number keeps counting across years (no yearly restart); gaps are possible and accepted (see decision 20)
 
 | Column | Type | Null | Default | Rule | Meaning |
@@ -1183,7 +1226,7 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | event_id | bigint identity | no | generated | | Running number |
 | quote_id | text | no | | FK part | Quote number |
 | version | smallint | no | | FK part | Quote version |
-| event | text | no | | `SHOWN`, `PDF_DOWNLOADED`, `XLSX_DOWNLOADED`, `ACCEPTED`, `DECLINED`, `APPROVED`, `EXPIRED`, `REMINDER_SENT` | What happened |
+| event | text | no | | `SHOWN`, `PDF_DOWNLOADED`, `XLSX_DOWNLOADED`, `ACCEPTED`, `DECLINED`, `APPROVED`, `EXPIRED`, `REMINDER_SENT`, `WITHDRAWN`, `REJECTED` (last two V021) | What happened; WITHDRAWN `detail.reason`: `REPLACED` (new version), `OTHER_OPTION_ACCEPTED`; REJECTED: analyst reason and customer message |
 | user_id | text | yes | | FK `app.web_user` | Who did it; empty for guests or the system |
 | at | timestamptz | no | `now()` | | When it happened |
 | detail | jsonb | no | `'{}'` | | Additional facts |

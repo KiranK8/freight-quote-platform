@@ -521,6 +521,12 @@ def run(
         if problems:
             message += f"; {len(problems)} history change(s) allowed"
         _log(conn, file_hash, status, written, message)
+        if written:
+            # Rules changed: a new reference build id makes the quote API reload (decision 99).
+            conn.execute(
+                "UPDATE ref.build_info SET build_id = 'rules-' || to_char(now(), "
+                "'YYYYMMDD\"T\"HH24MISSUS'), built_at = now(), run_id = NULL"
+            )
     out(f"\nWritten in one transaction: {written} row(s). Logged in ops.load_log as {status}.")
     return 0
 

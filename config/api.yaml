@@ -1,0 +1,41 @@
+# Quote API settings (phase 9). No secrets here: passwords and the log salt are in .env.
+# Every value can be overridden by an environment variable: API__<SECTION>__<KEY>, e.g.
+# API__RATE_LIMITS__CUSTOMER="100000/hour" (used by the load test container).
+# Read and checked at start-up by quote_api/config.py; a wrong value stops the start.
+
+# dev: header X-Dev-User (user id in app.web_user) and X-Dev-Captcha for guests - only
+# allowed with APP_ENV=dev (the API refuses to start otherwise). Phase 11: keycloak.
+auth_mode: dev
+
+# Web pages allowed to call the API from a browser (CORS); phase 10 dev site.
+cors_origins:
+  - http://localhost:5173
+
+# Largest request body; bigger bodies get 413.
+max_body_bytes: 262144
+
+# Rate limits (limits library syntax "<count>/<period>"). Guests: per client IP (direct
+# connection; proxy headers come with HTTPS in phase 11). Customers: per user.
+rate_limits:
+  enabled: true
+  guest: 10/hour
+  customer: 120/hour
+  postcode: 60/minute
+
+# Database connection pool of api_user.
+pool_min_size: 2
+pool_max_size: 10
+pool_timeout_seconds: 3
+
+# Reference data snapshot cache: at most this many snapshots; ref.build_info is checked
+# at most every build_check_seconds.
+cache_max_entries: 32
+build_check_seconds: 5
+
+# Interactive API documentation (/docs, /redoc, /openapi.json) only in these environments.
+docs_environments: [dev]
+
+time_zone: Europe/Berlin
+
+# Fixed "today" for tests and demonstrations (YYYY-MM-DD); empty = real date. Refused in prod.
+fixed_today:

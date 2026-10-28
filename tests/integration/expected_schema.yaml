@@ -336,6 +336,18 @@ tables:
     zone: "text, null"
     discount: "text, null"
     insurance: "text, null"
+  ops.email_outbox:
+    id: "bigint, not null"
+    template: "text, not null"
+    recipient_type: "text, not null"
+    recipient_ref: "text, not null"
+    quote_no: "text, null"
+    payload: "jsonb, not null"
+    status: "text, not null"
+    created_at: "timestamp with time zone, not null"
+    sent_at: "timestamp with time zone, null"
+    attempts: "integer, not null"
+    last_error: "text, null"
   ops.extraction_log:
     extraction_id: "uuid, not null"
     load_id: "uuid, not null"
@@ -511,6 +523,9 @@ tables:
     pickup_country: "character(2), not null"
     delivery_country: "character(2), not null"
     input_errors: "jsonb, not null"
+    response: "jsonb, null"
+    response_status: "smallint, null"
+    analyst_view: "jsonb, null"
   quote.rfq_line:
     rfq_id: "bigint, not null"
     line_no: "smallint, not null"
@@ -524,6 +539,11 @@ tables:
     total_weight_kg: "numeric(12,3), not null"
     stackable: "boolean, not null"
     adr_class: "text, null"
+  ref.build_info:
+    singleton: "boolean, not null"
+    build_id: "text, not null"
+    built_at: "timestamp with time zone, not null"
+    run_id: "text, null"
   ref.company_profile:
     company_id: "bigint, not null"
     name: "text, not null"

@@ -39,6 +39,19 @@
   },
   "additionalProperties": false,
   "properties": {
+    "error_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Unexpected errors (500): id to find the details in the log",
+      "title": "Error Id"
+    },
     "errors": {
       "items": {
         "$ref": "#/$defs/ErrorItem"
@@ -59,8 +72,8 @@
       "title": "Request Id"
     },
     "schema_version": {
-      "const": "1.0",
-      "default": "1.0",
+      "const": "1.1",
+      "default": "1.1",
       "title": "Schema Version",
       "type": "string"
     }

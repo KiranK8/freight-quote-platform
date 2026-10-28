@@ -1,0 +1,13 @@
+# Runtime dependencies of the quote API container only (pinned, same versions as
+# requirements.txt). The image does not need dbt, office files or the data generator.
+python-dotenv==1.2.4
+PyYAML==6.0.3
+psycopg[binary]==3.3.6
+pydantic==2.14.1
+holidays==0.107
+fastapi==0.162.0
+uvicorn[standard]==0.54.0
+pydantic-settings==2.16.1
+psycopg-pool==3.3.3
+slowapi==0.1.10
+tzdata==2026.5

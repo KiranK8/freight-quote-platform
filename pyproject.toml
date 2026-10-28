@@ -16,12 +16,22 @@ target-version = "py312"
 # I = import order, UP = modern Python syntax, B = common bug patterns
 select = ["E", "W", "F", "I", "UP", "B"]
 
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares endpoint inputs as parameter defaults (Depends, Query, ...); these calls
+# are evaluated once and are safe there (the documented FastAPI pattern).
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.Path", "fastapi.Body",
+                          "fastapi.Header"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
 # Unknown markers are errors, so a typo in a marker name cannot silently skip tests.
 addopts = "--strict-markers"
+# Starlette asks to move the TestClient to the "httpx2" package; httpx 0.28 still works.
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
 markers = [
     "db: needs the running PostgreSQL database (docker compose up -d); run with: pytest -m db",
     "acceptance: acceptance test set of phase 8 (database needed); run with: pytest -m acceptance",
+    "api: quote API tests on the test database freight_test (scripts/create_test_db.py); run with: pytest -m api",
+    "live: needs the running API container on freight_test (http://localhost:8000); run with: pytest -m live",
 ]

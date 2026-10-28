@@ -103,8 +103,10 @@ def save(
     result: QuoteResult,
     snap: ReferenceSnapshot | None = None,
     body: dict[str, Any] | None = None,
+    user_id: str | None = None,
 ) -> StoreResult:
-    """Write the request and its quotes in one transaction (see module docstring)."""
+    """Write the request and its quotes in one transaction (see module docstring).
+    user_id: the logged-in web user (quote API, phase 9), stored in quote.rfq.user_id."""
     body = body if body is not None else request.model_dump(mode="json")
     digest = body_hash(body)
     if result.status == "REJECTED_INPUT":
@@ -128,7 +130,7 @@ def save(
             previous_rfq = prev[0]
 
         _insert_raw(conn, request.request_id, request.is_guest, body, digest)
-        rfq_id = _insert_rfq(conn, request, result, digest, previous_rfq)
+        rfq_id = _insert_rfq(conn, request, result, digest, previous_rfq, user_id)
         _insert_lines(conn, rfq_id, request)
 
         stored: list[StoredQuote] = []
@@ -152,6 +154,16 @@ def save(
                     "UPDATE quote.quote SET status = 'WITHDRAWN' "
                     "WHERE quote_id = %s AND version = %s",
                     (quote_id, old_version),
+                )
+                conn.execute(
+                    "INSERT INTO quote.quote_event (quote_id, version, event, user_id, detail) "
+                    "VALUES (%s, %s, 'WITHDRAWN', %s, %s)",
+                    (
+                        quote_id,
+                        old_version,
+                        user_id,
+                        Jsonb({"origin": ORIGIN, "reason": "REPLACED", "new_version": version}),
+                    ),
                 )
             if quote_id is None:
                 quote_id = conn.execute("SELECT quote.next_quote_id()").fetchone()[0]
@@ -423,6 +435,7 @@ def _insert_rfq(
     result: QuoteResult,
     digest: str,
     previous_rfq: int | None,
+    user_id: str | None = None,
 ) -> int:
     acc = request.accessorials
     un_numbers = sorted({n for line in request.lines for n in line.un_numbers}) or None
@@ -435,9 +448,9 @@ def _insert_rfq(
             delivery_city, delivery_country, service_level, requested_service_levels,
             goods_value_eur, insurance_requested, adr, adr_un_numbers, temperature_controlled,
             tail_lift_pickup, tail_lift_delivery, avis, pallet_exchange, dedicated_truck,
-            notes, status, previous_rfq_id, body_hash, pickup_window, delivery_date)
+            notes, status, previous_rfq_id, body_hash, pickup_window, delivery_date, user_id)
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING rfq_id
         """,
         (
@@ -476,6 +489,7 @@ def _insert_rfq(
             digest,
             request.pickup_window,
             request.delivery_date,
+            user_id,
         ),
     ).fetchone()[0]
 

@@ -1,0 +1,304 @@
+"""Read stored quotes and turn them into the answers of the contract.
+
+Customers and guests (QuoteDetail, QuoteSummary): amounts only once the price was shown
+(quote.shown_at set: SHOWN at once, or APPROVED by an analyst); never cost, margin,
+history or reason codes (decision 87). Analysts (AnalystQuoteDetail): everything, plus
+events and versions. "Latest version" = the highest version of a quote number.
+"""
+
+from __future__ import annotations
+
+import hmac
+from datetime import date
+from decimal import Decimal
+from typing import Any
+
+import psycopg
+from psycopg.rows import dict_row
+
+from common.contracts.errors import MESSAGES, texts
+from common.contracts.messages import (
+    AnalystHistory,
+    AnalystQueueItem,
+    AnalystQuoteDetail,
+    Line,
+    OptionRef,
+    QuoteDetail,
+    QuoteEventOut,
+    QuoteSummary,
+    Text,
+)
+
+COLUMNS = """
+    q.quote_id, q.version, q.status, q.service_level, q.service_type, q.price_date,
+    q.issue_date, q.valid_until, q.chargeable_weight_kg, q.net_amount_eur, q.vat_eur,
+    q.gross_amount_eur, q.cost_estimate_eur, q.margin_pct, q.shown_at, q.rfq_id,
+    q.customer_id, q.contract_id, q.tariff_id, q.zone, q.distance_km, q.price_source,
+    q.hist_n, q.hist_p10, q.hist_median, q.hist_p90, q.hist_check, q.decision_reasons,
+    q.approved_by, q.approved_at, q.public_token, q.calc_trace, q.created_at,
+    r.request_id, r.customer_reference, r.pickup_plz, r.pickup_city, r.pickup_date,
+    r.delivery_plz, r.delivery_city, r.user_id
+"""
+FROM = "FROM quote.quote AS q JOIN quote.rfq AS r USING (rfq_id)"
+ACCEPTABLE = ("SHOWN", "APPROVED")
+TOKEN_SELECTOR = 8
+
+
+def _rows(conn: psycopg.Connection, sql: str, params: Any = None) -> list[dict]:
+    with conn.cursor(row_factory=dict_row) as cur:
+        return cur.execute(sql, params).fetchall()
+
+
+def latest(conn: psycopg.Connection, quote_no: str, for_update: bool = False) -> dict | None:
+    lock = " FOR UPDATE OF q" if for_update else ""
+    rows = _rows(
+        conn,
+        f"SELECT {COLUMNS} {FROM} WHERE q.quote_id = %s ORDER BY q.version DESC LIMIT 1{lock}",
+        (quote_no,),
+    )
+    return rows[0] if rows else None
+
+
+def by_token(conn: psycopg.Connection, token: str) -> dict | None:
+    """The quote version behind a guest link; the token is compared in constant time."""
+    if not isinstance(token, str) or len(token) < 32 or len(token) > 100:
+        return None
+    candidates = _rows(
+        conn,
+        f"SELECT {COLUMNS} {FROM} WHERE left(q.public_token, {TOKEN_SELECTOR}) = %s "
+        "AND q.public_token IS NOT NULL",
+        (token[:TOKEN_SELECTOR],),
+    )
+    found = None
+    for row in candidates:
+        if hmac.compare_digest(row["public_token"].encode(), token.encode()):
+            found = row
+    return found
+
+
+def lines(conn: psycopg.Connection, quote_id: str, version: int) -> list[Line]:
+    rows = _rows(
+        conn,
+        "SELECT charge_code, description, basis, rate, quantity, unit, amount_eur AS amount, "
+        "vat_rate FROM quote.quote_line WHERE quote_id = %s AND version = %s ORDER BY line_no",
+        (quote_id, version),
+    )
+    return [Line(**r) for r in rows]
+
+
+def siblings(conn: psycopg.Connection, row: dict) -> list[OptionRef]:
+    """The other options of the same request (their versions belonging to that request)."""
+    rows = _rows(
+        conn,
+        "SELECT quote_id, version, service_level, status FROM quote.quote "
+        "WHERE rfq_id = %s AND quote_id <> %s ORDER BY quote_id",
+        (row["rfq_id"], row["quote_id"]),
+    )
+    return [_ref(r) for r in rows]
+
+
+def _ref(r: dict) -> OptionRef:
+    return OptionRef(
+        quote_number=r["quote_id"],
+        version=r["version"],
+        service_level=r["service_level"],
+        status=r["status"],
+    )
+
+
+def _text(code: str) -> Text:
+    de, en = texts(code, catalogue=MESSAGES)
+    return Text(code=code, message_de=de, message_en=en)
+
+
+def last_event(conn: psycopg.Connection, quote_id: str, version: int, event: str) -> dict | None:
+    rows = _rows(
+        conn,
+        "SELECT detail FROM quote.quote_event WHERE quote_id = %s AND version = %s "
+        "AND event = %s ORDER BY event_id DESC LIMIT 1",
+        (quote_id, version, event),
+    )
+    return rows[0]["detail"] if rows else None
+
+
+def _messages(conn: psycopg.Connection, row: dict) -> list[Text]:
+    status = row["status"]
+    if status == "PENDING_APPROVAL":
+        return [_text("PRICE_IN_REVIEW")]
+    if status == "ACCEPTED":
+        return [_text("QUOTE_ACCEPTED_INFO")]
+    if status == "DECLINED":
+        return [_text("QUOTE_DECLINED_INFO")]
+    if status == "EXPIRED":
+        return [_text("QUOTE_EXPIRED_INFO")]
+    if status == "WITHDRAWN":
+        rejected = last_event(conn, row["quote_id"], row["version"], "REJECTED")
+        if rejected is None:
+            return [_text("QUOTE_WITHDRAWN_INFO")]
+        message = rejected.get("customer_message") or ""
+        return [
+            _text("QUOTE_REJECTED_INFO"),
+            Text(code="MESSAGE_FROM_PRICING", message_de=message, message_en=message),
+        ]
+    if status in ACCEPTABLE:
+        return [_text("PRICE_SHOWN")]
+    return []
+
+
+def detail_fields(conn: psycopg.Connection, row: dict, today: date) -> dict:
+    shown = row["shown_at"] is not None
+    acceptable = row["status"] in ACCEPTABLE and row["valid_until"] >= today
+    return {
+        "quote_number": row["quote_id"],
+        "version": row["version"],
+        "status": row["status"],
+        "service_level": row["service_level"],
+        "request_id": row["request_id"],
+        "customer_reference": row["customer_reference"],
+        "price_date": row["price_date"],
+        "issue_date": row["issue_date"],
+        "valid_until": row["valid_until"],
+        "pickup_plz": row["pickup_plz"],
+        "pickup_city": row["pickup_city"],
+        "pickup_date": row["pickup_date"],
+        "delivery_plz": row["delivery_plz"],
+        "delivery_city": row["delivery_city"],
+        "chargeable_weight_kg": row["chargeable_weight_kg"],
+        "lines": lines(conn, row["quote_id"], row["version"]) if shown else [],
+        "net_eur": row["net_amount_eur"] if shown else None,
+        "vat_eur": row["vat_eur"] if shown else None,
+        "gross_eur": row["gross_amount_eur"] if shown else None,
+        "allowed_actions": ["ACCEPT", "DECLINE"] if acceptable else [],
+        "other_options": siblings(conn, row),
+        "messages": _messages(conn, row),
+    }
+
+
+def detail(conn: psycopg.Connection, row: dict, today: date) -> QuoteDetail:
+    return QuoteDetail(**detail_fields(conn, row, today))
+
+
+def summary(row: dict) -> QuoteSummary:
+    return QuoteSummary(
+        quote_number=row["quote_id"],
+        version=row["version"],
+        status=row["status"],
+        service_level=row["service_level"],
+        customer_reference=row["customer_reference"],
+        price_date=row["price_date"],
+        valid_until=row["valid_until"],
+        pickup_plz=row["pickup_plz"],
+        delivery_plz=row["delivery_plz"],
+        gross_eur=row["gross_amount_eur"] if row["shown_at"] is not None else None,
+    )
+
+
+def customer_quotes(
+    conn: psycopg.Connection, customer_id: str, status: str | None, limit: int, offset: int
+) -> tuple[list[QuoteSummary], int]:
+    latest_cte = (
+        f"WITH latest AS (SELECT DISTINCT ON (q.quote_id) {COLUMNS} {FROM} "
+        "WHERE q.customer_id = %(c)s ORDER BY q.quote_id, q.version DESC) "
+    )
+    params = {"c": customer_id, "s": status, "l": limit, "o": offset}
+    where = "WHERE (%(s)s::text IS NULL OR status = %(s)s)"
+    total = conn.execute(f"{latest_cte} SELECT count(*) FROM latest {where}", params).fetchone()[0]
+    rows = _rows(
+        conn,
+        f"{latest_cte} SELECT * FROM latest {where} "
+        "ORDER BY created_at DESC, quote_id DESC LIMIT %(l)s OFFSET %(o)s",
+        params,
+    )
+    return [summary(r) for r in rows], total
+
+
+def queue(conn: psycopg.Connection, limit: int, offset: int) -> tuple[list[AnalystQueueItem], int]:
+    latest_cte = (
+        f"WITH latest AS (SELECT DISTINCT ON (q.quote_id) {COLUMNS} {FROM} "
+        "ORDER BY q.quote_id, q.version DESC) "
+    )
+    where = "WHERE status = 'PENDING_APPROVAL'"
+    total = conn.execute(f"{latest_cte} SELECT count(*) FROM latest {where}").fetchone()[0]
+    rows = _rows(
+        conn,
+        f"{latest_cte} SELECT * FROM latest {where} "
+        "ORDER BY issue_date, quote_id LIMIT %(l)s OFFSET %(o)s",
+        {"l": limit, "o": offset},
+    )
+    items = [
+        AnalystQueueItem(
+            quote_number=r["quote_id"],
+            version=r["version"],
+            customer_id=r["customer_id"],
+            service_level=r["service_level"],
+            service_type=r["service_type"],
+            price_date=r["price_date"],
+            issue_date=r["issue_date"],
+            valid_until=r["valid_until"],
+            gross_eur=r["gross_amount_eur"],
+            margin_pct=r["margin_pct"],
+            decision_reasons=[x.get("code", "") for x in r["decision_reasons"] or []],
+        )
+        for r in rows
+    ]
+    return items, total
+
+
+def analyst_detail(conn: psycopg.Connection, row: dict, today: date) -> AnalystQuoteDetail:
+    base = detail_fields(conn, row, today)
+    base.update(
+        lines=lines(conn, row["quote_id"], row["version"]),
+        net_eur=row["net_amount_eur"],
+        vat_eur=row["vat_eur"],
+        gross_eur=row["gross_amount_eur"],
+    )
+    steps = (row["calc_trace"] or {}).get("steps") or []
+    history = next((s for s in steps if s.get("step") == 15), {})
+    value = history.get("value")
+    events = _rows(
+        conn,
+        "SELECT event, at, user_id, detail FROM quote.quote_event WHERE quote_id = %s "
+        "ORDER BY event_id",
+        (row["quote_id"],),
+    )
+    versions = _rows(
+        conn,
+        "SELECT quote_id, version, service_level, status FROM quote.quote WHERE quote_id = %s "
+        "ORDER BY version",
+        (row["quote_id"],),
+    )
+    return AnalystQuoteDetail(
+        **base,
+        customer_id=row["customer_id"],
+        service_type=row["service_type"],
+        contract_id=row["contract_id"],
+        tariff_id=row["tariff_id"],
+        zone=row["zone"],
+        distance_km=row["distance_km"],
+        price_source=row["price_source"],
+        cost_eur=row["cost_estimate_eur"],
+        margin_pct=row["margin_pct"],
+        history=AnalystHistory(
+            verdict=row["hist_check"],
+            scope=history.get("scope"),
+            compared=history.get("compared"),
+            band_code=history.get("band_code"),
+            value=None if value is None else round(Decimal(str(value)), 4),
+            n=row["hist_n"],
+            p10=row["hist_p10"],
+            median=row["hist_median"],
+            p90=row["hist_p90"],
+        ),
+        decision_reasons=[
+            Text(
+                code=x.get("code", ""),
+                message_de=x.get("message", ""),
+                message_en=x.get("message", ""),
+            )
+            for x in row["decision_reasons"] or []
+        ],
+        approved_by=row["approved_by"],
+        approved_at=row["approved_at"],
+        events=[QuoteEventOut(**e) for e in events],
+        versions=[_ref(v) for v in versions],
+    )

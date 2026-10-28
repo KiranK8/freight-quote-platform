@@ -30,6 +30,31 @@ services:
       retries: 10
       start_period: 10s
 
+  api:
+    # Quote API (phase 9). Build: docker compose build api   Start: docker compose up -d api
+    build: .
+    image: freight-quote-api:0.9.0
+    container_name: freight-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      # Inside the compose network the database is the service "db".
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      # Test runs point the container at the test database (step 7 of phase 9):
+      #   $env:API_POSTGRES_DB = "freight_test"; docker compose up -d api
+      POSTGRES_DB: ${API_POSTGRES_DB:-freight}
+      API__FIXED_TODAY: ${API_FIXED_TODAY:-}
+      API__RATE_LIMITS__GUEST: ${API_RATE_LIMIT_GUEST:-10/hour}
+      API__RATE_LIMITS__CUSTOMER: ${API_RATE_LIMIT_CUSTOMER:-120/hour}
+      API__RATE_LIMITS__POSTCODE: ${API_RATE_LIMIT_POSTCODE:-60/minute}
+    ports:
+      # Only reachable from this computer.
+      - "127.0.0.1:8000:8000"
+
 volumes:
   freight_pgdata:
     # Fixed name, so the volume is not prefixed with the project name.

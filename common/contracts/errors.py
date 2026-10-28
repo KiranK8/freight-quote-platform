@@ -116,6 +116,60 @@ ERRORS: dict[str, tuple[str, str]] = {
         "Die Anfrage konnte nicht gelesen werden.",
         "The request could not be read.",
     ),
+    # quote API (phase 9)
+    "ACCOUNT_BLOCKED": ("Ihr Konto ist gesperrt.", "Your account is blocked."),
+    "FORBIDDEN": ("Dafür fehlt Ihnen die Berechtigung.", "You are not allowed to do this."),
+    "NOT_FOUND": ("Nicht gefunden.", "Not found."),
+    "INVALID_STATE": (
+        "Im Status {detail} ist das nicht möglich.",
+        "This is not possible in status {detail}.",
+    ),
+    "QUOTE_EXPIRED": ("Das Angebot ist abgelaufen.", "The quote has expired."),
+    "OPTION_NOT_AVAILABLE": (
+        "Diese Option gibt es für die Anfrage nicht (mehr).",
+        "This option is not (or no longer) available for the request.",
+    ),
+    "REPLACED_QUOTE_UNKNOWN": (
+        "Das zu ändernde Angebot wurde nicht gefunden.",
+        "The quote to be changed was not found.",
+    ),
+    "REPLACE_TWICE": (
+        "Bitte nur replaces_quote_no oder previous_request_id angeben.",
+        "Please give either replaces_quote_no or previous_request_id, not both.",
+    ),
+    "QUOTE_CLOSED": (
+        "Das Angebot ist abgeschlossen und kann nicht mehr geändert werden.",
+        "The quote is closed and can no longer be changed.",
+    ),
+    "PREVIOUS_REQUEST_UNKNOWN": (
+        "Die zu ändernde Anfrage wurde nicht gefunden.",
+        "The request to be changed was not found.",
+    ),
+    "RATE_LIMITED": (
+        "Zu viele Anfragen. Bitte in {detail} Sekunden erneut versuchen.",
+        "Too many requests. Please try again in {detail} seconds.",
+    ),
+    "BODY_TOO_LARGE": (
+        "Die Anfrage ist zu groß (höchstens {detail}).",
+        "The request is too large (at most {detail}).",
+    ),
+    "BODY_INVALID_JSON": (
+        "Der Inhalt ist kein gültiges JSON ({detail}).",
+        "The body is not valid JSON ({detail}).",
+    ),
+    "METHOD_NOT_ALLOWED": ("Diese Methode ist hier nicht erlaubt.", "Method not allowed here."),
+    "SERVICE_UNAVAILABLE": (
+        "Der Dienst ist vorübergehend nicht erreichbar. Bitte später erneut versuchen.",
+        "The service is temporarily unavailable. Please try again later.",
+    ),
+    "REPRICE_NOT_POSSIBLE": (
+        "Neu berechnen ist nicht möglich: {detail}",
+        "Repricing is not possible: {detail}",
+    ),
+    "INTERNAL_ERROR": (
+        "Interner Fehler (Fehlernummer {detail}).",
+        "Internal error (error id {detail}).",
+    ),
 }
 
 # Messages shown to customers and guests (never reason codes).
@@ -145,6 +199,32 @@ MESSAGES: dict[str, tuple[str, str]] = {
         "Fehlende Maße wurden aus der Verpackungsart ergänzt.",
         "Missing dimensions were taken from the packaging type.",
     ),
+    # status of a stored quote (quote API, phase 9)
+    "QUOTE_ACCEPTED_INFO": (
+        "Vielen Dank, Sie haben das Angebot angenommen. Wir melden uns zur Abholung.",
+        "Thank you for accepting the quote. We will contact you about the pickup.",
+    ),
+    "QUOTE_DECLINED_INFO": ("Sie haben das Angebot abgelehnt.", "You declined the quote."),
+    "QUOTE_EXPIRED_INFO": (
+        "Das Angebot ist abgelaufen. Bitte fragen Sie neu an.",
+        "The quote has expired. Please send a new request.",
+    ),
+    "QUOTE_WITHDRAWN_INFO": (
+        "Dieses Angebot gilt nicht mehr (ersetzt oder eine andere Option angenommen).",
+        "This quote is no longer valid (replaced, or another option was accepted).",
+    ),
+    "QUOTE_REJECTED_INFO": (
+        "Wir können Ihnen für diese Anfrage leider kein Angebot machen.",
+        "Unfortunately we cannot make you an offer for this request.",
+    ),
+}
+
+# Reasons a customer can give when declining a quote (quote API, phase 9).
+DECLINE_REASONS: dict[str, tuple[str, str]] = {
+    "PRICE": ("Preis", "Price"),
+    "TRANSIT_TIME": ("Laufzeit", "Transit time"),
+    "SERVICE": ("Leistung", "Service"),
+    "OTHER": ("Sonstiges", "Other"),
 }
 
 # Engine warnings that customers may see (the rest stays internal).

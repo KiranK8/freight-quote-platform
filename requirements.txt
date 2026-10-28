@@ -14,3 +14,12 @@ pypdf==6.21.2
 pdfplumber==0.11.10
 # Pricing engine (phase 7): public holidays per federal state (pickup must be a working day)
 holidays==0.107
+# Quote API (phase 9): web framework, ASGI server (with uvloop/httptools/websockets extras),
+# settings from .env and config/api.yaml, database connection pool, rate limits
+fastapi==0.162.0
+uvicorn[standard]==0.54.0
+pydantic-settings==2.16.1
+psycopg-pool==3.3.3
+slowapi==0.1.10
+# Time zones for zoneinfo (Europe/Berlin): Windows and slim images have no system database
+tzdata==2026.5

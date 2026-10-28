@@ -1,0 +1,126 @@
+{
+  "$defs": {
+    "QuoteSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "customer_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Customer Reference"
+        },
+        "delivery_plz": {
+          "title": "Delivery Plz",
+          "type": "string"
+        },
+        "gross_eur": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Empty until the price is shown",
+          "title": "Gross Eur"
+        },
+        "pickup_plz": {
+          "title": "Pickup Plz",
+          "type": "string"
+        },
+        "price_date": {
+          "format": "date",
+          "title": "Price Date",
+          "type": "string"
+        },
+        "quote_number": {
+          "title": "Quote Number",
+          "type": "string"
+        },
+        "service_level": {
+          "title": "Service Level",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "DRAFT",
+            "SHOWN",
+            "PENDING_APPROVAL",
+            "APPROVED",
+            "ACCEPTED",
+            "DECLINED",
+            "EXPIRED",
+            "WITHDRAWN"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "valid_until": {
+          "format": "date",
+          "title": "Valid Until",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "quote_number",
+        "version",
+        "status",
+        "service_level",
+        "price_date",
+        "valid_until",
+        "pickup_plz",
+        "delivery_plz"
+      ],
+      "title": "QuoteSummary",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/QuoteSummary"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "limit": {
+      "title": "Limit",
+      "type": "integer"
+    },
+    "offset": {
+      "title": "Offset",
+      "type": "integer"
+    },
+    "schema_version": {
+      "const": "1.1",
+      "default": "1.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "total": {
+      "title": "Total",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "items",
+    "total",
+    "limit",
+    "offset"
+  ],
+  "title": "QuoteList",
+  "type": "object"
+}

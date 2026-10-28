@@ -3,7 +3,15 @@
 EngineDriver  contract check -> mapping -> engine -> store -> answer, in-process
               (common.contracts.service.submit), each case in a transaction that is rolled
               back: no test quote stays in the database
-HttpDriver    phase 9: the same cases against the HTTP API (stub)
+HttpDriver    phase 9: the same cases over HTTP against the quote API, as the website will
+              send them (login headers, JSON). Two modes:
+                in-process  FastAPI TestClient on freight_test, every case in a
+                            transaction that is rolled back
+                container   a running API (--base-url), e.g. the Docker container on
+                            freight_test with API_FIXED_TODAY=2026-11-02; requests are
+                            committed there (a second run answers with replays)
+              HTTP 201 Created counts as the contract's success status 200; the analyst
+              view comes from GET /api/v1/analyst/requests/{request_id}.
 
 For every case the analyst view is compared with tests/acceptance/expected/quote_expected.csv
 (status, price source, service type, zone, km, chargeable kg, history, every line, net,
@@ -16,6 +24,11 @@ Usage (venv active, database running):
                                                        (docs/reports/phase-08-acceptance.md)
     python -m tests.acceptance.runner --write-baseline write the BASELINE rows from the engine
                                                        (only after reviewing them, step 9)
+    python -m tests.acceptance.runner --driver http-inprocess   HTTP, in-process
+    python -m tests.acceptance.runner --driver http --base-url http://localhost:8000
+                                                       HTTP against a running API
+                                                       (reads its database, default
+                                                       freight_test, for the stored-row checks)
 pytest: pytest -m acceptance
 """
 
@@ -45,6 +58,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 EXPECTED = HERE / "expected" / "quote_expected.csv"
 REPORT = ROOT / "docs" / "reports" / "phase-08-acceptance.md"
+HTTP_REPORT = ROOT / "docs" / "reports" / "phase-09-acceptance-http.md"
+TEST_DB = "freight_test"
 REASON_CODES = {
     "MARGIN_BELOW_FLOOR",
     "GROSS_ABOVE_AUTO_LIMIT",
@@ -107,11 +122,9 @@ def read_json(path: Path) -> dict:
 def auth_of(spec: dict) -> AuthContext:
     if spec["kind"] == "GUEST":
         return AuthContext(kind="GUEST", captcha_verified=spec.get("captcha_verified", True))
-    return AuthContext(
-        kind=spec["kind"],
-        user_id=f"acceptance-{spec.get('customer_id')}",
-        customer_id=spec.get("customer_id"),
-    )
+    # No web user: the EngineDriver prices as the engine does without a login (the customer
+    # number is the contact); the HttpDriver logs in as dev-customer-<no> (phase 9).
+    return AuthContext(kind=spec["kind"], role="CUSTOMER", customer_id=spec.get("customer_id"))
 
 
 # --- drivers --------------------------------------------------------------------------------
@@ -181,26 +194,106 @@ class EngineDriver:
         }
 
 
-class HttpDriver:
-    """Phase 9: POST the body to the quote API with a test login; same cases, same checks."""
+class HttpDriver(EngineDriver):
+    """Phase 9: the body goes to POST /api/v1/quotes with the development login of the
+    case's customer (X-Dev-User: dev-customer-<no>) or as a guest with a solved captcha;
+    the analyst view is read as dev-analyst. rfq() and row_counts() read the API's
+    database directly (inherited from EngineDriver)."""
 
-    def __init__(self, base_url: str):
+    ANALYST = {"X-Dev-User": "dev-analyst"}
+
+    def __init__(self, base_url: str | None = None, dbname: str = TEST_DB):
+        super().__init__()
         self.base_url = base_url
+        self.dbname = dbname
+        self.client = None
+        self.app = None
 
-    def session(self):
-        raise NotImplementedError("the HTTP API is built in phase 9")
+    def _connect(self):
+        from common.config import load_env
+        from common.db import connect
 
-    def submit(self, body, auth, clock):  # pragma: no cover - phase 9
-        raise NotImplementedError
+        env = load_env()
+        return connect(
+            user="api_user", password=env["API_PASSWORD"], dbname=self.dbname, autocommit=True
+        )
 
-    def open_guest_link(self, token):  # pragma: no cover - phase 9
-        raise NotImplementedError
+    @contextmanager
+    def session(self) -> Iterator[HttpDriver]:
+        if self.base_url:
+            yield from self._container_session()
+        else:
+            yield from self._inprocess_session()
 
-    def rfq(self, request_id):  # pragma: no cover - phase 9
-        raise NotImplementedError
+    def _container_session(self):
+        import httpx
 
-    def row_counts(self):  # pragma: no cover - phase 9
-        raise NotImplementedError
+        with self._connect() as conn, httpx.Client(base_url=self.base_url, timeout=30) as c:
+            self.conn, self.client = conn, c
+            try:
+                yield self
+            finally:
+                self.conn = self.client = None
+
+    def _inprocess_session(self):
+        from fastapi.testclient import TestClient
+
+        from quote_api.config import load_settings
+        from quote_api.main import create_app
+
+        with self._connect() as conn:
+            self.conn = conn
+
+            @contextmanager
+            def shared():
+                yield conn
+
+            unlimited = {
+                "guest": "100000/hour",
+                "customer": "100000/hour",
+                "postcode": "100000/minute",
+            }
+            settings = load_settings(postgres_db=self.dbname, api={"rate_limits": unlimited})
+            self.app = create_app(settings, db_source=shared)
+            try:
+                with conn.transaction(force_rollback=True), TestClient(self.app) as client:
+                    self.client = client
+                    yield self
+            finally:
+                self.conn = self.client = self.app = None
+
+    def _headers(self, auth: AuthContext) -> dict[str, str]:
+        if auth.kind == "GUEST":
+            return {"X-Dev-Captcha": "passed"} if auth.captcha_verified else {}
+        return {"X-Dev-User": f"dev-customer-{auth.customer_id}"}
+
+    def _check_clock(self, clock: date) -> None:
+        if self.app is not None:
+            from quote_api.clock import Clock
+
+            self.app.state.clock = Clock(fixed=clock)
+            return
+        today = self.client.get("/api/v1/admin/status", headers={"X-Dev-User": "dev-admin"})
+        if today.status_code != 200 or today.json()["today"] != clock.isoformat():
+            raise RuntimeError(
+                f"the API's date is not {clock} (set API_FIXED_TODAY={clock} for the container)"
+            )
+
+    def submit(self, body: dict, auth: AuthContext, clock: date) -> Reply:
+        self._check_clock(clock)
+        r = self.client.post("/api/v1/quotes", json=body, headers=self._headers(auth))
+        customer = r.json()
+        status = 200 if r.status_code == 201 else r.status_code
+        analyst = None
+        request_id = body.get("request_id") if isinstance(body, dict) else None
+        if status == 200 and request_id:
+            a = self.client.get(f"/api/v1/analyst/requests/{request_id}", headers=self.ANALYST)
+            if a.status_code == 200:
+                analyst = a.json()
+        return Reply(status, customer, analyst)
+
+    def open_guest_link(self, token: str) -> bool:
+        return self.client.get(f"/api/v1/guest/quotes/{token}").status_code == 200
 
 
 # --- comparing --------------------------------------------------------------------------------
@@ -308,7 +401,8 @@ def customer_problems(reply: Reply) -> list[str]:
         if code in text:
             problems.append(f"customer answer contains reason code {code}")
     for o in reply.customer.get("options", []):
-        if o["status"] != "SHOWN" and (o["gross_eur"] is not None or o["lines"]):
+        # waiting for approval: no amounts (a replay may show a later state, phase 9)
+        if o["status"] == "PENDING_APPROVAL" and (o["gross_eur"] is not None or o["lines"]):
             problems.append(f"{o['service_level']}: amounts shown while waiting for approval")
     return problems
 
@@ -538,16 +632,38 @@ def write_baseline(run: RunResult) -> int:
     return len(new)
 
 
-def report(run: RunResult) -> str:
+HEADERS = {
+    "engine": [
+        "# Phase 8 acceptance test report",
+        "",
+        "Written by `python -m tests.acceptance.runner --report` (EngineDriver: contract check,",
+        "mapping, engine, store, answer; every case rolled back). Clock 2026-11-02.",
+    ],
+    "http-inprocess": [
+        "# Phase 9 acceptance test report (HTTP)",
+        "",
+        "Written by `python -m tests.acceptance.runner --driver http-inprocess --report`",
+        "(HttpDriver: FastAPI TestClient on freight_test, every case rolled back).",
+        "Clock 2026-11-02.",
+    ],
+    "http": [
+        "# Phase 9 acceptance test report (HTTP)",
+        "",
+        "Written by `python -m tests.acceptance.runner --driver http --base-url ... --report`",
+        "(HttpDriver against the running API container on freight_test, API_FIXED_TODAY",
+        "2026-11-02; requests are committed in freight_test). Same cases and expected answers",
+        "as phase 8.",
+    ],
+}
+
+
+def report(run: RunResult, driver: str = "engine") -> str:
     def esc(text: str) -> str:
         return str(text).replace("|", "/").replace("\n", " ")
 
     total = len(run.cases) + len(run.invalid) + len(run.flows)
     lines = [
-        "# Phase 8 acceptance test report",
-        "",
-        "Written by `python -m tests.acceptance.runner --report` (EngineDriver: contract check,",
-        "mapping, engine, store, answer; every case rolled back). Clock 2026-11-02.",
+        *HEADERS[driver],
         "",
         f"Result: **{total - len(run.failed)} of {total} passed** "
         f"({len(run.cases)} cases, {len(run.invalid)} invalid requests, {len(run.flows)} flows).",
@@ -587,15 +703,34 @@ def report(run: RunResult) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _option(args: list[str], name: str, default: str | None = None) -> str | None:
+    return args[args.index(name) + 1] if name in args else default
+
+
+def make_driver(kind: str, base_url: str | None = None, dbname: str = TEST_DB) -> Driver:
+    if kind == "engine":
+        return EngineDriver()
+    if kind == "http-inprocess":
+        return HttpDriver(None, dbname)
+    if kind == "http":
+        return HttpDriver(base_url or "http://127.0.0.1:8000", dbname)
+    raise SystemExit(f"unknown driver {kind}: engine, http-inprocess or http")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    run = run_all()
+    kind = _option(args, "--driver", "engine")
+    driver = make_driver(kind, _option(args, "--base-url"), _option(args, "--dbname", TEST_DB))
+    run = run_all(driver)
     if "--write-baseline" in args:
         print(f"BASELINE rows written: {write_baseline(run)}")
-        run = run_all()
+        run = run_all(driver)
     if "--report" in args:
-        REPORT.write_bytes(report(run).encode("utf-8"))
-        print(f"written {REPORT.relative_to(ROOT)}")
+        target = REPORT if kind == "engine" else HTTP_REPORT
+        if kind == "http-inprocess":
+            target = target.with_name("phase-09-acceptance-http-inprocess.md")
+        target.write_bytes(report(run, kind).encode("utf-8"))
+        print(f"written {target.relative_to(ROOT)}")
     total = len(run.cases) + len(run.invalid) + len(run.flows)
     print(f"{total - len(run.failed)} of {total} passed")
     for r in run.failed:

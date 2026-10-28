@@ -113,6 +113,14 @@ updated documentation, including study notes in `docs/learning/`.
 - **Deliverables:** FastAPI endpoints to submit a request and get or list quotes,
   request validation, storage in the `quote` schema, OpenAPI documentation, API tests.
 - **Done when:** a request sent to the API returns a stored, correctly priced quote.
+- **Status:** done. `quote_api/` (FastAPI, sync endpoints, pool of `api_user`): 19 endpoints
+  under `/api/v1` plus `/health` and `/ready`; development login `X-Dev-User` (dev only);
+  lifecycle with state machine (service + database trigger), transactional e-mail outbox,
+  idempotent submissions with stored answers, rate limits, JSON logs without personal
+  data, security headers, Docker image and compose service; migrations V021-V025; test
+  database `freight_test`. Acceptance 52/52 with EngineDriver, HTTP in-process and HTTP
+  against the container; load test p95 submit 68 ms, 0 errors ([api.md](api.md),
+  [security.md](security.md), decisions 93-103).
 
 ## Phase 10: Website
 - **Goal:** customers can request a quote in the browser.

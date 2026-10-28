@@ -1,0 +1,103 @@
+{
+  "$defs": {
+    "OptionRef": {
+      "additionalProperties": false,
+      "properties": {
+        "quote_number": {
+          "title": "Quote Number",
+          "type": "string"
+        },
+        "service_level": {
+          "title": "Service Level",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "DRAFT",
+            "SHOWN",
+            "PENDING_APPROVAL",
+            "APPROVED",
+            "ACCEPTED",
+            "DECLINED",
+            "EXPIRED",
+            "WITHDRAWN"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "quote_number",
+        "version",
+        "service_level",
+        "status"
+      ],
+      "title": "OptionRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "new_versions": {
+      "description": "Reprice: the new versions",
+      "items": {
+        "$ref": "#/$defs/OptionRef"
+      },
+      "title": "New Versions",
+      "type": "array"
+    },
+    "quote_number": {
+      "title": "Quote Number",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.1",
+      "default": "1.1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "DRAFT",
+        "SHOWN",
+        "PENDING_APPROVAL",
+        "APPROVED",
+        "ACCEPTED",
+        "DECLINED",
+        "EXPIRED",
+        "WITHDRAWN"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "valid_until": {
+      "format": "date",
+      "title": "Valid Until",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "integer"
+    },
+    "withdrawn": {
+      "description": "Quotes withdrawn by this action",
+      "items": {
+        "$ref": "#/$defs/OptionRef"
+      },
+      "title": "Withdrawn",
+      "type": "array"
+    }
+  },
+  "required": [
+    "quote_number",
+    "version",
+    "status",
+    "valid_until"
+  ],
+  "title": "ActionResult",
+  "type": "object"
+}

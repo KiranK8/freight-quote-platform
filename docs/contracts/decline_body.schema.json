@@ -1,0 +1,33 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "reason": {
+      "enum": [
+        "PRICE",
+        "TRANSIT_TIME",
+        "SERVICE",
+        "OTHER"
+      ],
+      "title": "Reason",
+      "type": "string"
+    },
+    "text": {
+      "anyOf": [
+        {
+          "maxLength": 1000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Text"
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "title": "DeclineBody",
+  "type": "object"
+}

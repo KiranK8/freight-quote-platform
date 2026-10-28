@@ -1,4 +1,4 @@
-# API contract (schema version 1.0)
+# API contract (schema version 1.1)
 
 The agreement between the website (phase 10) and the quote API (phase 9): what the
 browser sends, who is asking, what comes back and what errors look like. The models are in
@@ -49,6 +49,30 @@ out of date). The acceptance test set (`tests/acceptance/`) is written in this f
 Every rejected request is stored (decision 82): raw body in bronze, `quote.rfq` with status
 REJECTED_INPUT and the error codes.
 
+## Changelog
+
+| Version | Date | Change |
+|---|---|---|
+| 1.0 | 2026-10-27 | First version (phase 8): request, login context, customer answer, analyst view, errors |
+| 1.1 | 2026-10-28 | Quote API (phase 9): only optional fields and new models, listed below. Answers say `"schema_version": "1.1"`; requests may say `"1.0"` or `"1.1"` (a 1.0 body is a valid 1.1 body); other values: `SCHEMA_VERSION_UNSUPPORTED`. A replay returns the answer as stored (also its version), with the current state of each option |
+
+### Additions in 1.1
+
+All additions are optional fields or new models, so 1.0 bodies stay valid:
+
+| Change | Why |
+|---|---|
+| `QuoteRequestBody.replaces_quote_no` | a changed request names the quote it replaces (alternative to `previous_request_id`; giving both is `REPLACE_TWICE`) |
+| `AuthContext.role` | CUSTOMER, ANALYST or ADMIN from the login |
+| `ErrorResponse.error_id` | unexpected errors (500) carry only this id |
+| `Option.status` | every quote status (a stored quote can be APPROVED, ACCEPTED, ...) |
+| `Option.allowed_actions` | `ACCEPT`, `DECLINE` while the option can be accepted; a replay shows the current value |
+| new models | `QuoteDetail`, `QuoteList`, `AcceptBody`, `DeclineBody`, `ApproveBody`, `RejectBody`, `ActionResult`, `AnalystQueue`, `AnalystQuoteDetail`, `PostcodeInfo`, `FormOptions` - JSON Schemas in [contracts/](contracts/), endpoints in [api.md](api.md) |
+| new error codes | `ACCOUNT_BLOCKED`, `FORBIDDEN`, `NOT_FOUND`, `INVALID_STATE`, `QUOTE_EXPIRED`, `QUOTE_CLOSED`, `OPTION_NOT_AVAILABLE`, `REPLACED_QUOTE_UNKNOWN`, `REPLACE_TWICE`, `PREVIOUS_REQUEST_UNKNOWN`, `RATE_LIMITED`, `BODY_TOO_LARGE`, `BODY_INVALID_JSON`, `METHOD_NOT_ALLOWED`, `REPRICE_NOT_POSSIBLE`, `SERVICE_UNAVAILABLE`, `INTERNAL_ERROR` |
+
+A test (`tests/api/test_openapi_contract.py`) checks that the API's `/openapi.json` uses
+exactly these JSON Schemas.
+
 ## Flow (what the API will do, `common/contracts/service.submit`)
 1. Read the body (structure) -> errors: 422.
 2. Business checks with today's date -> errors: 422.
@@ -64,7 +88,7 @@ Customer 4711 is logged in, so the body has no customer. Length and width are mi
 
 ```json
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "request_id": "3f8e2c1a-7b4d-4e59-a6f0-2d1c9b8e7a65",
   "customer_reference": "PO-2026-118",
   "pickup": {
@@ -120,7 +144,7 @@ Two options, each its own quote with number, version and validity; no cost, marg
 
 ```json
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "request_id": "3f8e2c1a-7b4d-4e59-a6f0-2d1c9b8e7a65",
   "request_status": "PRICED",
   "price_date": "2026-11-10",
@@ -284,7 +308,7 @@ Shortened (lines, trace). Adds service type, price source, cost, margin (4 decim
 
 ```json
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "request_id": "3f8e2c1a-7b4d-4e59-a6f0-2d1c9b8e7a66",
   "request_status": "PRICED",
   "customer_id": "4711",
@@ -440,7 +464,7 @@ Malformed postcode, Sunday pickup and height 0 in one request: all three errors 
 
 ```json
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "request_id": "3f8e2c1a-7b4d-4e59-a6f0-2d1c9b8e7a67",
   "errors": [
     {

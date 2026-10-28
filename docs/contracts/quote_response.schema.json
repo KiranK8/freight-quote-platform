@@ -76,6 +76,18 @@
     "Option": {
       "additionalProperties": false,
       "properties": {
+        "allowed_actions": {
+          "description": "1.1: what the customer can do with the quote now",
+          "items": {
+            "enum": [
+              "ACCEPT",
+              "DECLINE"
+            ],
+            "type": "string"
+          },
+          "title": "Allowed Actions",
+          "type": "array"
+        },
         "gross_eur": {
           "anyOf": [
             {
@@ -137,8 +149,14 @@
         },
         "status": {
           "enum": [
+            "DRAFT",
             "SHOWN",
-            "PENDING_APPROVAL"
+            "PENDING_APPROVAL",
+            "APPROVED",
+            "ACCEPTED",
+            "DECLINED",
+            "EXPIRED",
+            "WITHDRAWN"
           ],
           "title": "Status",
           "type": "string"
@@ -256,8 +274,8 @@
       "type": "string"
     },
     "schema_version": {
-      "const": "1.0",
-      "default": "1.0",
+      "const": "1.1",
+      "default": "1.1",
       "title": "Schema Version",
       "type": "string"
     },

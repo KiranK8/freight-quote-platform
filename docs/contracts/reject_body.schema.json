@@ -1,0 +1,25 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "customer_message": {
+      "description": "Shown to the customer and sent by e-mail",
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Customer Message",
+      "type": "string"
+    },
+    "reason": {
+      "description": "Internal reason",
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Reason",
+      "type": "string"
+    }
+  },
+  "required": [
+    "reason",
+    "customer_message"
+  ],
+  "title": "RejectBody",
+  "type": "object"
+}

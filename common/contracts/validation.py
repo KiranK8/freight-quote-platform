@@ -154,6 +154,8 @@ def validate_body(
             errors.append(error("GUEST_EMAIL_INVALID", "guest.email"))
     if not body.terms_accepted:
         errors.append(error("TERMS_NOT_ACCEPTED", "terms_accepted"))
+    if body.replaces_quote_no and body.previous_request_id:
+        errors.append(error("REPLACE_TWICE", "replaces_quote_no"))
 
     # places
     start = _check_place("pickup", body.pickup.plz, body.pickup.country, ctx, errors)

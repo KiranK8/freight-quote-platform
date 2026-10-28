@@ -67,7 +67,7 @@ Result: **52 of 52 passed** (32 cases, 16 invalid requests, 4 flows).
 
 | Flow | Title | Steps | Pass |
 |---|---|---|---|
-| FLOW-01-same-request-twice | Same request twice | 1: HTTP 200, quotes [('Q-2026-001195', 1), ('Q-2026-001196', 1), ('Q-2026-001197', 1)]; 2: HTTP 200, quotes [('Q-2026-001195', 1), ('Q-2026-001196', 1), ('Q-2026-001197', 1)] | yes |
-| FLOW-02-changed-request | Changed request gets version 2 | 1: HTTP 200, quotes [('Q-2026-001198', 1)]; 2: HTTP 200, quotes [('Q-2026-001198', 2)] | yes |
-| FLOW-03-guest-link | Guest link works only with its own token | 1: HTTP 200, quotes [('Q-2026-001199', 1)]; 2: link found; 3: link not found | yes |
+| FLOW-01-same-request-twice | Same request twice | 1: HTTP 200, quotes [('Q-2026-002658', 1), ('Q-2026-002659', 1), ('Q-2026-002660', 1)]; 2: HTTP 200, quotes [('Q-2026-002658', 1), ('Q-2026-002659', 1), ('Q-2026-002660', 1)] | yes |
+| FLOW-02-changed-request | Changed request gets version 2 | 1: HTTP 200, quotes [('Q-2026-002661', 1)]; 2: HTTP 200, quotes [('Q-2026-002661', 2)] | yes |
+| FLOW-03-guest-link | Guest link works only with its own token | 1: HTTP 200, quotes [('Q-2026-002662', 1)]; 2: link found; 3: link not found | yes |
 | FLOW-04-rejected-request-stored | Rejected request is stored | 1: HTTP 422 | yes |

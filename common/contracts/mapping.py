@@ -222,6 +222,7 @@ def _option(o, saved: StoreResult | None) -> dict:
         "vat_eur": o.vat if shown else None,
         "gross_eur": o.gross_total if shown else None,
         "guest_link": GUEST_LINK.format(token=token) if token else None,
+        "allowed_actions": ["ACCEPT", "DECLINE"] if shown else [],
     }
 
 

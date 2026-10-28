@@ -1,4 +1,4 @@
-"""Request/response contract between website and quote API (schema_version "1.0").
+"""Request/response contract between website and quote API (schema_version "1.1").
 
 messages    the models (QuoteRequestBody, AuthContext, QuoteResponse, AnalystQuoteView,
             ErrorResponse)
