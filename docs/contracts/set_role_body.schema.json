@@ -1,0 +1,19 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "role": {
+      "enum": [
+        "CUSTOMER",
+        "ANALYST",
+        "ADMIN"
+      ],
+      "title": "Role",
+      "type": "string"
+    }
+  },
+  "required": [
+    "role"
+  ],
+  "title": "SetRoleBody",
+  "type": "object"
+}

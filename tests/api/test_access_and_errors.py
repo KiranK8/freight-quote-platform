@@ -43,7 +43,7 @@ def keys(node) -> set[str]:
 def assert_error(r, status: int, code: str, field=None) -> dict:
     assert r.status_code == status, r.text
     data = r.json()
-    assert data["schema_version"] == "1.3"
+    assert data["schema_version"] == "1.5"
     item = next(e for e in data["errors"] if e["code"] == code)
     assert item["message_de"] and item["message_en"]
     if field is not None:
@@ -63,8 +63,9 @@ def test_health_and_ready(client):
 def test_401_without_login(client):
     assert_error(client.get("/api/v1/quotes"), 401, "LOGIN_REQUIRED")
     assert_error(client.get("/api/v1/analyst/queue"), 401, "LOGIN_REQUIRED")
+    # the development login of phases 9-10 is gone: its header is simply ignored
     assert_error(
-        client.get("/api/v1/quotes", headers={"X-Dev-User": "nobody"}), 401, "LOGIN_REQUIRED"
+        client.get("/api/v1/quotes", headers={"X-Dev-User": "dev-admin"}), 401, "LOGIN_REQUIRED"
     )
 
 
@@ -91,24 +92,33 @@ def test_guest_token_right_and_wrong(client):
     answer = submit(client, body("REQ-0003"), GUEST)
     link = answer["options"][0]["guest_link"]
     token = link.rsplit("/", 1)[1]
-    found = client.get(f"/api/v1/guest/quotes/{token}")
-    assert found.status_code == 200 and found.json()["gross_eur"] == "636.45"
+    assert link == answer["guest_link"] and link.startswith("/guest/")  # one link per request
+    found = client.get(f"/api/v1/guest/requests/{token}")
+    assert found.status_code == 200 and found.json()["guest_link"] == link
+    assert [o["gross_eur"] for o in found.json()["options"]] == ["636.45"]
     wrong = token[:8] + ("A" if token[8] != "A" else "B") + token[9:]  # same selector
-    assert_error(client.get(f"/api/v1/guest/quotes/{wrong}"), 404, "NOT_FOUND")
-    assert_error(client.get(f"/api/v1/guest/quotes/{'x' * 43}"), 404, "NOT_FOUND")
+    assert_error(client.get(f"/api/v1/guest/requests/{wrong}"), 404, "NOT_FOUND")
+    assert_error(client.get(f"/api/v1/guest/requests/{'x' * 43}"), 404, "NOT_FOUND")
     assert not keys(found.json()) & FORBIDDEN_KEYS
+    # an older per-option link still works and names the request's link (the site follows it)
+    with client.app.state.db_source() as c:
+        option_token = c.execute(
+            "SELECT public_token FROM quote.quote WHERE quote_id = %s",
+            (answer["options"][0]["quote_number"],),
+        ).fetchone()[0]
+    old = client.get(f"/api/v1/guest/quotes/{option_token}").json()
+    assert old["guest_request_link"] == link and old["gross_eur"] == "636.45"
 
 
-def test_guest_needs_captcha(client):
+def test_guest_needs_no_captcha(client):
+    # decision 119: no captcha; a guest needs only an e-mail (and is limited per IP)
     r = client.post("/api/v1/quotes", json=body("REQ-0003"))
-    assert_error(r, 422, "CAPTCHA_REQUIRED")
+    assert r.status_code == 201, r.text
 
 
-def test_dev_auth_outside_dev_refuses_to_start():
-    with pytest.raises(ConfigurationError, match="only allowed with APP_ENV=dev"):
-        load_settings(app_env="test")
-    with pytest.raises(ConfigurationError, match="only allowed with APP_ENV=dev"):
-        load_settings(app_env="prod")
+def test_fixed_date_refused_in_production():
+    with pytest.raises(ConfigurationError, match="fixed_today"):
+        load_settings(app_env="prod", api={"fixed_today": "2026-11-02"})
 
 
 # --- idempotency -------------------------------------------------------------------------------
@@ -198,7 +208,7 @@ def test_security_headers_and_request_id(client):
 def test_cors_allowed_and_refused_origin(client):
     preflight = {
         "Access-Control-Request-Method": "POST",
-        "Access-Control-Request-Headers": "content-type,x-dev-user",
+        "Access-Control-Request-Headers": "content-type,authorization",
     }
     ok = client.options("/api/v1/quotes", headers={"Origin": "http://localhost:5173", **preflight})
     assert ok.status_code == 200
@@ -242,7 +252,7 @@ def test_logs_have_request_id_and_no_personal_data(client, capsys):
     capsys.readouterr()
     guest = submit(client, body("REQ-0003"), GUEST)
     token = guest["options"][0]["guest_link"].rsplit("/", 1)[1]
-    client.get(f"/api/v1/guest/quotes/{token}")
+    client.get(f"/api/v1/guest/requests/{token}")
     client.get("/api/v1/quotes", headers=CUSTOMER_4711)
     out = capsys.readouterr().out
     lines = [json.loads(x) for x in out.splitlines() if x.startswith("{")]

@@ -1,4 +1,4 @@
-# API contract (schema version 1.3)
+# API contract (schema version 1.5)
 
 The agreement between the website (phase 10) and the quote API (phase 9): what the
 browser sends, who is asking, what comes back and what errors look like. The models are in
@@ -9,7 +9,7 @@ out of date). The acceptance test set (`tests/acceptance/`) is written in this f
 | Message | Model | Schema file | Direction |
 |---|---|---|---|
 | Freight request | `QuoteRequestBody` | `quote_request.schema.json` | browser -> API |
-| Who asks | `AuthContext` | `auth_context.schema.json` | login / captcha -> API (never from the body) |
+| Who asks | `AuthContext` | `auth_context.schema.json` | login -> API (never from the body) |
 | Answer for customers and guests | `QuoteResponse` | `quote_response.schema.json` | API -> browser |
 | Answer for analysts | `AnalystQuoteView` | `analyst_quote_view.schema.json` | API -> internal page |
 | Errors | `ErrorResponse` | `error_response.schema.json` | API -> browser |
@@ -43,7 +43,7 @@ out of date). The acceptance test set (`tests/acceptance/`) is written in this f
 | Dangerous goods | `ADR_NEEDS_UN_NUMBERS` | at least one 4-digit UN number |
 | Insurance | `INSURANCE_NEEDS_GOODS_VALUE` | goods value > 0 |
 | Fixed appointment | `FIXED_DATE_REQUIRED`, `DELIVERY_BEFORE_PICKUP` | FIXED_DAY needs `fixed_date`, FIXED_TIME also `fixed_time` |
-| Who asks | `LOGIN_REQUIRED`, `CAPTCHA_REQUIRED`, `GUEST_EMAIL_REQUIRED`, `GUEST_EMAIL_INVALID`, `GUEST_NOT_ALLOWED`, `TERMS_NOT_ACCEPTED` | customer from login; guest with captcha and e-mail; terms accepted |
+| Who asks | `LOGIN_REQUIRED`, `GUEST_EMAIL_REQUIRED`, `GUEST_EMAIL_INVALID`, `GUEST_NOT_ALLOWED`, `TERMS_NOT_ACCEPTED` | customer from login; guest with e-mail; terms accepted |
 | Structure | `FIELD_REQUIRED`, `FIELD_INVALID`, `FIELD_NOT_ALLOWED`, `SCHEMA_VERSION_UNSUPPORTED`, `SERVICE_LEVEL_UNKNOWN` | the JSON Schema |
 
 Every rejected request is stored (decision 82): raw body in bronze, `quote.rfq` with status
@@ -57,6 +57,8 @@ REJECTED_INPUT and the error codes.
 | 1.1 | 2026-10-28 | Quote API (phase 9): only optional fields and new models, listed below. Answers say `"schema_version": "1.1"`; requests may say `"1.0"` or `"1.1"` (a 1.0 body is a valid 1.1 body); other values: `SCHEMA_VERSION_UNSUPPORTED`. A replay returns the answer as stored (also its version), with the current state of each option |
 | 1.2 | 2026-10-28 | Website (phase 10): only optional fields and new models. Answers say `"1.2"`; requests may say `"1.0"`, `"1.1"` or `"1.2"`. New models `CompanyProfile`, `QuoteTerms`, `PickupDates`, `Me`, `GoodsSummary`, `ChargeableWeight`; `QuoteDetail` gains `goods`, `chargeable_weight`, `defaults_applied`, `warnings`; `AnalystQueue` gains `review_target_hours`, its items `created_at` and `waiting_working_hours`. New endpoints `GET /api/v1/reference/company`, `/reference/terms`, `/reference/pickup-dates`, `/me`, `/quotes/{quote_no}/request` ([api.md](api.md)) |
 | 1.3 | 2026-10-28 | Phase 10 review: price line texts (`Line.description`) in the language of the `Accept-Language` header (`de` default, `en`); German uses `name_de` of `ref.charge_type`. Answers say `"1.3"`; requests may say `"1.0"` to `"1.3"`. No field added or removed |
+| 1.4 | 2026-10-28 | Login and documents (phase 11, decisions 118-120): `Option.allowed_actions` and `QuoteDetail.allowed_actions` may also contain `DOWNLOAD_PDF` and `DOWNLOAD_XLSX` (once the price was shown); `Me` gains `email` and `status` (ACTIVE/PENDING/BLOCKED); new models `AdminUser`, `AdminUserList`, `LinkCustomerBody`, `SetRoleBody`; `AuthContext.captcha_verified` and the code `CAPTCHA_REQUIRED` are removed (no captcha, decision 119). New error codes `TOKEN_INVALID`, `TOKEN_EXPIRED`, `ROLE_MISSING`, `ACCOUNT_PENDING`, `ACCOUNT_EMAIL_MISSING`, `ACCOUNT_EMAIL_TAKEN`, `DOCUMENT_NOT_AVAILABLE`, `CUSTOMER_UNKNOWN_FOR_LINK`. New endpoints: documents `GET /api/v1/quotes/{no}/pdf|xlsx`, `GET /api/v1/guest/quotes/{token}/pdf|xlsx`; accounts `GET /api/v1/admin/users`, `POST /api/v1/admin/users/{id}/link|role|block`. Answers say `"1.4"`; requests may say `"1.0"` to `"1.4"` |
+| 1.5 | 2026-10-28 | Phase 11 review (decisions 123-124): one guest link per request - `QuoteResponse.guest_link` (new) and every `Option.guest_link` are `/guest/<token>`; new model `GuestRequest` and endpoints `GET /api/v1/guest/requests/{token}`, `POST .../quotes/{quote_no}/accept|decline`, `GET .../quotes/{quote_no}/pdf|xlsx`; `QuoteDetail.guest_request_link` (new) when a quote is opened with an older per-option link. Base freight line texts name the bracket as in the price list ("2,001-2,500 kg"). Answers say `"1.5"`; requests may say `"1.0"` to `"1.5"` |
 
 ### Additions in 1.1
 
@@ -90,7 +92,7 @@ Customer 4711 is logged in, so the body has no customer. Length and width are mi
 
 ```json
 {
-  "schema_version": "1.3",
+  "schema_version": "1.5",
   "request_id": "3f8e2c1a-7b4d-4e59-a6f0-2d1c9b8e7a65",
   "customer_reference": "PO-2026-118",
   "pickup": {
@@ -130,14 +132,14 @@ Customer 4711 is logged in, so the body has no customer. Length and width are mi
 ```
 
 ### 2. AuthContext (from the login)
-Set by the API from the Keycloak token (phase 11); for guests `kind` GUEST and `captcha_verified`.
+Set by the API from the Keycloak token (phase 11); without a token `kind` GUEST.
 
 ```json
 {
   "kind": "CUSTOMER",
-  "user_id": "kc-7f3a",
-  "customer_id": "4711",
-  "captcha_verified": false
+  "role": "CUSTOMER",
+  "user_id": "dev-customer-4711",
+  "customer_id": "4711"
 }
 ```
 
@@ -146,7 +148,7 @@ Two options, each its own quote with number, version and validity; no cost, marg
 
 ```json
 {
-  "schema_version": "1.3",
+  "schema_version": "1.5",
   "request_id": "3f8e2c1a-7b4d-4e59-a6f0-2d1c9b8e7a65",
   "request_status": "PRICED",
   "price_date": "2026-11-10",
@@ -310,7 +312,7 @@ Shortened (lines, trace). Adds service type, price source, cost, margin (4 decim
 
 ```json
 {
-  "schema_version": "1.3",
+  "schema_version": "1.5",
   "request_id": "3f8e2c1a-7b4d-4e59-a6f0-2d1c9b8e7a66",
   "request_status": "PRICED",
   "customer_id": "4711",
@@ -466,7 +468,7 @@ Malformed postcode, Sunday pickup and height 0 in one request: all three errors 
 
 ```json
 {
-  "schema_version": "1.3",
+  "schema_version": "1.5",
   "request_id": "3f8e2c1a-7b4d-4e59-a6f0-2d1c9b8e7a67",
   "errors": [
     {

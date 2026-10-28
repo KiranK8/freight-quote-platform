@@ -20,10 +20,6 @@ ERRORS: dict[str, tuple[str, str]] = {
     ),
     # who is asking
     "LOGIN_REQUIRED": ("Bitte melden Sie sich an.", "Please log in."),
-    "CAPTCHA_REQUIRED": (
-        "Bitte bestätigen Sie die Sicherheitsabfrage.",
-        "Please complete the captcha.",
-    ),
     "GUEST_EMAIL_REQUIRED": (
         "Bitte geben Sie Ihre E-Mail-Adresse an.",
         "Please enter your e-mail address.",
@@ -169,6 +165,39 @@ ERRORS: dict[str, tuple[str, str]] = {
     "INTERNAL_ERROR": (
         "Interner Fehler (Fehlernummer {detail}).",
         "Internal error (error id {detail}).",
+    ),
+    # login and documents (phase 11)
+    "TOKEN_INVALID": (
+        "Ihre Anmeldung ist ungültig. Bitte melden Sie sich erneut an.",
+        "Your login is not valid. Please log in again.",
+    ),
+    "TOKEN_EXPIRED": (
+        "Ihre Anmeldung ist abgelaufen. Bitte melden Sie sich erneut an.",
+        "Your login has expired. Please log in again.",
+    ),
+    "ROLE_MISSING": (
+        "Ihrer Anmeldung fehlt die Rolle {detail}.",
+        "Your login does not have the role {detail}.",
+    ),
+    "ACCOUNT_PENDING": (
+        "Ihr Konto wird geprüft. Sie können Angebote anfragen, sobald es freigeschaltet ist.",
+        "Your account is being checked. You can request quotes once it has been activated.",
+    ),
+    "ACCOUNT_EMAIL_MISSING": (
+        "Ihre Anmeldung enthält keine E-Mail-Adresse.",
+        "Your login has no e-mail address.",
+    ),
+    "ACCOUNT_EMAIL_TAKEN": (
+        "Diese E-Mail-Adresse gehört zu einem anderen Konto. Bitte bestätigen Sie Ihre E-Mail.",
+        "This e-mail address belongs to another account. Please verify your e-mail.",
+    ),
+    "DOCUMENT_NOT_AVAILABLE": (
+        "Das Dokument gibt es erst, wenn der Preis freigegeben ist (Status {detail}).",
+        "The document is available once the price has been released (status {detail}).",
+    ),
+    "CUSTOMER_UNKNOWN_FOR_LINK": (
+        "Kundennummer {detail} gibt es nicht.",
+        "Customer number {detail} does not exist.",
     ),
 }
 

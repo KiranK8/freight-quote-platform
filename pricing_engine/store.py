@@ -65,6 +65,7 @@ class StoreResult:
     created: bool  # False: the request was saved before, nothing written
     quotes: list[StoredQuote] = field(default_factory=list)
     review_items: int = 0
+    guest_token: str | None = None  # the guest's private link to the whole request (V028)
 
 
 def body_hash(body: dict[str, Any]) -> str:
@@ -132,6 +133,11 @@ def save(
         _insert_raw(conn, request.request_id, request.is_guest, body, digest)
         rfq_id = _insert_rfq(conn, request, result, digest, previous_rfq, user_id)
         _insert_lines(conn, rfq_id, request)
+        guest_token = secrets.token_urlsafe(32) if request.is_guest else None
+        if guest_token:
+            conn.execute(
+                "UPDATE quote.rfq SET guest_token = %s WHERE rfq_id = %s", (guest_token, rfq_id)
+            )
 
         stored: list[StoredQuote] = []
         reviews = 0
@@ -212,14 +218,20 @@ def save(
                 {"request_id": request.request_id, "messages": messages},
             )
     return StoreResult(
-        rfq_id, _rfq_status(result), created=True, quotes=stored, review_items=reviews
+        rfq_id,
+        _rfq_status(result),
+        created=True,
+        quotes=stored,
+        review_items=reviews,
+        guest_token=guest_token,
     )
 
 
 def _saved_before(conn: psycopg.Connection, request_id: str, digest: str) -> StoreResult | None:
     """The saved request with this id, or None; the same id with another body is refused."""
     row = conn.execute(
-        "SELECT rfq_id, body_hash, status FROM quote.rfq WHERE request_id = %s", (request_id,)
+        "SELECT rfq_id, body_hash, status, guest_token FROM quote.rfq WHERE request_id = %s",
+        (request_id,),
     ).fetchone()
     if row is None:
         return None
@@ -227,7 +239,9 @@ def _saved_before(conn: psycopg.Connection, request_id: str, digest: str) -> Sto
         raise StoreError(
             "REQUEST_ID_REUSED", f"request {request_id} was saved before with other content"
         )
-    return StoreResult(row[0], row[2], created=False, quotes=_existing(conn, row[0]))
+    return StoreResult(
+        row[0], row[2], created=False, quotes=_existing(conn, row[0]), guest_token=row[3]
+    )
 
 
 def _insert_raw(
@@ -393,6 +407,14 @@ def _error_dict(e: Any) -> dict[str, Any]:
     data = e.model_dump() if hasattr(e, "model_dump") else dict(e)
     data.setdefault("message", data.get("message_en"))
     return data
+
+
+def request_for_token(conn: psycopg.Connection, token: str) -> int | None:
+    """The guest request (rfq_id) behind its private link (V028); None for any other token."""
+    if not isinstance(token, str) or len(token) < 32:
+        return None
+    row = conn.execute("SELECT rfq_id FROM quote.rfq WHERE guest_token = %s", (token,)).fetchone()
+    return row[0] if row else None
 
 
 def quote_for_token(conn: psycopg.Connection, token: str) -> tuple[str, int] | None:

@@ -13,6 +13,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# Text libraries for WeasyPrint (PDF quotes, phase 11): Pango/HarfBuzz lay out the text,
+# DejaVu fonts cover German umlauts; no other system packages.
+RUN apt-get update     && apt-get install -y --no-install-recommends         libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core     && rm -rf /var/lib/apt/lists/*
+
 # Dependencies first: this layer is reused as long as requirements-api.txt is unchanged.
 COPY requirements-api.txt .
 RUN pip install -r requirements-api.txt
@@ -24,6 +28,9 @@ COPY common/ common/
 COPY pricing_engine/ pricing_engine/
 COPY quote_api/ quote_api/
 COPY config/api.yaml config/api.yaml
+
+# generated quote documents (a folder of the host is mounted here, see docker-compose.yml)
+RUN mkdir -p /app/quotes && chown app:app /app/quotes
 
 USER app
 EXPOSE 8000

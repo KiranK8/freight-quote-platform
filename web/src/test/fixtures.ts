@@ -1,9 +1,9 @@
-// Test data in the shape of the API's answers (contract 1.3). Amounts as the API sends
+// Test data in the shape of the API's answers (contract 1.5). Amounts as the API sends
 // them for the worked example (customer 4711, 4 Euro pallets Hamburg -> Munich).
 import type { FormOptions, Me, PickupDates, PostcodeInfo, QuoteDetail } from '../api/types';
 
 export const formOptions: FormOptions = {
-  schema_version: '1.3',
+  schema_version: '1.5',
   today: '2026-11-02',
   earliest_pickup_date: '2026-11-03',
   latest_pickup_date: '2027-01-31',
@@ -50,7 +50,7 @@ export const formOptions: FormOptions = {
 };
 
 export const pickupDates: PickupDates = {
-  schema_version: '1.3',
+  schema_version: '1.5',
   today: '2026-11-02',
   plz: '20457',
   state: 'Hamburg',
@@ -68,12 +68,14 @@ export const postcode = (plz: string): PostcodeInfo => ({
 });
 
 export const me4711: Me = {
-  schema_version: '1.3',
+  schema_version: '1.5',
   user_id: 'dev-customer-4711',
   name: 'Lena Brandt',
   role: 'CUSTOMER',
   customer_id: '4711',
   customer_name: 'Testkunde Nord GmbH',
+  email: 'einkauf.4711@kunde.example',
+  status: 'ACTIVE',
 };
 
 const lines = [
@@ -101,13 +103,14 @@ const lines = [
 
 export function quote(changes: Partial<QuoteDetail> = {}): QuoteDetail {
   return {
-    schema_version: '1.3',
+    schema_version: '1.5',
     quote_number: 'Q-2026-000905',
     version: 1,
     status: 'SHOWN',
     service_level: 'STANDARD',
     request_id: '81d01414-2941-40dd-88ae-e59d67719578',
     customer_reference: 'PO-2026-118',
+    guest_request_link: null,
     price_date: '2026-11-10',
     issue_date: '2026-11-02',
     valid_until: '2026-11-10',

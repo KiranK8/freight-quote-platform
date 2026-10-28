@@ -1,0 +1,564 @@
+{
+  "$defs": {
+    "ChargeableWeight": {
+      "additionalProperties": false,
+      "description": "1.2: the three weights the engine compared and the highest one, with a text.",
+      "properties": {
+        "actual_kg": {
+          "title": "Actual Kg",
+          "type": "string"
+        },
+        "basis": {
+          "enum": [
+            "ACTUAL",
+            "VOLUME",
+            "LDM"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "chargeable_kg": {
+          "title": "Chargeable Kg",
+          "type": "string"
+        },
+        "explanation": {
+          "$ref": "#/$defs/Text"
+        },
+        "ldm": {
+          "title": "Ldm",
+          "type": "string"
+        },
+        "ldm_weight_kg": {
+          "title": "Ldm Weight Kg",
+          "type": "string"
+        },
+        "volume_m3": {
+          "title": "Volume M3",
+          "type": "string"
+        },
+        "volume_weight_kg": {
+          "title": "Volume Weight Kg",
+          "type": "string"
+        }
+      },
+      "required": [
+        "actual_kg",
+        "volume_m3",
+        "volume_weight_kg",
+        "ldm",
+        "ldm_weight_kg",
+        "chargeable_kg",
+        "basis",
+        "explanation"
+      ],
+      "title": "ChargeableWeight",
+      "type": "object"
+    },
+    "DefaultApplied": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "value",
+        "source"
+      ],
+      "title": "DefaultApplied",
+      "type": "object"
+    },
+    "GoodsSummary": {
+      "additionalProperties": false,
+      "description": "1.2: one goods line as stored (sizes after packaging defaults).",
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Description"
+        },
+        "height_cm": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Height Cm"
+        },
+        "length_cm": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Length Cm"
+        },
+        "packaging": {
+          "title": "Packaging",
+          "type": "string"
+        },
+        "quantity": {
+          "title": "Quantity",
+          "type": "integer"
+        },
+        "stackable": {
+          "title": "Stackable",
+          "type": "boolean"
+        },
+        "total_weight_kg": {
+          "title": "Total Weight Kg",
+          "type": "string"
+        },
+        "width_cm": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Width Cm"
+        }
+      },
+      "required": [
+        "quantity",
+        "packaging",
+        "description",
+        "length_cm",
+        "width_cm",
+        "height_cm",
+        "total_weight_kg",
+        "stackable"
+      ],
+      "title": "GoodsSummary",
+      "type": "object"
+    },
+    "Line": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "title": "Amount",
+          "type": "string"
+        },
+        "basis": {
+          "title": "Basis",
+          "type": "string"
+        },
+        "charge_code": {
+          "title": "Charge Code",
+          "type": "string"
+        },
+        "description": {
+          "description": "Text of the line in the language of the Accept-Language header (de or en, default de; contract 1.3)",
+          "title": "Description",
+          "type": "string"
+        },
+        "quantity": {
+          "title": "Quantity",
+          "type": "string"
+        },
+        "rate": {
+          "title": "Rate",
+          "type": "string"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "vat_rate": {
+          "title": "Vat Rate",
+          "type": "string"
+        }
+      },
+      "required": [
+        "charge_code",
+        "description",
+        "basis",
+        "rate",
+        "quantity",
+        "unit",
+        "amount",
+        "vat_rate"
+      ],
+      "title": "Line",
+      "type": "object"
+    },
+    "OptionRef": {
+      "additionalProperties": false,
+      "properties": {
+        "quote_number": {
+          "title": "Quote Number",
+          "type": "string"
+        },
+        "service_level": {
+          "title": "Service Level",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "DRAFT",
+            "SHOWN",
+            "PENDING_APPROVAL",
+            "APPROVED",
+            "ACCEPTED",
+            "DECLINED",
+            "EXPIRED",
+            "WITHDRAWN"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "quote_number",
+        "version",
+        "service_level",
+        "status"
+      ],
+      "title": "OptionRef",
+      "type": "object"
+    },
+    "QuoteDetail": {
+      "additionalProperties": false,
+      "description": "One stored quote (latest version) as its customer or guest sees it: amounts only once\nthe price was shown (SHOWN or APPROVED, also after accept, decline or expiry); never\ncost, margin, history or reason codes.",
+      "properties": {
+        "allowed_actions": {
+          "items": {
+            "enum": [
+              "ACCEPT",
+              "DECLINE",
+              "DOWNLOAD_PDF",
+              "DOWNLOAD_XLSX"
+            ],
+            "type": "string"
+          },
+          "title": "Allowed Actions",
+          "type": "array"
+        },
+        "chargeable_weight": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChargeableWeight"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1.2: how the chargeable weight was found"
+        },
+        "chargeable_weight_kg": {
+          "title": "Chargeable Weight Kg",
+          "type": "string"
+        },
+        "customer_reference": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Customer Reference"
+        },
+        "defaults_applied": {
+          "description": "1.2: sizes taken from the packaging type",
+          "items": {
+            "$ref": "#/$defs/DefaultApplied"
+          },
+          "title": "Defaults Applied",
+          "type": "array"
+        },
+        "delivery_city": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delivery City"
+        },
+        "delivery_plz": {
+          "title": "Delivery Plz",
+          "type": "string"
+        },
+        "goods": {
+          "description": "1.2: the goods lines",
+          "items": {
+            "$ref": "#/$defs/GoodsSummary"
+          },
+          "title": "Goods",
+          "type": "array"
+        },
+        "gross_eur": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Gross Eur"
+        },
+        "guest_request_link": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1.5: opened with an old per-option guest link - the request's link",
+          "title": "Guest Request Link"
+        },
+        "issue_date": {
+          "format": "date",
+          "title": "Issue Date",
+          "type": "string"
+        },
+        "lines": {
+          "description": "Empty until the price is shown",
+          "items": {
+            "$ref": "#/$defs/Line"
+          },
+          "title": "Lines",
+          "type": "array"
+        },
+        "messages": {
+          "items": {
+            "$ref": "#/$defs/Text"
+          },
+          "title": "Messages",
+          "type": "array"
+        },
+        "net_eur": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Net Eur"
+        },
+        "other_options": {
+          "description": "The other options (service levels) of the request",
+          "items": {
+            "$ref": "#/$defs/OptionRef"
+          },
+          "title": "Other Options",
+          "type": "array"
+        },
+        "pickup_city": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pickup City"
+        },
+        "pickup_date": {
+          "format": "date",
+          "title": "Pickup Date",
+          "type": "string"
+        },
+        "pickup_plz": {
+          "title": "Pickup Plz",
+          "type": "string"
+        },
+        "price_date": {
+          "format": "date",
+          "title": "Price Date",
+          "type": "string"
+        },
+        "quote_number": {
+          "title": "Quote Number",
+          "type": "string"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.5",
+          "default": "1.5",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "service_level": {
+          "title": "Service Level",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "DRAFT",
+            "SHOWN",
+            "PENDING_APPROVAL",
+            "APPROVED",
+            "ACCEPTED",
+            "DECLINED",
+            "EXPIRED",
+            "WITHDRAWN"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "valid_until": {
+          "format": "date",
+          "title": "Valid Until",
+          "type": "string"
+        },
+        "vat_eur": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Vat Eur"
+        },
+        "version": {
+          "title": "Version",
+          "type": "integer"
+        },
+        "warnings": {
+          "description": "1.2: notes for the customer, e.g. diesel provisional",
+          "items": {
+            "$ref": "#/$defs/Text"
+          },
+          "title": "Warnings",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "quote_number",
+        "version",
+        "status",
+        "service_level",
+        "request_id",
+        "customer_reference",
+        "price_date",
+        "issue_date",
+        "valid_until",
+        "pickup_plz",
+        "pickup_city",
+        "pickup_date",
+        "delivery_plz",
+        "delivery_city",
+        "chargeable_weight_kg",
+        "lines",
+        "net_eur",
+        "vat_eur",
+        "gross_eur",
+        "allowed_actions",
+        "other_options",
+        "messages",
+        "goods",
+        "chargeable_weight",
+        "defaults_applied",
+        "warnings",
+        "guest_request_link"
+      ],
+      "title": "QuoteDetail",
+      "type": "object"
+    },
+    "Text": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message_de": {
+          "title": "Message De",
+          "type": "string"
+        },
+        "message_en": {
+          "title": "Message En",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message_de",
+        "message_en"
+      ],
+      "title": "Text",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A guest's request with all its options (the page behind the private link, 1.5).",
+  "properties": {
+    "guest_link": {
+      "title": "Guest Link",
+      "type": "string"
+    },
+    "options": {
+      "items": {
+        "$ref": "#/$defs/QuoteDetail"
+      },
+      "title": "Options",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.5",
+      "default": "1.5",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "guest_link",
+    "options"
+  ],
+  "title": "GuestRequest",
+  "type": "object"
+}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { ApiError } from '../../api/client';
 import { useAnalystRequest } from '../../api/hooks';
+import { BackLink } from '../../components/BackLink';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { Loading } from '../../components/Loading';
 import { NotFoundPage } from '../../components/SimplePages';
@@ -23,6 +24,7 @@ export default function UnpricedRequestPage() {
   const v = query.data;
   return (
     <Stack>
+      <BackLink to="/analyst" label={t('back.queue')} />
       <Title order={1} size="h2">
         {v.options.length ? v.request_id : t('analyst.unpriced')}
       </Title>

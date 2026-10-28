@@ -37,7 +37,7 @@ const draft = {
 describe('request form', () => {
   it('checks a step before going on and puts the focus on the first error', async () => {
     const user = userEvent.setup();
-    renderPage(<RequestPage />);
+    await renderPage(<RequestPage />);
     await screen.findByTestId('step-who');
     await user.click(screen.getByTestId('next'));
     await screen.findByTestId('step-route');
@@ -58,7 +58,7 @@ describe('request form', () => {
         sent = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json(
           {
-            schema_version: '1.3',
+            schema_version: '1.5',
             request_id: sent.request_id,
             error_id: null,
             errors: [
@@ -81,7 +81,7 @@ describe('request form', () => {
       }),
     );
     const user = userEvent.setup();
-    renderPage(<RequestPage />);
+    await renderPage(<RequestPage />);
     for (const step of ['who', 'route', 'goods', 'service']) {
       await screen.findByTestId(`step-${step}`);
       await user.click(screen.getByTestId('next'));
@@ -102,7 +102,7 @@ describe('request form', () => {
   });
 
   it('keeps no contact data in the draft', async () => {
-    renderPage(<RequestPage />);
+    await renderPage(<RequestPage />);
     await screen.findByTestId('step-who');
     const saved = window.localStorage.getItem('freight.requestDraft') ?? '';
     expect(saved).not.toMatch(/guest|email|customerReference|company|street/);

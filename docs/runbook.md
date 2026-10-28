@@ -56,7 +56,7 @@ project root with the virtual environment active (`.venv\Scripts\Activate.ps1`).
 | Load history | `SELECT load_ts, status, rows_loaded, message FROM ops.load_log WHERE source_type = 'CONFIG' ORDER BY load_ts;` |
 | dbt check / seeds / tests | `.\scripts\dbt.ps1 debug` · `seed` · `test` |
 | Recreate seed tables after a type change | `.\scripts\dbt.ps1 seed --full-refresh` |
-| dbt documentation | `.\scripts\dbt.ps1 docs generate`, `.\scripts\dbt.ps1 docs serve --port 8080 --host 127.0.0.1` (stop with Ctrl+C) |
+| dbt documentation | `.\scripts\dbt.ps1 docs generate`, `.\scripts\dbt.ps1 docs serve --port 8081 --host 127.0.0.1` (stop with Ctrl+C) |
 
 Changing a rule: [how_to_change_a_rule.md](how_to_change_a_rule.md).
 
@@ -253,7 +253,53 @@ validity, move the clock and the pickup dates together and rebuild the expected 
 | Over HTTP (phase 9) | Command |
 |---|---|
 | In-process (TestClient on freight_test, rolled back) | `python -m tests.acceptance.runner --driver http-inprocess` |
-| Against the running container (see "Quote API", test mode) | `python -m tests.acceptance.runner --driver http --base-url http://127.0.0.1:8000 --report` |
+| Against the running stack over HTTPS with real tokens (test mode, see "Tests against the containers") | `python -m tests.acceptance.runner --driver http --base-url https://localhost:8443 --report` |
+
+## Start the stack (phase 11)
+
+Everything runs in Docker behind Caddy at **https://localhost:8443** (decision 121).
+
+| Step | Command | Once / always |
+|---|---|---|
+| 1. New keys in `.env` (Keycloak) | copy the "Login and HTTPS" lines of `.env.example` into `.env`, fill the passwords | once |
+| 2. Keycloak's database and user | `python scripts\create_keycloak_db.py` | once (safe to repeat) |
+| 3. Build and start | `docker compose build api web` · `docker compose up -d` | after code changes / always |
+| 4. Caddy's root certificate | `powershell -File scripts\export_caddy_root.ps1` -> `certs\caddy-root.crt` | once (the CA is kept in volume `freight_caddy_data`) |
+| 5. Test users (dev only) | `python scripts\keycloak_dev_import.py` (and `python scripts\seed_dev_users.py --acceptance`) | once per Keycloak database |
+| State | `docker compose ps` (all `healthy`; Keycloak needs about a minute at the first start) | |
+| Stop | `docker compose stop` | |
+
+**Trust the local certificate (you do this once).** The browser warns about
+`https://localhost:8443` until Windows trusts Caddy's root certificate:
+
+```powershell
+powershell -File scripts\export_caddy_root.ps1          # shows subject and SHA-256 fingerprint
+Import-Certificate -FilePath certs\caddy-root.crt -CertStoreLocation Cert:\CurrentUser\Root
+```
+
+Windows shows a security warning with the fingerprint: compare it with the one the script
+printed, then confirm. Restart the browser. Remove it again in `certmgr.msc` ->
+"Vertrauenswürdige Stammzertifizierungsstellen" -> "Caddy Local Authority". Only your
+user trusts it, only for certificates Caddy on this computer issues. Python tools use
+`certs\caddy-root.crt` directly; Windows `curl.exe` needs `--ssl-no-revoke --cacert
+certs\caddy-root.crt` (a private CA has no revocation list).
+
+## Accounts and Keycloak
+
+| Task | How |
+|---|---|
+| Keycloak admin console | https://localhost:8443/auth/admin, user `KEYCLOAK_ADMIN_USER` / `KEYCLOAK_ADMIN_PASSWORD` from `.env` (realm "master"); switch to realm "freight" top left |
+| A new customer registers | website "Registrieren" -> Keycloak form -> the first login creates the account as PENDING ("Ihr Konto wird geprüft") |
+| Link a pending account to its customer | website as admin -> "Konten" (/admin/users) -> customer number (suggested from the e-mail domain) -> "Zuordnen und freischalten" |
+| Suggest customers by e-mail domain | row in `app.customer_domain` (domain, customer, approved_by/at) |
+| Make someone an analyst or admin | BOTH: website "Konten" -> role; and Keycloak admin console -> realm freight -> Users -> the user -> Role mapping -> assign `analyst` / `admin`. The user logs in again. |
+| Block an account | website "Konten" -> "Sperren" (also disable the user in Keycloak to stop logins) |
+| Reset a password (no e-mail before phase 12) | admin console -> Users -> the user -> Credentials -> Reset password (temporary) |
+| Locked out after wrong passwords | brute-force protection: wait (up to 15 min) or admin console -> Users -> the user -> unlock |
+| Test users (dev) | `kunde4711`, `kunde2250`, `gesperrt4711`, `analyst`, `admin`, `neukunde` (pending), `kunde<no>` for acceptance customers; password `KEYCLOAK_TEST_PASSWORD` |
+
+Never run `keycloak_dev_import.py` against a production Keycloak (test users and the
+password client "test-runner").
 
 ## Quote API
 
@@ -261,39 +307,53 @@ Details and every endpoint: [api.md](api.md); protection: [security.md](security
 
 | Task | Command |
 |---|---|
-| Start locally with reload (development database) | `uvicorn quote_api.main:create_app --factory --reload --port 8000` |
-| Development users (once per database, idempotent) | `python scripts\seed_dev_users.py` (`--acceptance` for the test customers, `--dbname freight_test`) |
-| Build the image | `docker compose build api` |
-| Start the container (development database) | `docker compose up -d api` |
-| Stop it | `docker compose stop api` |
-| Is it alive / ready? | `curl.exe http://127.0.0.1:8000/health` · `curl.exe http://127.0.0.1:8000/ready` |
-| Container state and health | `docker ps` (`healthy`), `docker inspect --format "{{.State.Health.Status}}" freight-api` |
+| Build the image / start / stop | `docker compose build api` / `docker compose up -d` / `docker compose stop api` |
+| Is it alive / ready? | `curl.exe --ssl-no-revoke --cacert certs\caddy-root.crt https://localhost:8443/api/ready` |
+| Container state and health | `docker compose ps`, `docker inspect --format "{{.State.Health.Status}}" freight-api` |
 | Logs (JSON lines) | `docker logs freight-api --tail 50` · follow: `docker logs -f freight-api` |
 | One request in the logs | `docker logs freight-api 2>&1 \| Select-String "<X-Request-ID of the answer>"` |
-| State, cache, pool, e-mail orders | `GET /api/v1/admin/status` with `X-Dev-User: dev-admin` |
+| State, cache, pool, e-mail orders | `GET /api/v1/admin/status` as admin (docs/api.md, "Trying it yourself") |
 | Reload reference data now | `POST /api/v1/admin/cache/refresh` (otherwise automatic within 5 s after a pipeline run or rule load) |
+| Development accounts (once per database) | `python scripts\seed_dev_users.py` (`--acceptance`, `--dbname freight_test`) |
 
-**Test mode (freight_test).** Never run HTTP tests against the development database:
+## Quote documents (PDF / Excel)
+
+| Task / problem | How |
+|---|---|
+| Where are the files? | `quotes\<year>\<quote>-v<version>-<de or en>.<pdf or xlsx>` (mounted into the API container, git-ignored); index in `quote.quote_document` |
+| Download by hand | quote page "PDF herunterladen" / "Excel herunterladen", or docs/api.md "Trying it yourself" |
+| 409 `DOCUMENT_NOT_AVAILABLE` | the price is still being checked (PENDING_APPROVAL): approve first |
+| A document must be made again (layout changed) | it is regenerated only for a new version; for the same version delete the file AND its row in `quote.quote_document` (the next download makes it new) |
+| Log "document missing or changed, generated again" | someone changed or deleted a file below `quotes\`: check who; the new file replaces it |
+| `PermissionError` under /app/quotes | the folder `quotes\` must exist and be writable (Docker Desktop: file sharing for the drive) |
+| PDF on Windows outside Docker | not possible without GTK/Pango: generate through the container |
+| Check a file's totals | `python scripts\read_quote_document.py <file>` (only files this platform generated) |
+
+## Tests against the containers (test mode, freight_test)
+
+Never run HTTP tests against the development database (the E2E runner refuses):
 
 ```powershell
 python scripts\create_test_db.py                 # create or refresh freight_test (about 30 s)
 $env:API_POSTGRES_DB = "freight_test"; $env:API_FIXED_TODAY = "2026-11-02"
 $env:API_RATE_LIMIT_GUEST = "100000/hour"; $env:API_RATE_LIMIT_CUSTOMER = "100000/hour"
 $env:API_RATE_LIMIT_POSTCODE = "100000/minute"
-docker compose up -d api                         # the container now uses freight_test
-pytest -m "api or live"                          # API tests (in-process + container)
-python -m tests.acceptance.runner --driver http --base-url http://127.0.0.1:8000
-python -m tests.load.run_load_test               # 2 minutes, docs/reports/phase-09-load-test.md
+docker compose up -d                             # ALL services, in this window (see below)
+python scripts\keycloak_dev_import.py           # test users (skipped if there)
+pytest -m "api or live"                          # API tests (in-process + over HTTPS)
+python -m tests.acceptance.runner --driver http --base-url https://localhost:8443
+cd web; npm run e2e; cd ..                       # browser tests
 # back to the development database (new PowerShell window, or):
 Remove-Item Env:API_POSTGRES_DB, Env:API_FIXED_TODAY, Env:API_RATE_LIMIT_GUEST, Env:API_RATE_LIMIT_CUSTOMER, Env:API_RATE_LIMIT_POSTCODE
-docker compose up -d api
+docker compose up -d
 ```
 
+**Careful:** `docker compose up -d <service>` in a window WITHOUT these variables
+recreates the API container in normal mode (development database). Always start the
+stack from the window where the variables are set, and check:
+`docker compose exec api printenv POSTGRES_DB` -> `freight_test`.
 Refresh freight_test after every pipeline run or rule change you want to test (it is a
-copy). Local reload mode vs container: reload mode runs your current code from the
-project folder and restarts on every save (development); the container runs the code
-that was copied into the image at `docker compose build api` (rebuild after a change),
-exactly as it would run on a server.
+copy).
 
 ## Website
 
@@ -301,33 +361,20 @@ Details: [website.md](website.md). All commands in `web\` (PowerShell: `cd web`)
 
 | Task | Command |
 |---|---|
-| Install the packages (first time, after a pull) | `npm ci` |
-| Development server (reloads on save) on http://127.0.0.1:5173, `/api` goes to 127.0.0.1:8000 | `npm run dev` (the API must run: locally or the container) |
+| Install the packages (first time, after a pull) | `npm ci`, then `npm run e2e:install` (an install replaces the test browser in node_modules) |
+| Development server on http://localhost:5173 (reloads on save); `/api` and the login go to the stack at https://localhost:8443 | `npm run dev` (needs `certs\caddy-root.crt`) |
 | All checks (types, lint, format, component tests, build, bundle budget) | `npm run check` |
 | Component tests only / while editing | `npm test` / `npm run test:watch` |
-| Regenerate the API types after an API change (API running in dev) | `npm run gen:api`, then `npm run check` |
+| Regenerate the API types after an API change (from the code, no running API needed) | `npm run gen:api`, then `npm run check` |
 | Check that the API types are up to date | `npm run check:api` |
 | Bundle size report | `npm run build; npm run size` |
-| Build the website image / start it | `docker compose build web` / `docker compose up -d web` -> http://127.0.0.1:8080 |
-| E2E browser (once, into `web\node_modules`) | `npm run e2e:install` |
-| E2E tests (Docker stack in test mode, see below) | `npm run e2e` |
+| Build the website image / start it | `docker compose build web` / `docker compose up -d` -> https://localhost:8443 |
+| E2E tests (stack in test mode, see above) | `npm run e2e` |
 | Open the last E2E report | `npm run e2e:report` |
 
-**E2E against the Docker stack (freight_test, clock 2026-11-02):**
-
-```powershell
-python scripts\create_test_db.py
-$env:API_POSTGRES_DB = "freight_test"; $env:API_FIXED_TODAY = "2026-11-02"
-$env:API_RATE_LIMIT_GUEST = "100000/hour"; $env:API_RATE_LIMIT_CUSTOMER = "100000/hour"
-$env:API_RATE_LIMIT_POSTCODE = "100000/minute"
-docker compose build api web
-docker compose up -d api web
-cd web; npm run e2e
-```
-
-The E2E tests write screenshots to `docs/images/website/`, stop and start the API container
-once (test 9) and need about 3 minutes. After a code change of the website, rebuild the
-image (`docker compose build web`) - the container serves what was built.
+The E2E tests log in through Keycloak's page, write screenshots to
+`docs/images/website/` and stop and start the API container once (test 9). After a code
+change of the website, rebuild the image (`docker compose build web`).
 
 **Reading a Playwright report:** `npm run e2e:report` opens it in the browser: one row per
 test; a failed test shows the error, a screenshot of the moment it failed and a trace
@@ -338,6 +385,12 @@ click through the steps to see where it went wrong.
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
+| Website stays on "Wird geladen ..." up to 15 s, then shows no login | the hidden login frame is blocked or Keycloak is down | `docker compose ps` (keycloak healthy?), browser console; the Caddyfile must let `silent-check-sso.html` be framed by the site |
+| Login page says "Invalid parameter: redirect_uri" | the site was opened under another address (e.g. 127.0.0.1) | use https://localhost:8443 or http://localhost:5173 |
+| 401 `TOKEN_INVALID` everywhere | token from another address (issuer) or Keycloak's keys changed | log out and in; `docker compose restart api` refetches the keys |
+| 403 `ROLE_MISSING` | the role is set in the website but not granted in Keycloak (or the reverse) | grant both (see "Accounts and Keycloak"), log in again |
+| Browser: "Ihre Verbindung ist nicht privat" | Caddy's root certificate not trusted | "Trust the local certificate" above |
+| E2E: `Executable doesn't exist ... chrome-headless-shell` | `npm install` replaced the test browser | `npm run e2e:install` |
 | `UnicodeEncodeError` / "Logging error" in dbt output | Windows console code page | `scripts\dbt.ps1` sets UTF-8; run dbt through it |
 | `ModuleNotFoundError: No module named 'common'` | a script run from another folder | run from the project root (`cd` there first) |
 | dbt unit test fails with `cast(null as ARRAY)` | dbt cannot mock tables with array columns | test the model without array columns (see `customer_match_decision`) |
@@ -363,11 +416,10 @@ click through the steps to see where it went wrong.
 | Loader: `duplicate key` / `line N` | key written twice or wrong indentation | fix the YAML at that line (spaces, no tabs) |
 | `Env var required but not provided` (dbt) | dbt started directly | use `.\scripts\dbt.ps1 ...` |
 | API: "The quote API cannot start, the settings are wrong" | a value in `.env` / `config/api.yaml` is missing or wrong (e.g. `API_LOG_SALT`, or dev login with `APP_ENV` not dev) | the message names each setting; fix and start again |
-| API: `address already in use` / port 8000 taken | the local reload server and the container both want port 8000 | stop one: Ctrl+C in the uvicorn window, or `docker compose stop api` |
 | API: `/ready` 503, endpoints 503 `SERVICE_UNAVAILABLE` | database not reachable from the API | `docker compose up -d db`; in the container the host must be `db` (compose sets it) |
-| API: 401 `LOGIN_REQUIRED` with `X-Dev-User` | user missing in this database | `python scripts\seed_dev_users.py` (add `--dbname freight_test` for the test database) |
+| API: 403 `ACCOUNT_PENDING` for a test user | the account was created new instead of linked (e-mail not verified, or seed missing) | `python scripts\seed_dev_users.py --dbname <db>`; in Keycloak the user's e-mail must be verified |
 | API: 422 `BODY_INVALID_JSON` for text with umlauts | the body was not sent as UTF-8 (Git Bash `-d '...'`, PowerShell string) | send UTF-8 bytes (docs/api.md, PowerShell) or a file |
-| API: every request about 2 s slower than expected | `localhost` in the URL (IPv6 first) | use `http://127.0.0.1:8000` |
+| Python tools: every request about 2 s slower | `localhost` tries IPv6 first (Caddy listens on IPv4) | expected for https://localhost:8443 (the certificate is for "localhost"); keep it |
 | API: old behaviour after a code change in Docker | the image still contains the old code | `docker compose build api; docker compose up -d api` |
 | HTTP acceptance run: "the API's date is not 2026-11-02" | container started without the test clock | start it in test mode (Quote API section) |
 | API 500 `INTERNAL_ERROR` with an `error_id` | an unexpected error | `docker logs freight-api 2>&1 \| Select-String <error_id>` shows the details |

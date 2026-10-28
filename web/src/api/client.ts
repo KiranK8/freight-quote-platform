@@ -1,11 +1,12 @@
 // The one way the website talks to the API (decision 108).
 // - base URL "/api": Vite (dev) and Caddy (Docker) forward it to the quote API
-// - login headers come from src/auth (the only place that knows how we log in)
+// - the Authorization header comes from src/auth (the only place that knows how we log
+//   in); a 401 for an expired or revoked token starts a new login (back to this page)
 // - every error becomes an ApiError with status, the API's error items (field, code,
 //   German and English text), the X-Request-ID of the call and Retry-After for 429
-// - Accept-Language = the page language: the API writes price line texts in it (contract 1.3)
+// - Accept-Language = the page language: the API writes price line texts in it (contract 1.5)
 // - network errors and 503 mark the API as unreachable (banner)
-import { authHeaders } from '../auth/session';
+import { authHeaders, sessionEnded } from '../auth/session';
 import i18n from '../i18n';
 import { reportReachable } from './status';
 import type { ErrorItem, ErrorResponse } from './types';
@@ -57,7 +58,7 @@ export async function apiRequest<T>(
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'Accept-Language': i18n.language.startsWith('en') ? 'en' : 'de',
-    ...authHeaders(),
+    ...(await authHeaders()),
   };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json; charset=utf-8';
   let response: Response;
@@ -99,6 +100,12 @@ export async function apiRequest<T>(
     body && Array.isArray(body.errors) && body.errors.length
       ? body.errors
       : [{ field: null, code: `HTTP_${response.status}`, message_de: '', message_en: '' }];
+  if (
+    response.status === 401 &&
+    ['TOKEN_EXPIRED', 'TOKEN_INVALID'].includes(errors[0]?.code ?? '')
+  ) {
+    sessionEnded();
+  }
   const retry = response.headers.get('Retry-After');
   throw new ApiError(
     response.status,
@@ -115,4 +122,43 @@ export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> 
 
 export async function apiPost<T>(path: string, body?: unknown): Promise<ApiResult<T>> {
   return apiRequest<T>(path, { method: 'POST', body: body ?? {} });
+}
+
+/** Download a file (quote PDF/Excel) with the login header and save it under the name the
+ *  API gives (Content-Disposition). Nothing is stored except the user's own download. */
+export async function apiDownload(path: string, fallbackName: string): Promise<void> {
+  const headers = {
+    'Accept-Language': i18n.language.startsWith('en') ? 'en' : 'de',
+    ...(await authHeaders()),
+  };
+  const response = await fetch(`${window.location.origin}/api${path}`, {
+    headers,
+    credentials: 'omit',
+  });
+  if (!response.ok) {
+    let errors: ErrorItem[];
+    try {
+      errors = ((await response.json()) as ErrorResponse).errors ?? [];
+    } catch {
+      errors = [];
+    }
+    throw new ApiError(
+      response.status,
+      errors.length
+        ? errors
+        : [{ field: null, code: `HTTP_${response.status}`, message_de: '', message_en: '' }],
+      response.headers.get('X-Request-ID'),
+    );
+  }
+  const name =
+    /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ??
+    fallbackName;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }

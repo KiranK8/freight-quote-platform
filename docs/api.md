@@ -1,4 +1,4 @@
-# Quote API (phase 9)
+# Quote API (phases 9-11)
 
 The quote API puts the pricing engine (phase 7) and the request contract (phase 8,
 [api_contract.md](api_contract.md)) behind HTTP. The website (phase 10), the analysts and
@@ -8,48 +8,53 @@ later other systems use it; the browser never calculates a price.
 - Code: `quote_api/` (FastAPI). Routers only speak HTTP; the work is done in
   `quote_api/services/` (submit, lifecycle, views, outbox), which call
   `common.contracts.service.submit`, the engine and the store.
-- Contract version 1.1 (requests with 1.0 are accepted; changelog in
+- Contract version 1.5 (requests with 1.0-1.4 are accepted; changelog in
   [api_contract.md](api_contract.md)): models in `common/contracts/messages.py`, JSON Schemas in
   [contracts/](contracts/); a test checks that `/openapi.json` uses exactly these schemas.
-- Design decisions 93-103 in [decisions.md](decisions.md); protection in
+- Design decisions 93-103 and 118-124 in [decisions.md](decisions.md); protection in
   [security.md](security.md).
 
 ## Starting it
 
 | Mode | Command | Database |
 |---|---|---|
-| Local, reloads on every code change | `uvicorn quote_api.main:create_app --factory --reload --port 8000` (venv active) | `POSTGRES_DB` from `.env` (freight) |
-| Docker container | `docker compose up -d api` (after `docker compose build api`) | freight, or freight_test with `$env:API_POSTGRES_DB = "freight_test"` |
+| Docker stack (normal) | `docker compose up -d` (after `docker compose build api web`) | freight, or freight_test with `$env:API_POSTGRES_DB = "freight_test"` |
+| Local, reloads on every code change | `uvicorn quote_api.main:create_app --factory --reload --port 8000` (venv active; set `API__AUTH__JWKS_URL=https://localhost:8443/auth/realms/freight/protocol/openid-connect/certs` and `SSL_CERT_FILE=certs\caddy-root.crt` so it can fetch Keycloak's keys) | `POSTGRES_DB` from `.env` |
 
-Then: <http://127.0.0.1:8000/health>, <http://127.0.0.1:8000/ready> and the interactive
-documentation <http://127.0.0.1:8000/docs> (only with `APP_ENV=dev`). Use `127.0.0.1`, not
-`localhost`: on Windows `localhost` first tries IPv6 and every new connection waits
-about 2 seconds.
+Since phase 11 the API has no port on the host: it is reached through Caddy at
+<https://localhost:8443/api/health>, <https://localhost:8443/api/ready> and the interactive
+documentation <https://localhost:8443/api/docs> (only with `APP_ENV=dev`).
 
-## Authentication (development login now, Keycloak in phase 11)
+## Authentication (Keycloak, phase 11)
 
-| Caller | Phase 9 (APP_ENV=dev only) | Phase 11 |
-|---|---|---|
-| Customer, analyst, admin | header `X-Dev-User: <user_id>`; the user must exist in `app.web_user` with status ACTIVE | Keycloak token; only the dependency `get_auth` is replaced |
-| Guest | no `X-Dev-User`; `X-Dev-Captcha: passed` marks a solved captcha | real captcha |
+Every call of a logged-in user carries `Authorization: Bearer <access token>` from
+Keycloak (realm `freight`, client `web`; tests: client `test-runner`). The API checks the
+signature (Keycloak's public keys, cached), issuer `https://localhost:8443/auth/realms/freight`,
+audience `quote-api`, expiry (decision 118). Without the header the caller is a guest.
 
-Development users (`python scripts/seed_dev_users.py`): `dev-customer-4711`,
-`dev-customer-2250`, `dev-customer-blocked` (blocked: 403 `ACCOUNT_BLOCKED`),
-`dev-analyst`, `dev-admin`; `--acceptance` adds `dev-customer-<no>` for every customer of
-the acceptance cases. The API refuses to start when `auth_mode: dev` is configured and
-`APP_ENV` is not `dev`.
+| Situation | Answer |
+|---|---|
+| no token on a page that needs a login | 401 `LOGIN_REQUIRED` |
+| expired token / any other invalid token | 401 `TOKEN_EXPIRED` / `TOKEN_INVALID` (header `WWW-Authenticate: Bearer`) |
+| account role not in the token | 403 `ROLE_MISSING` |
+| account PENDING (first login, no customer linked yet) | 403 `ACCOUNT_PENDING` (`GET /api/v1/me` still answers, with `status: PENDING`) |
+| account BLOCKED | 403 `ACCOUNT_BLOCKED` |
+| wrong role for the endpoint | 403 `FORBIDDEN` |
 
-Rules: 401 `LOGIN_REQUIRED` without (valid) login; 403 `FORBIDDEN` with the wrong role; a
-customer sees only quotes of their own customer number - any other quote number gives
-404 `NOT_FOUND` (never 403, so quote numbers cannot be probed). Guests reach their quotes
-only through the private link (token, compared in constant time).
+The first call with a new token creates the account (PENDING, customer suggested by the
+e-mail domain); development accounts (`python scripts/seed_dev_users.py`) are linked once
+by their verified e-mail. An administrator links the customer (`POST
+/api/v1/admin/users/{id}/link`). Guests need no captcha (decision 119); they are limited
+per IP. A customer sees only quotes of their own customer number - any other quote number
+gives 404 `NOT_FOUND` (never 403, so quote numbers cannot be probed). Guests reach their
+quotes only through the private link (token, compared in constant time).
 
 ## Endpoints
 
 | Method and path | Who | Success | Purpose |
 |---|---|---|---|
-| `GET /health` | anyone | 200 | the process is alive (Docker health check) |
-| `GET /ready` | anyone | 200 / 503 | database and reference data reachable |
+| `GET /health` (through Caddy: `/api/health`) | anyone | 200 | the process is alive (Docker health check) |
+| `GET /ready` (through Caddy: `/api/ready`) | anyone | 200 / 503 | database and reference data reachable |
 | `GET /api/v1/postcodes/{plz}` | anyone | 200 | town and state of a postcode (60/minute per IP) |
 | `GET /api/v1/reference/form-options` | anyone | 200 | service levels, packaging, extras, decline reasons, earliest and latest pickup date |
 | `GET /api/v1/reference/pickup-dates?plz=` | anyone (60 per minute per IP) | 200, 404, 422 | every allowed pickup day (working days of the postcode's state, lead days, 90-day window); 1.2 |
@@ -62,7 +67,10 @@ only through the private link (token, compared in constant time).
 | `GET /api/v1/quotes/{quote_no}/request` | customer (owner) | 200, 404 | the stored request as a request body, to pre-fill "change request" (send it with a new `request_id` and `replaces_quote_no`); 1.2 |
 | `POST /api/v1/quotes/{quote_no}/accept` | customer (owner) | 200 | accept an option; the others are withdrawn |
 | `POST /api/v1/quotes/{quote_no}/decline` | customer (owner) | 200 | decline with a reason |
-| `GET /api/v1/guest/quotes/{token}` | guest link | 200 | the guest's quote |
+| `GET /api/v1/guest/requests/{token}` | guest link | 200, 404 | the guest's request with all options side by side (`GuestRequest`); 1.5 |
+| `POST /api/v1/guest/requests/{token}/quotes/{quote_no}/accept` / `decline` | guest link | 200, 404, 409 | accept or decline an option of the request; 1.5 |
+| `GET /api/v1/guest/requests/{token}/quotes/{quote_no}/pdf` / `xlsx` | guest link | 200, 404, 409 | an option as PDF or Excel; 1.5 |
+| `GET /api/v1/guest/quotes/{token}` | older per-option link | 200 | one option (before 1.5); `guest_request_link` names the request's link |
 | `POST /api/v1/guest/quotes/{token}/accept` / `decline` | guest link | 200 | as for customers |
 | `GET /api/v1/analyst/queue?limit=&offset=` | analyst, admin | 200 | quotes waiting for approval, oldest first |
 | `GET /api/v1/analyst/quotes/{quote_no}` | analyst, admin | 200 | quote with cost, margin, history, reasons, events, versions |
@@ -70,7 +78,12 @@ only through the private link (token, compared in constant time).
 | `POST /api/v1/analyst/quotes/{quote_no}/approve` | analyst, admin | 200 | approve a quote waiting for approval |
 | `POST /api/v1/analyst/quotes/{quote_no}/reject` | analyst, admin | 200 | reject it with an internal reason and a message for the customer |
 | `POST /api/v1/analyst/quotes/{quote_no}/reprice` | analyst, admin | 200 | price the request again with today's reference data (new version) |
+| `GET /api/v1/quotes/{quote_no}/pdf` / `xlsx?lang=de\|en` | customer (owner) | 200, 404, 409 | the quote as PDF or Excel (once the price was shown, else 409 `DOCUMENT_NOT_AVAILABLE`); 1.4 |
+| `GET /api/v1/guest/quotes/{token}/pdf` / `xlsx` | older per-option link | 200, 404, 409 | the same for guests; 1.4 |
 | `GET /api/v1/admin/status` | admin | 200 | version, today, reference build, cache, pool, quotes and e-mail orders by status |
+| `GET /api/v1/admin/users?status=` | admin | 200 | login accounts (PENDING first), with the suggested customer; 1.4 |
+| `POST /api/v1/admin/users/{id}/link` | admin | 200, 404, 422 | link a customer and activate the account; 1.4 |
+| `POST /api/v1/admin/users/{id}/role` / `block` | admin | 200, 403, 404 | set the role (the realm role must also be granted in Keycloak) / block; never the own account; 1.4 |
 | `POST /api/v1/admin/cache/refresh` | admin | 200 | empty the snapshot cache and re-read the build id |
 
 ### Submit: `POST /api/v1/quotes`
@@ -258,25 +271,30 @@ a request through the logs).
 | Customers | 120 per hour | user | submit, my quotes, accept, decline |
 | Everyone | 60 per minute | client IP | postcode lookup |
 
-Above the limit: 429 with `Retry-After`. The client IP is the direct connection; behind
-the HTTPS proxy of phase 11 the forwarded address must be used (open question). Test
+Above the limit: 429 with `Retry-After`. The client IP is the one Caddy writes into
+`X-Forwarded-For` (believed only from the Caddy container, decision 121). Test
 containers raise the limits with `API_RATE_LIMIT_GUEST/CUSTOMER/POSTCODE`.
 
 ## Trying it yourself
 
-1. **Swagger UI**: open <http://127.0.0.1:8000/docs>, "Authorize" is not needed: fill the
-   header field `x-dev-user` of an endpoint with `dev-customer-4711`, click "Try it out".
-2. **VS Code REST Client**: open [../api_examples.http](../api_examples.http) and click
-   "Send Request" above each block (extension "REST Client").
-3. **PowerShell**:
+1. **Swagger UI**: open <https://localhost:8443/api/docs> (dev only). Get a token first
+   (block 3 below) and paste it under "Authorize" as `Bearer <token>`.
+2. **VS Code REST Client**: open [../api_examples.http](../api_examples.http), send the
+   "Login" blocks, then any other block ("Send Request", extension "REST Client").
+3. **PowerShell** (trust Caddy's certificate first, runbook "Trust the local certificate"):
 
 ```powershell
-$api = "http://127.0.0.1:8000/api/v1"
-$h4711 = @{ "X-Dev-User" = "dev-customer-4711" }
-$analyst = @{ "X-Dev-User" = "dev-analyst" }
+$base = "https://localhost:8443"; $api = "$base/api/v1"
+$pw = (Select-String -Path .env -Pattern '^KEYCLOAK_TEST_PASSWORD=(.*)$').Matches[0].Groups[1].Value
+function Login($user) {
+  $t = Invoke-RestMethod -Method Post "$base/auth/realms/freight/protocol/openid-connect/token" `
+    -Body @{ grant_type = "password"; client_id = "test-runner"; username = $user; password = $pw }
+  @{ Authorization = "Bearer $($t.access_token)" }
+}
+$h4711 = Login "kunde4711"; $analyst = Login "analyst"   # tokens live 5 minutes
 
 # health and form data
-Invoke-RestMethod http://127.0.0.1:8000/ready
+Invoke-RestMethod "$base/api/ready"
 Invoke-RestMethod "$api/postcodes/20457"
 Invoke-RestMethod "$api/reference/form-options"
 
@@ -286,24 +304,25 @@ $body.request_id = [guid]::NewGuid().ToString()
 $json = $body | ConvertTo-Json -Depth 10
 $answer = Invoke-RestMethod -Method Post "$api/quotes" -Headers $h4711 -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($json))
 $quote = $answer.options[0].quote_number
-$answer.options[0] | Select-Object quote_number, status, net_eur, gross_eur
+$answer.options[0] | Select-Object quote_number, status, net_eur, gross_eur, allowed_actions
 
 # the same again: 200 with header Idempotent-Replay
 $r = Invoke-WebRequest -Method Post "$api/quotes" -Headers $h4711 -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($json))
 $r.StatusCode; $r.Headers["Idempotent-Replay"]
 
-# read, list, accept
+# read, list, documents, accept
 Invoke-RestMethod "$api/quotes/$quote" -Headers $h4711
 Invoke-RestMethod "$api/quotes?status=SHOWN&limit=5" -Headers $h4711
+Invoke-WebRequest "$api/quotes/$quote/pdf?lang=de" -Headers $h4711 -OutFile "$env:TEMP\$quote.pdf"
+Invoke-WebRequest "$api/quotes/$quote/xlsx?lang=en" -Headers $h4711 -OutFile "$env:TEMP\$quote.xlsx"
 Invoke-RestMethod -Method Post "$api/quotes/$quote/accept" -Headers $h4711 -ContentType "application/json" -Body '{"option":"STANDARD"}'
 
 # case 4: customer 2250, waits for approval; the analyst approves
 $b4 = Get-Content tests\acceptance\requests\REQ-0004.json -Raw -Encoding utf8 | ConvertFrom-Json
 $b4.request_id = [guid]::NewGuid().ToString()
-$a4 = Invoke-RestMethod -Method Post "$api/quotes" -Headers @{ "X-Dev-User" = "dev-customer-2250" } -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes(($b4 | ConvertTo-Json -Depth 10)))
+$a4 = Invoke-RestMethod -Method Post "$api/quotes" -Headers (Login "kunde2250") -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes(($b4 | ConvertTo-Json -Depth 10)))
 $q4 = $a4.options[0].quote_number
 Invoke-RestMethod "$api/analyst/queue" -Headers $analyst
-Invoke-RestMethod "$api/analyst/quotes/$q4" -Headers $analyst
 Invoke-RestMethod -Method Post "$api/analyst/quotes/$q4/approve" -Headers $analyst -ContentType "application/json" -Body '{"note":"margin accepted"}'
 
 # error answers: Invoke-RestMethod throws; read the body like this
@@ -312,3 +331,13 @@ try { Invoke-RestMethod "$api/quotes" } catch { $_.ErrorDetails.Message }
 
 Send German text (umlauts) as UTF-8 bytes as above; a body in another encoding is answered
 with 422 `BODY_INVALID_JSON`.
+
+## Documents (phase 11, decision 120)
+
+The PDF and the Excel file of a quote version are made on the first download and kept in
+`quotes/<year>/<quote>-v<version>-<lang>.<pdf|xlsx>` (path and SHA-256 in
+`quote.quote_document`); later downloads read the file. The Excel file calculates its
+amounts with formulas (Amount = Rate x Quantity, VAT, total) and has a hidden sheet
+`_meta` (quote number, version, language, content hash). Every download writes the event
+`PDF_DOWNLOADED` or `XLSX_DOWNLOADED`. `python scripts/read_quote_document.py <file>`
+prints number and totals of a file this platform generated.

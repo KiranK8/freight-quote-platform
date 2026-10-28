@@ -17,6 +17,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from common.contracts.errors import MESSAGES, texts
+from common.contracts.mapping import GUEST_LINK
 from common.contracts.messages import (
     AnalystHistory,
     AnalystQueueItem,
@@ -49,6 +50,17 @@ ACCEPTABLE = ("SHOWN", "APPROVED")
 TOKEN_SELECTOR = 8
 
 
+def actions(status: str, valid_until: date | None, shown: bool, today: date) -> list[str]:
+    """What a customer or guest may do now: accept/decline while SHOWN or APPROVED and
+    valid; download PDF/Excel once the price has been shown (decision 120)."""
+    out = []
+    if status in ACCEPTABLE and valid_until is not None and valid_until >= today:
+        out += ["ACCEPT", "DECLINE"]
+    if shown:
+        out += ["DOWNLOAD_PDF", "DOWNLOAD_XLSX"]
+    return out
+
+
 def _rows(conn: psycopg.Connection, sql: str, params: Any = None) -> list[dict]:
     with conn.cursor(row_factory=dict_row) as cur:
         return cur.execute(sql, params).fetchall()
@@ -79,6 +91,38 @@ def by_token(conn: psycopg.Connection, token: str) -> dict | None:
         if hmac.compare_digest(row["public_token"].encode(), token.encode()):
             found = row
     return found
+
+
+def request_by_token(conn: psycopg.Connection, token: str) -> dict | None:
+    """The guest request behind its private link (V028): rfq_id and token, compared in
+    constant time after a lookup by the first 8 characters."""
+    if not isinstance(token, str) or len(token) < 32 or len(token) > 100:
+        return None
+    candidates = _rows(
+        conn,
+        f"SELECT rfq_id, guest_token FROM quote.rfq WHERE left(guest_token, {TOKEN_SELECTOR}) = %s",
+        (token[:TOKEN_SELECTOR],),
+    )
+    found = None
+    for row in candidates:
+        if hmac.compare_digest(row["guest_token"].encode(), token.encode()):
+            found = row
+    return found
+
+
+def request_quotes(conn: psycopg.Connection, rfq_id: int) -> list[dict]:
+    """The latest version of every option of a request, in quote number order."""
+    return _rows(
+        conn,
+        f"SELECT DISTINCT ON (q.quote_id) {COLUMNS} {FROM} WHERE q.rfq_id = %s "
+        "ORDER BY q.quote_id, q.version DESC",
+        (rfq_id,),
+    )
+
+
+def guest_request_link(conn: psycopg.Connection, rfq_id: int) -> str | None:
+    row = conn.execute("SELECT guest_token FROM quote.rfq WHERE rfq_id = %s", (rfq_id,)).fetchone()
+    return GUEST_LINK.format(token=row[0]) if row and row[0] else None
 
 
 def lines(conn: psycopg.Connection, quote_id: str, version: int, lang: Language) -> list[Line]:
@@ -153,7 +197,6 @@ def _messages(conn: psycopg.Connection, row: dict) -> list[Text]:
 
 def detail_fields(conn: psycopg.Connection, row: dict, today: date, lang: Language) -> dict:
     shown = row["shown_at"] is not None
-    acceptable = row["status"] in ACCEPTABLE and row["valid_until"] >= today
     return {
         "quote_number": row["quote_id"],
         "version": row["version"],
@@ -174,7 +217,7 @@ def detail_fields(conn: psycopg.Connection, row: dict, today: date, lang: Langua
         "net_eur": row["net_amount_eur"] if shown else None,
         "vat_eur": row["vat_eur"] if shown else None,
         "gross_eur": row["gross_amount_eur"] if shown else None,
-        "allowed_actions": ["ACCEPT", "DECLINE"] if acceptable else [],
+        "allowed_actions": actions(row["status"], row["valid_until"], shown, today),
         "other_options": siblings(conn, row),
         "messages": _messages(conn, row),
         "goods": goods(conn, row["rfq_id"]),
@@ -241,7 +284,7 @@ def chargeable_weight(row: dict) -> ChargeableWeight | None:
 
 
 def request_body(conn: psycopg.Connection, row: dict) -> dict:
-    """The stored request as a request body (contract 1.3) to pre-fill "change request".
+    """The stored request as a request body (contract 1.5) to pre-fill "change request".
     Sizes are the stored ones (after packaging defaults); a fixed time is kept in notes."""
     r = _rows(conn, "SELECT * FROM quote.rfq WHERE rfq_id = %s", (row["rfq_id"],))[0]
     lines = _rows(
@@ -265,7 +308,7 @@ def request_body(conn: psycopg.Connection, row: dict) -> dict:
     if r["delivery_date"]:
         delivery["date"] = r["delivery_date"].isoformat()
     body = {
-        "schema_version": "1.3",
+        "schema_version": "1.5",
         "request_id": r["request_id"],
         "customer_reference": r["customer_reference"],
         "pickup": pickup,

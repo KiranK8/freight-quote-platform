@@ -1,19 +1,60 @@
-# Caddy for the website (phase 10): static files of the build, /api forwarded to the API.
-# HTTP only for now; HTTPS with certificates comes in phase 11.
+# Caddy: the single entry of the platform (phase 11, decision 121).
+#   https://localhost:8443          the website (static files of the build)
+#   https://localhost:8443/api/...  the quote API (container "api")
+#   https://localhost:8443/auth/... Keycloak (container "keycloak")
+#   http://localhost:8080           only redirects to https://localhost:8443
+# The certificate comes from Caddy's own local certificate authority (tls internal); its
+# root certificate is kept in the volume freight_caddy_data (trusting it: docs/runbook.md).
+# Caddy runs as an unprivileged user, so it listens on 8443/8080 inside the container.
 {
 	admin off
-	auto_https off
+	http_port 8080
+	https_port 8443
+	skip_install_trust
+	auto_https disable_redirects
 }
 
-:8080 {
+(common_headers) {
+	# HTTPS only for this host for 5 minutes - short on purpose: no preload, no subdomains,
+	# a local development certificate must stay easy to change.
+	Strict-Transport-Security "max-age=300"
+	X-Content-Type-Options nosniff
+	Referrer-Policy no-referrer
+	-Server
+}
+
+# Plain HTTP only redirects (Caddy's automatic redirect would point to port 443).
+http://:8080 {
+	header -Server
+	redir https://localhost:8443{uri} 308
+}
+
+localhost:8443 {
+	tls internal
 	encode zstd gzip
 
-	# The API: /api/v1/quotes -> http://api:8000/api/v1/quotes; /api/ready -> /ready.
-	# The API sets its own security headers.
+	# Keycloak sets its own Content-Security-Policy and frame rules for its pages. Caddy
+	# replaces X-Forwarded-For/-Proto/-Host with what it saw (clients cannot forge them).
+	handle /auth/* {
+		header {
+			import common_headers
+		}
+		reverse_proxy keycloak:8080
+	}
+
+	# The API (container "api", port 8000): /api/v1/... is passed on unchanged, /api/ready
+	# becomes /ready.
+	# The API sets its own security headers; it trusts X-Forwarded-For only from Caddy.
 	handle /api/v1/* {
+		header {
+			import common_headers
+		}
 		reverse_proxy api:8000
 	}
 	handle /api/* {
+		header {
+			import common_headers
+		}
 		uri strip_prefix /api
 		reverse_proxy api:8000
 	}
@@ -22,14 +63,23 @@
 	# router shows the page or "not found").
 	handle {
 		root * /srv
-		header {
-			X-Content-Type-Options nosniff
+		# every page except the hidden login check frame (its own rules below)
+		@page not path /silent-check-sso.html
+		header @page {
+			import common_headers
 			X-Frame-Options DENY
-			Referrer-Policy no-referrer
 			Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
-			# Mantine sets style attributes, so styles need 'unsafe-inline'; scripts do not.
-			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
-			-Server
+			# Scripts only from this site (no inline scripts); Mantine sets style attributes,
+			# so styles need 'unsafe-inline'. frame-src 'self': the hidden login check frame
+			# (silent-check-sso.html). Login and logout are page navigations to /auth.
+			Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		}
+		# The hidden login check page is loaded in a frame of this site.
+		@sso path /silent-check-sso.html
+		header @sso {
+			import common_headers
+			X-Frame-Options SAMEORIGIN
+			Content-Security-Policy "default-src 'none'; script-src 'self'; frame-ancestors 'self'"
 		}
 		# File names with a content hash never change: cache for a year.
 		@hashed path /assets/*

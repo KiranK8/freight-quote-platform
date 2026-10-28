@@ -5,7 +5,7 @@
 (429 answers are expected protection and are counted separately).
 
 Usage (container running on freight_test, see docs/runbook.md):
-    python -m tests.load.run_load_test [--users 20] [--minutes 2] [--host http://127.0.0.1:8000]
+    python -m tests.load.run_load_test [--users 20] [--minutes 2] [--host https://localhost:8443]
 """
 
 from __future__ import annotations
@@ -27,9 +27,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Load test of the quote API")
     parser.add_argument("--users", type=int, default=20)
     parser.add_argument("--minutes", type=int, default=2)
-    # 127.0.0.1, not localhost: on Windows localhost tries IPv6 first (about 2 s per new
-    # connection), which would be measured as API time.
-    parser.add_argument("--host", default="http://127.0.0.1:8000")
+    # phase 11: the stack's single entry (Caddy, HTTPS); the API has no host port any more
+    parser.add_argument("--host", default="https://localhost:8443")
     args = parser.parse_args(argv)
     with tempfile.TemporaryDirectory() as tmp:
         prefix = Path(tmp) / "load"

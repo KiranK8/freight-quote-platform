@@ -29,3 +29,7 @@ docs/
 seeds/
 airflow/
 *.md
+
+# Local certificates and Keycloak realm files (not needed by the API image)
+certs/
+infra/

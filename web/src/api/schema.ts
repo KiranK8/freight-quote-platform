@@ -224,6 +224,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/quotes/{quote_no}/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The quote as PDF or Excel (once the price has been shown) */
+        get: operations["download_quote_api_v1_quotes__quote_no___kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guest/requests/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The guest's request with all options (the private link, 1.5) */
+        get: operations["get_guest_request_api_v1_guest_requests__token__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guest/requests/{token}/quotes/{quote_no}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept an option of the guest's request */
+        post: operations["accept_guest_request_api_v1_guest_requests__token__quotes__quote_no__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guest/requests/{token}/quotes/{quote_no}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline an option of the guest's request */
+        post: operations["decline_guest_request_api_v1_guest_requests__token__quotes__quote_no__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guest/requests/{token}/quotes/{quote_no}/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An option of the guest's request as PDF or Excel */
+        get: operations["download_guest_request_api_v1_guest_requests__token__quotes__quote_no___kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/guest/quotes/{token}": {
         parameters: {
             query?: never;
@@ -269,6 +354,23 @@ export interface paths {
         put?: never;
         /** Decline */
         post: operations["decline_guest_quote_api_v1_guest_quotes__token__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/guest/quotes/{token}/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The guest's quote as PDF or Excel */
+        get: operations["download_guest_quote_api_v1_guest_quotes__token___kind__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -411,6 +513,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Login accounts */
+        get: operations["list_users_api_v1_admin_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link the account to a customer and activate it */
+        post: operations["link_user_api_v1_admin_users__user_id__link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Set the role (the same realm role must be granted in Keycloak) */
+        post: operations["set_role_api_v1_admin_users__user_id__role_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Block */
+        post: operations["block_user_api_v1_admin_users__user_id__block_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -428,10 +598,10 @@ export interface components {
         ActionResult: {
             /**
              * Schema Version
-             * @default 1.3
+             * @default 1.5
              * @constant
              */
-            schema_version: "1.3";
+            schema_version: "1.5";
             /** Quote Number */
             quote_number: string;
             /** Version */
@@ -488,6 +658,56 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** AdminUser */
+        AdminUser: {
+            /** User Id */
+            user_id: string;
+            /** Email */
+            email: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "CUSTOMER" | "ANALYST" | "ADMIN";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ACTIVE" | "PENDING" | "BLOCKED";
+            /** Customer Id */
+            customer_id: string | null;
+            /** Customer Name */
+            customer_name: string | null;
+            /**
+             * Suggested Customer Id
+             * @description Customer of the e-mail domain (app.customer_domain), to be confirmed
+             */
+            suggested_customer_id: string | null;
+            /** Suggested Customer Name */
+            suggested_customer_name: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Login At */
+            last_login_at: string | null;
+        };
+        /** AdminUserList */
+        AdminUserList: {
+            /**
+             * Schema Version
+             * @default 1.5
+             * @constant
+             */
+            schema_version: "1.5";
+            /** Items */
+            items: components["schemas"]["AdminUser"][];
+            /** Total */
+            total: number;
+        };
         /** AnalystHistory */
         AnalystHistory: {
             /** Verdict */
@@ -541,7 +761,7 @@ export interface components {
              * Allowed Actions
              * @description 1.1: what the customer can do with the quote now
              */
-            allowed_actions: ("ACCEPT" | "DECLINE")[];
+            allowed_actions: ("ACCEPT" | "DECLINE" | "DOWNLOAD_PDF" | "DOWNLOAD_XLSX")[];
             /** Service Type */
             service_type: string;
             /** Vehicle */
@@ -568,10 +788,10 @@ export interface components {
         AnalystQueue: {
             /**
              * Schema Version
-             * @default 1.3
+             * @default 1.5
              * @constant
              */
-            schema_version: "1.3";
+            schema_version: "1.5";
             /**
              * Review Target Hours
              * @description 1.2: approval target in working hours (highlight above)
@@ -637,10 +857,10 @@ export interface components {
         AnalystQuoteDetail: {
             /**
              * Schema Version
-             * @default 1.3
+             * @default 1.5
              * @constant
              */
-            schema_version: "1.3";
+            schema_version: "1.5";
             /** Quote Number */
             quote_number: string;
             /** Version */
@@ -698,7 +918,7 @@ export interface components {
             /** Gross Eur */
             gross_eur: string | null;
             /** Allowed Actions */
-            allowed_actions: ("ACCEPT" | "DECLINE")[];
+            allowed_actions: ("ACCEPT" | "DECLINE" | "DOWNLOAD_PDF" | "DOWNLOAD_XLSX")[];
             /**
              * Other Options
              * @description The other options (service levels) of the request
@@ -723,6 +943,11 @@ export interface components {
              * @description 1.2: notes for the customer, e.g. diesel provisional
              */
             warnings: components["schemas"]["Text"][];
+            /**
+             * Guest Request Link
+             * @description 1.5: opened with an old per-option guest link - the request's link
+             */
+            guest_request_link: string | null;
             /** Customer Id */
             customer_id: string | null;
             /** Service Type */
@@ -760,10 +985,10 @@ export interface components {
         AnalystQuoteView: {
             /**
              * Schema Version
-             * @default 1.3
+             * @default 1.5
              * @constant
              */
-            schema_version: "1.3";
+            schema_version: "1.5";
             /** Request Id */
             request_id: string;
             /**
@@ -844,10 +1069,10 @@ export interface components {
         CompanyProfile: {
             /**
              * Schema Version
-             * @default 1.3
+             * @default 1.5
              * @constant
              */
-            schema_version: "1.3";
+            schema_version: "1.5";
             /** Name */
             name: string;
             /** Street */
@@ -907,10 +1132,10 @@ export interface components {
         ErrorResponse: {
             /**
              * Schema Version
-             * @default 1.3
+             * @default 1.5
              * @constant
              */
-            schema_version: "1.3";
+            schema_version: "1.5";
             /** Request Id */
             request_id: string | null;
             /** Errors */
@@ -925,10 +1150,10 @@ export interface components {
         FormOptions: {
             /**
              * Schema Version
-             * @default 1.3
+             * @default 1.5
              * @constant
              */
-            schema_version: "1.3";
+            schema_version: "1.5";
             /**
              * Today
              * Format: date
@@ -975,6 +1200,22 @@ export interface components {
             /** Stackable */
             stackable: boolean;
         };
+        /**
+         * GuestRequest
+         * @description A guest's request with all its options (the page behind the private link, 1.5).
+         */
+        GuestRequest: {
+            /**
+             * Schema Version
+             * @default 1.5
+             * @constant
+             */
+            schema_version: "1.5";
+            /** Guest Link */
+            guest_link: string;
+            /** Options */
+            options: components["schemas"]["QuoteDetail"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1007,6 +1248,11 @@ export interface components {
             /** Vat Rate */
             vat_rate: string;
         };
+        /** LinkCustomerBody */
+        LinkCustomerBody: {
+            /** Customer Id */
+            customer_id: string;
+        };
         /**
          * Me
          * @description Who is logged in (shown in the header and step 1 of the form).
@@ -1014,10 +1260,10 @@ export interface components {
         Me: {
             /**
              * Schema Version
-             * @default 1.3
+             * @default 1.5
              * @constant
              */
-            schema_version: "1.3";
+            schema_version: "1.5";
             /** User Id */
             user_id: string;
             /** Name */
@@ -1031,6 +1277,18 @@ export interface components {
             customer_id: string | null;
             /** Customer Name */
             customer_name: string | null;
+            /**
+             * Email
+             * @description Login e-mail (contract 1.4)
+             */
+            email: string | null;
+            /**
+             * Status
+             * @description PENDING: an administrator still has to link the customer
+             * @default ACTIVE
+             * @enum {string}
+             */
+            status: "ACTIVE" | "PENDING" | "BLOCKED";
         };
         /** Option */
         Option: {
@@ -1064,7 +1322,7 @@ export interface components {
              * Allowed Actions
              * @description 1.1: what the customer can do with the quote now
              */
-            allowed_actions: ("ACCEPT" | "DECLINE")[];
+            allowed_actions: ("ACCEPT" | "DECLINE" | "DOWNLOAD_PDF" | "DOWNLOAD_XLSX")[];
         };
         /** OptionRef */
         OptionRef: {
@@ -1109,10 +1367,10 @@ export interface components {
         PickupDates: {
             /**
              * Schema Version
-             * @default 1.3
+             * @default 1.5
              * @constant
              */
-            schema_version: "1.3";
+            schema_version: "1.5";
             /**
              * Today
              * Format: date
@@ -1172,10 +1430,10 @@ export interface components {
         QuoteDetail: {
             /**
              * Schema Version
-             * @default 1.3
+             * @default 1.5
              * @constant
              */
-            schema_version: "1.3";
+            schema_version: "1.5";
             /** Quote Number */
             quote_number: string;
             /** Version */
@@ -1233,7 +1491,7 @@ export interface components {
             /** Gross Eur */
             gross_eur: string | null;
             /** Allowed Actions */
-            allowed_actions: ("ACCEPT" | "DECLINE")[];
+            allowed_actions: ("ACCEPT" | "DECLINE" | "DOWNLOAD_PDF" | "DOWNLOAD_XLSX")[];
             /**
              * Other Options
              * @description The other options (service levels) of the request
@@ -1258,6 +1516,11 @@ export interface components {
              * @description 1.2: notes for the customer, e.g. diesel provisional
              */
             warnings: components["schemas"]["Text"][];
+            /**
+             * Guest Request Link
+             * @description 1.5: opened with an old per-option guest link - the request's link
+             */
+            guest_request_link: string | null;
         };
         /** QuoteEventOut */
         QuoteEventOut: {
@@ -1279,10 +1542,10 @@ export interface components {
         QuoteList: {
             /**
              * Schema Version
-             * @default 1.3
+             * @default 1.5
              * @constant
              */
-            schema_version: "1.3";
+            schema_version: "1.5";
             /** Items */
             items: components["schemas"]["QuoteSummary"][];
             /** Total */
@@ -1299,10 +1562,10 @@ export interface components {
         QuoteResponse: {
             /**
              * Schema Version
-             * @default 1.3
+             * @default 1.5
              * @constant
              */
-            schema_version: "1.3";
+            schema_version: "1.5";
             /** Request Id */
             request_id: string;
             /**
@@ -1317,6 +1580,11 @@ export interface components {
             price_date: string;
             /** Options */
             options: components["schemas"]["Option"][];
+            /**
+             * Guest Link
+             * @description Guests: the one private link to all options of the request (1.5)
+             */
+            guest_link: string | null;
             /** Defaults Applied */
             defaults_applied: components["schemas"]["DefaultApplied"][];
             /** Warnings */
@@ -1363,10 +1631,10 @@ export interface components {
         QuoteTerms: {
             /**
              * Schema Version
-             * @default 1.3
+             * @default 1.5
              * @constant
              */
-            schema_version: "1.3";
+            schema_version: "1.5";
             /**
              * Language
              * @enum {string}
@@ -1398,6 +1666,14 @@ export interface components {
              * @description Shown to the customer and sent by e-mail
              */
             customer_message: string;
+        };
+        /** SetRoleBody */
+        SetRoleBody: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "CUSTOMER" | "ANALYST" | "ADMIN";
         };
         /** TermItem */
         TermItem: {
@@ -1615,10 +1891,10 @@ export interface components {
         QuoteRequestBody: {
             /**
              * Schema Version
-             * @default 1.3
+             * @default 1.5
              * @enum {string}
              */
-            schema_version?: "1.0" | "1.1" | "1.2" | "1.3";
+            schema_version?: "1.0" | "1.1" | "1.2" | "1.3" | "1.4" | "1.5";
             /**
              * Request Id
              * Format: uuid
@@ -2028,10 +2304,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -2112,10 +2386,8 @@ export interface operations {
                 offset?: number;
             };
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -2191,10 +2463,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
                 /** @description Language of price line texts: de (default) or en */
                 "accept-language"?: string | null;
             };
@@ -2285,10 +2555,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
                 /** @description Language of price line texts: de (default) or en */
                 "accept-language"?: string | null;
             };
@@ -2369,10 +2637,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
             };
             path: {
                 /** @description Quote number, e.g. Q-2026-000123 */
@@ -2455,10 +2721,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
             };
             path: {
                 /** @description Quote number, e.g. Q-2026-000123 */
@@ -2541,10 +2805,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
             };
             path: {
                 /** @description Quote number, e.g. Q-2026-000123 */
@@ -2619,14 +2881,442 @@ export interface operations {
             };
         };
     };
+    download_quote_api_v1_quotes__quote_no___kind__get: {
+        parameters: {
+            query?: {
+                /** @description Default: Accept-Language */
+                lang?: ("de" | "en") | null;
+            };
+            header?: {
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
+                /** @description Language of price line texts: de (default) or en */
+                "accept-language"?: string | null;
+            };
+            path: {
+                kind: "pdf" | "xlsx";
+                /** @description Quote number, e.g. Q-2026-000123 */
+                quote_no: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document (PDF or Excel), as attachment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                };
+            };
+            /** @description No login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not possible in the quote's state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit reached (Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_guest_request_api_v1_guest_requests__token__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
+                /** @description Language of price line texts: de (default) or en */
+                "accept-language"?: string | null;
+            };
+            path: {
+                /** @description Private token of the guest link */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestRequest"];
+                };
+            };
+            /** @description No login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not possible in the quote's state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit reached (Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    accept_guest_request_api_v1_guest_requests__token__quotes__quote_no__accept_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
+            };
+            path: {
+                /** @description Private token of the guest link */
+                token: string;
+                /** @description Quote number, e.g. Q-2026-000123 */
+                quote_no: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionResult"];
+                };
+            };
+            /** @description No login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not possible in the quote's state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit reached (Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    decline_guest_request_api_v1_guest_requests__token__quotes__quote_no__decline_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
+            };
+            path: {
+                /** @description Private token of the guest link */
+                token: string;
+                /** @description Quote number, e.g. Q-2026-000123 */
+                quote_no: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclineBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionResult"];
+                };
+            };
+            /** @description No login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not possible in the quote's state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit reached (Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    download_guest_request_api_v1_guest_requests__token__quotes__quote_no___kind__get: {
+        parameters: {
+            query?: {
+                /** @description Default: Accept-Language */
+                lang?: ("de" | "en") | null;
+            };
+            header?: {
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
+                /** @description Language of price line texts: de (default) or en */
+                "accept-language"?: string | null;
+            };
+            path: {
+                kind: "pdf" | "xlsx";
+                /** @description Private token of the guest link */
+                token: string;
+                /** @description Quote number, e.g. Q-2026-000123 */
+                quote_no: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document (PDF or Excel), as attachment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                };
+            };
+            /** @description No login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not possible in the quote's state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit reached (Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_guest_quote_api_v1_guest_quotes__token__get: {
         parameters: {
             query?: never;
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
                 /** @description Language of price line texts: de (default) or en */
                 "accept-language"?: string | null;
             };
@@ -2707,10 +3397,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
             };
             path: {
                 /** @description Private token of the guest link */
@@ -2793,10 +3481,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
             };
             path: {
                 /** @description Private token of the guest link */
@@ -2875,6 +3561,93 @@ export interface operations {
             };
         };
     };
+    download_guest_quote_api_v1_guest_quotes__token___kind__get: {
+        parameters: {
+            query?: {
+                /** @description Default: Accept-Language */
+                lang?: ("de" | "en") | null;
+            };
+            header?: {
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
+                /** @description Language of price line texts: de (default) or en */
+                "accept-language"?: string | null;
+            };
+            path: {
+                kind: "pdf" | "xlsx";
+                /** @description Private token of the guest link */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document (PDF or Excel), as attachment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                };
+            };
+            /** @description No login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not possible in the quote's state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit reached (Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_queue_api_v1_analyst_queue_get: {
         parameters: {
             query?: {
@@ -2882,10 +3655,8 @@ export interface operations {
                 offset?: number;
             };
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -2961,10 +3732,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
                 /** @description Language of price line texts: de (default) or en */
                 "accept-language"?: string | null;
             };
@@ -3044,10 +3813,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
             };
             path: {
                 request_id: string;
@@ -3125,10 +3892,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
             };
             path: {
                 quote_no: string;
@@ -3210,10 +3975,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
             };
             path: {
                 quote_no: string;
@@ -3295,10 +4058,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
             };
             path: {
                 quote_no: string;
@@ -3376,10 +4137,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -3455,10 +4214,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Development login (APP_ENV=dev only): user id in app.web_user */
-                "x-dev-user"?: string | null;
-                /** @description Development captcha for guests: 'passed' */
-                "x-dev-captcha"?: string | null;
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -3472,6 +4229,332 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CacheRefresh"];
+                };
+            };
+            /** @description No login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not possible in the quote's state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit reached (Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_users_api_v1_admin_users_get: {
+        parameters: {
+            query?: {
+                status?: ("ACTIVE" | "PENDING" | "BLOCKED") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserList"];
+                };
+            };
+            /** @description No login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not possible in the quote's state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit reached (Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    link_user_api_v1_admin_users__user_id__link_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkCustomerBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUser"];
+                };
+            };
+            /** @description No login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not possible in the quote's state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit reached (Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    set_role_api_v1_admin_users__user_id__role_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetRoleBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUser"];
+                };
+            };
+            /** @description No login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not possible in the quote's state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit reached (Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    block_user_api_v1_admin_users__user_id__block_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUser"];
                 };
             };
             /** @description No login */

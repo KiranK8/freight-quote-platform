@@ -2,7 +2,7 @@
 
 parse_body(data)                    structure (types, required, no unknown fields)
 validate_body(body, auth, context)  business rules, all errors at once:
-  - who asks: customer from the login, guest with captcha and e-mail, terms accepted
+  - who asks: customer from the login, guest with e-mail, terms accepted
   - pickup on a working day of the pickup's federal state, from PICKUP_LEAD_WORKING_DAYS
     working days after today up to PICKUP_MAX_DAYS_AHEAD days ahead
   - postcodes: 5 digits and existing in Germany
@@ -145,8 +145,6 @@ def validate_body(
     if auth.kind == "CUSTOMER" and body.guest is not None:
         errors.append(error("GUEST_NOT_ALLOWED", "guest"))
     if auth.kind == "GUEST":
-        if not auth.captcha_verified:
-            errors.append(error("CAPTCHA_REQUIRED", None))
         email = body.guest.email if body.guest else None
         if not email:
             errors.append(error("GUEST_EMAIL_REQUIRED", "guest.email"))

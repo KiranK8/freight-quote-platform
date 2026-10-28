@@ -7,11 +7,11 @@ A customer sees only quotes of their own customer number; any other quote number
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 import psycopg
 from fastapi import APIRouter, Body, Depends, Path, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from common.contracts.messages import (
     QUOTE_NO,
@@ -36,6 +36,7 @@ from quote_api.deps import (
     get_lang,
     require_customer,
 )
+from quote_api.documents import store as documents
 from quote_api.errors import ApiError
 from quote_api.services import lifecycle, line_text, submission, views
 
@@ -82,10 +83,18 @@ def create_quote(
     cache: BuildAwareSnapshotCache = Depends(get_cache),
     lang: line_text.Language = Depends(get_lang),
 ) -> JSONResponse:
+    if auth.kind == "CUSTOMER" and (
+        not auth.customer_id or getattr(request.state, "account_status", "ACTIVE") == "PENDING"
+    ):
+        raise ApiError(403, "ACCOUNT_PENDING")  # logged in, but not linked to a customer yet
     answer = submission.submit(conn, body, auth, today, cache)
     for option in answer.body.get("options") or []:
         if option.get("lines"):
             option["lines"] = line_text.localize_lines(conn, option["lines"], lang)
+        if option.get("quote_number") and option.get("gross_eur") is not None:
+            for action in ("DOWNLOAD_PDF", "DOWNLOAD_XLSX"):  # price shown: documents exist
+                if action not in option.setdefault("allowed_actions", []):
+                    option["allowed_actions"].append(action)
     headers = {}
     if answer.replay:
         headers["Idempotent-Replay"] = "true"
@@ -196,3 +205,46 @@ def get_quote_request(
     row = own_quote(conn, quote_no, auth, today)
     body = QuoteRequestBody.model_validate(views.request_body(conn, row))
     return JSONResponse(body.model_dump(mode="json", exclude_none=True))
+
+
+DOWNLOAD_RESPONSES = {
+    200: {
+        "description": "The document (PDF or Excel), as attachment",
+        "content": {
+            "application/pdf": {},
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {},
+        },
+    },
+    **ERRORS,
+}
+
+
+def document_response(doc: documents.Document) -> Response:
+    return Response(
+        doc.content,
+        media_type=doc.media_type,
+        headers={"Content-Disposition": f'attachment; filename="{doc.filename}"'},
+    )
+
+
+@router.get(
+    "/quotes/{quote_no}/{kind}",
+    responses=DOWNLOAD_RESPONSES,
+    response_class=Response,
+    summary="The quote as PDF or Excel (once the price has been shown)",
+)
+@ratelimit.account
+def download_quote(
+    request: Request,
+    kind: Literal["pdf", "xlsx"],
+    quote_no: str = QuoteNo,
+    lang: Literal["de", "en"] | None = Query(default=None, description="Default: Accept-Language"),
+    auth: AuthContext = Depends(require_customer),
+    conn: psycopg.Connection = Depends(get_db, scope="function"),
+    today=Depends(get_clock_today),
+    header_lang: line_text.Language = Depends(get_lang),
+) -> Response:
+    row = own_quote(conn, quote_no, auth, today)
+    folder = request.app.state.settings.api.documents.folder
+    doc = documents.get(conn, row, kind, lang or header_lang, folder, auth.user_id, today)
+    return document_response(doc)

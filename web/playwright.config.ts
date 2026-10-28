@@ -1,6 +1,9 @@
 // Playwright: end-to-end tests in a real browser against the Docker stack
-// (web on 127.0.0.1:8080 -> API container in test mode on freight_test, clock 2026-11-02).
-// Start the stack first (docs/runbook.md, "Website"), then: npm run e2e
+// (https://localhost:8443: Caddy -> API in test mode on freight_test, clock 2026-11-02,
+// and Keycloak with the dev realm import). Start the stack first (docs/runbook.md,
+// "Tests against the containers"), then: npm run e2e
+// The test browser does not use the Windows certificate store, so it accepts Caddy's
+// local certificate here (ignoreHTTPSErrors); the API tests check it properly.
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
@@ -12,7 +15,9 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: process.env.WEB_URL ?? 'http://127.0.0.1:8080',
+    baseURL: process.env.WEB_URL ?? 'https://localhost:8443',
+    ignoreHTTPSErrors: true,
+    acceptDownloads: true,
     locale: 'de-DE',
     timezoneId: 'Europe/Berlin',
     trace: 'retain-on-failure',

@@ -4,7 +4,8 @@ The engine stores each line's text once, in English: the charge name (ref.charge
 name_en) followed by details, e.g. "Base freight (zone 7, 2000-2500 kg)". The answer is
 written in the language of the Accept-Language header (de or en, default de): English as
 stored; German with name_de of ref.charge_type and the detail words translated below,
-decimal point -> comma ("Diesel surcharge 9.5 %" -> "Dieselzuschlag 9,5 %").
+numbers in German style ("Diesel surcharge 9.5 %" -> "Dieselzuschlag 9,5 %", "2,001-2,500 kg"
+-> "2.001–2.500 kg").
 A text that does not start with the English charge name is returned unchanged.
 """
 
@@ -34,8 +35,14 @@ GERMAN = (
     (re.compile(r"\(top-up\)"), "(Auffüllung)"),
     (re.compile(r"\(minimum\b"), "(Mindestbetrag"),
     (re.compile(r"\(maximum\b"), "(Höchstbetrag"),
-    (re.compile(r"(?<=\d)\.(?=\d)"), ","),
 )
+# numbers: English "2,001" / "9.5" -> German "2.001" / "9,5"; kg ranges with an en dash
+NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+")
+KG_RANGE = re.compile(r"(\d[\d.,]*)-(\d[\d.,]*) kg")
+
+
+def _german_number(match: re.Match) -> str:
+    return match.group(0).replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 def language(accept_language: str | None) -> Language:
@@ -74,6 +81,8 @@ def localize(
     detail = description[len(name_en) :]
     for pattern, german in GERMAN:
         detail = pattern.sub(german, detail)
+    detail = NUMBER.sub(_german_number, detail)
+    detail = KG_RANGE.sub(lambda m: f"{m.group(1)}–{m.group(2)} kg", detail)
     return name_de + detail
 
 

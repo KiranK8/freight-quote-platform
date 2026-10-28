@@ -60,8 +60,7 @@ def _current(conn: psycopg.Connection, rfq_id: int, response: dict, today: date)
         status, until, shown_at, net, vat, gross = row
         option["status"] = status
         option["valid_until"] = until.isoformat()
-        acceptable = status in views.ACCEPTABLE and until >= today
-        option["allowed_actions"] = ["ACCEPT", "DECLINE"] if acceptable else []
+        option["allowed_actions"] = views.actions(status, until, shown_at is not None, today)
         if shown_at is not None and option.get("gross_eur") is None:
             # stored answers keep the engine's English texts; the router translates them
             lines = views.lines(conn, option["quote_number"], option["version"], "en")

@@ -1,0 +1,76 @@
+/* Quote document (A4). Block layout: a yellow header band, then boxed blocks for the
+   customer, the shipment, the charges and the terms; the footer repeats on every page. */
+@page {
+  size: A4;
+  margin: 18mm 16mm 30mm 18mm;
+  @bottom-center {
+    content: element(footer);
+    width: 100%;
+  }
+}
+
+html {
+  font-family: "DejaVu Sans", sans-serif;
+  font-size: 9pt;
+  color: #222;
+  line-height: 1.35;
+}
+
+#footer {
+  position: running(footer);
+  font-size: 7pt;
+  color: #555;
+  border-top: 0.5pt solid #999;
+  padding-top: 2mm;
+  text-align: center;
+}
+#footer .page-no::after { content: counter(page); }
+#footer .page-count::after { content: counter(pages); }
+
+.band {
+  background: #f2c200;
+  padding: 5mm 6mm;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-bottom: 6mm;
+}
+.company { font-size: 14pt; font-weight: bold; }
+.doc-title { font-size: 20pt; font-weight: bold; letter-spacing: 1pt; }
+
+.top { display: flex; justify-content: space-between; gap: 8mm; margin-bottom: 4mm; }
+.top .customer { flex: 1; }
+
+.block {
+  border: 0.6pt solid #c9c9c9;
+  border-left: 3pt solid #f2c200;
+  padding: 3mm 4mm;
+  margin-bottom: 4mm;
+  break-inside: avoid;
+}
+h2 { font-size: 10pt; margin: 0 0 2mm; text-transform: uppercase; letter-spacing: 0.5pt; }
+
+table { border-collapse: collapse; width: 100%; }
+th { text-align: left; font-weight: bold; vertical-align: top; }
+td { vertical-align: top; }
+.facts { width: 70mm; }
+.facts th, .facts td, .kv th, .kv td { padding: 0.6mm 2mm 0.6mm 0; }
+.kv th { width: 38mm; }
+
+.charges thead th {
+  background: #fff4c2;
+  border-bottom: 0.8pt solid #999;
+  padding: 1.2mm 1.5mm;
+}
+.charges td { padding: 1mm 1.5mm; border-bottom: 0.4pt solid #e0e0e0; }
+.num { text-align: right; white-space: nowrap; }
+
+.totals { width: 85mm; margin: 3mm 0 0 auto; }
+.totals th, .totals td { padding: 1mm 1.5mm; }
+.totals .grand th, .totals .grand td {
+  border-top: 1pt solid #222;
+  font-size: 11pt;
+}
+
+.terms { font-size: 8pt; break-inside: auto; }
+ul, ol { margin: 0; padding-left: 5mm; }

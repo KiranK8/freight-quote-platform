@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { useAuth } from '../auth/context';
 import type { Role } from '../auth/session';
-import { NoAccessPage } from './SimplePages';
+import { NoAccessPage, PendingPage } from './SimplePages';
 
-/** Route guard: the page only for these roles (the API checks again on every call). */
+/** Route guard: the page only for these roles (the API checks again on every call). An
+ *  account an administrator has not linked yet sees "your account is being checked". */
 export function RequireRole({ roles, children }: { roles: Role[]; children: ReactNode }) {
-  const { user } = useAuth();
-  return roles.includes(user.role) ? <>{children}</> : <NoAccessPage />;
+  const { role, pending } = useAuth();
+  if (pending && role === 'CUSTOMER') return <PendingPage />;
+  return roles.includes(role) ? <>{children}</> : <NoAccessPage />;
 }

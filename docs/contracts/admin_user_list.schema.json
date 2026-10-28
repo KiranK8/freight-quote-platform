@@ -1,0 +1,150 @@
+{
+  "$defs": {
+    "AdminUser": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "customer_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Customer Id"
+        },
+        "customer_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Customer Name"
+        },
+        "email": {
+          "title": "Email",
+          "type": "string"
+        },
+        "last_login_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Last Login At"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Name"
+        },
+        "role": {
+          "enum": [
+            "CUSTOMER",
+            "ANALYST",
+            "ADMIN"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "ACTIVE",
+            "PENDING",
+            "BLOCKED"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "suggested_customer_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Customer of the e-mail domain (app.customer_domain), to be confirmed",
+          "title": "Suggested Customer Id"
+        },
+        "suggested_customer_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Suggested Customer Name"
+        },
+        "user_id": {
+          "title": "User Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "user_id",
+        "email",
+        "name",
+        "role",
+        "status",
+        "customer_id",
+        "customer_name",
+        "suggested_customer_id",
+        "suggested_customer_name",
+        "created_at",
+        "last_login_at"
+      ],
+      "title": "AdminUser",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/AdminUser"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.5",
+      "default": "1.5",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "total": {
+      "title": "Total",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "items",
+    "total"
+  ],
+  "title": "AdminUserList",
+  "type": "object"
+}

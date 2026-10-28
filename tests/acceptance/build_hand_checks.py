@@ -77,7 +77,7 @@ def engine_option(conn, case_id: str, auth: AuthContext):
 
 def groupage_sheet(conn, name: str, guest: bool) -> Sheet:
     auth = (
-        AuthContext(kind="GUEST", captcha_verified=True)
+        AuthContext(kind="GUEST")
         if guest
         else AuthContext(kind="CUSTOMER", user_id="hand-check", customer_id="4711")
     )
@@ -382,9 +382,7 @@ def groupage_sheet(conn, name: str, guest: bool) -> Sheet:
 
 
 def ftl_sheet(conn) -> tuple[Sheet, dict]:
-    o, lines, cost, m = engine_option(
-        conn, "REQ-0013", AuthContext(kind="GUEST", captcha_verified=True)
-    )
+    o, lines, cost, m = engine_option(conn, "REQ-0013", AuthContext(kind="GUEST"))
     s = Sheet("REQ-0013", "REQ-0013: dedicated full truck as guest, 20457 -> 80331")
 
     def rule(code):

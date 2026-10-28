@@ -15,6 +15,9 @@ from pathlib import Path
 
 from locust import HttpUser, between, task
 
+from common.config import load_env
+from common.keycloak import ca_file, password_token
+
 REQUESTS = Path(__file__).resolve().parents[1] / "acceptance" / "requests"
 BODIES = {
     "4711": [
@@ -31,7 +34,13 @@ class Customer(HttpUser):
 
     def on_start(self) -> None:
         self.customer = random.choice(["4711", "4711", "2250"])
-        self.headers = {"X-Dev-User": f"dev-customer-{self.customer}"}
+        # phase 11: through Caddy over HTTPS with a real Keycloak token (lives 5 minutes,
+        # longer than the test); Caddy's root certificate checks the connection
+        self.client.verify = ca_file()
+        token = password_token(
+            f"kunde{self.customer}", load_env()["KEYCLOAK_TEST_PASSWORD"], self.host
+        )
+        self.headers = {"Authorization": f"Bearer {token}"}
         self.quotes: list[str] = []
 
     @task(3)

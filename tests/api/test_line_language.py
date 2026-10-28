@@ -39,13 +39,18 @@ def test_language_from_header(header, expected):
     [
         (
             "BASE_FREIGHT",
-            "Base freight (zone 7, 2000-2500 kg)",
-            "Grundfracht (Zone 7, 2000-2500 kg)",
+            "Base freight (zone 7, 2,001-2,500 kg)",
+            "Grundfracht (Zone 7, 2.001–2.500 kg)",
         ),
         (
             "BASE_FREIGHT",
-            "Base freight (zone 3, 0-30 kg, per shipment)",
-            "Grundfracht (Zone 3, 0-30 kg, je Sendung)",
+            "Base freight (zone 3, 1-30 kg, per shipment)",
+            "Grundfracht (Zone 3, 1–30 kg, je Sendung)",
+        ),
+        (
+            "BASE_FREIGHT",
+            "Base freight (zone 7, break weight 2,600 kg)",
+            "Grundfracht (Zone 7, Knickgewicht 2.600 kg)",
         ),
         (
             "BASE_FREIGHT",
@@ -85,7 +90,9 @@ def test_quote_lines_follow_accept_language(client):
     quote = answer["options"][0]["quote_number"]
 
     german = client.get(f"/api/v1/quotes/{quote}", headers=CUSTOMER_4711).json()["lines"]
-    assert german[0]["description"].startswith("Grundfracht (Zone")
+    # the bracket as the price list names it (2,001-2,500 kg; German 2.001-2.500 with en dash)
+    assert english[0] == "Base freight (zone 7, 2,001-2,500 kg)"
+    assert german[0]["description"] == "Grundfracht (Zone 7, 2.001–2.500 kg)"
     assert any(line["description"].startswith("Dieselzuschlag") for line in german)
     english_detail = client.get(
         f"/api/v1/quotes/{quote}", headers={**CUSTOMER_4711, "Accept-Language": "en"}

@@ -31,7 +31,9 @@ test('(9) API stopped: banner with retry, then the site recovers', async ({ page
   await expect
     .poll(() => apiReady(baseURL as string), { timeout: 90_000, intervals: [2000] })
     .toBe(true);
-  await page.getByRole('button', { name: 'Erneut verbinden' }).click();
+  // the site may already have noticed the API is back; otherwise "Erneut verbinden"
+  const retry = page.getByRole('button', { name: 'Erneut verbinden' });
+  if (await retry.isVisible()) await retry.click();
   await expect(page.getByTestId('api-down')).toHaveCount(0, { timeout: 20_000 });
   await expect(page.getByTestId('quote-list')).toBeVisible();
 });
@@ -49,7 +51,7 @@ test('(10) 429: the rate-limit message with the waiting time', async ({ page }) 
         'X-Request-ID': 'e2e429',
       },
       body: JSON.stringify({
-        schema_version: '1.3',
+        schema_version: '1.5',
         request_id: null,
         error_id: null,
         errors: [

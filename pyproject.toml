@@ -33,5 +33,5 @@ markers = [
     "db: needs the running PostgreSQL database (docker compose up -d); run with: pytest -m db",
     "acceptance: acceptance test set of phase 8 (database needed); run with: pytest -m acceptance",
     "api: quote API tests on the test database freight_test (scripts/create_test_db.py); run with: pytest -m api",
-    "live: needs the running API container on freight_test (http://localhost:8000); run with: pytest -m live",
+    "live: needs the running stack on freight_test (https://localhost:8443); run with: pytest -m live",
 ]

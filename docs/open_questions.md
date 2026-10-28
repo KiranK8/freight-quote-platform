@@ -142,13 +142,25 @@ consistent; each needs confirmation before phase 7 relies on it.
 | Item | Current value | Question | Who |
 |---|---|---|---|
 | Legal texts | Impressum, Datenschutz, AGB with placeholders "Text wird von der Rechtsabteilung geliefert"; company data from `config/company.yaml` | Final texts, responsible person, data protection officer, register entry | Legal, management |
-| Cookies / consent | none: no cookies, no tracking, no analytics (localStorage only for language, development user, form draft) | If analytics are ever wanted, a consent banner and a privacy update are needed first | Management, legal |
+| Cookies / consent | no tracking, no analytics; localStorage for language and form draft; Keycloak's session cookies under /auth (needed for the login) | If analytics are ever wanted, a consent banner and a privacy update are needed first | Management, legal |
 | Guest data retention | guest requests and links have no end date (also phase 9) | Retention period; delete or anonymise guest contact data after N months | Management, data protection |
-| Price line texts | the lines of a quote come in English from the engine ("Base freight", "Diesel surcharge") also on the German page | German texts per charge (ref.charge_type has name_de) in the API answer - phase 11 with the PDF | Pricing |
 | Analyst office hours | 08:00-17:00, Monday-Friday, national holidays; target 4 working hours (`config/api.yaml`) | Real office hours and approval target | Pricing, management |
 | Places of a postcode | only located places (decision 39) are offered | Enough for customers, or a free text field for the town? | Sales |
 | Reference search in "My quotes" | searches the page shown (the API has no text search) | API search by reference when lists get long | Sales |
 | Browser support | current Chrome, Edge, Firefox, Safari (tested: Chromium) | Older browsers needed? | IT |
+
+## Login, documents, HTTPS (phase 11)
+
+| Item | Current value | Question | Who |
+|---|---|---|---|
+| Password reset and e-mail verification | not active (no e-mail before phase 12); an administrator resets passwords in Keycloak | Switch on with the e-mail sender of phase 12 | IT |
+| Who links new accounts | any administrator in "Konten"; suggestion by e-mail domain (`app.customer_domain`) | Which domains belong to which customers; who maintains them; how fast new accounts must be checked | Sales, management |
+| Guest captcha | none (decision 119); guests limited to 10 requests/hour per IP | Add one if guest spam appears? | Management |
+| Guest data and documents retention | guest requests, links and their PDF/Excel files have no end date | Retention period; delete files and contact data after N months | Management, data protection |
+| Privacy text | placeholder | Must name the login (Keycloak session cookies) and document storage | Legal |
+| Company data on documents | register court/number, managing director and bank are empty in config/company.yaml (placeholders) | Real values before the first document is sent | Management |
+| Production certificate and host name | local CA (`tls internal`) on localhost | Public host name and a real certificate before going live; restrict Keycloak's admin console | IT |
+| Document layout | own design (yellow header band, blocks) | Logo (config/assets/logo.png is a placeholder), wording of the terms | Sales, marketing |
 
 ## Decided (kept for reference)
 

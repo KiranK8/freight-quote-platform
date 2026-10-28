@@ -141,6 +141,15 @@ updated documentation, including study notes in `docs/learning/`.
   (openpyxl) quote downloads, security headers, input limits, secret handling review.
 - **Done when:** only logged-in users can request quotes and download their own PDF
   and Excel files.
+- **Status:** done. Keycloak 26.8.0 behind Caddy (`/auth`, own database, realm import,
+  PKCE, 5-minute tokens, brute-force protection, password policy; test users only through
+  `scripts/keycloak_dev_import.py`); API checks tokens (PyJWT, JWKS), accounts PENDING until
+  an administrator links the customer (admin page "Konten"); `X-Dev-User` removed; no guest
+  captcha (owner's decision 119). PDF (WeasyPrint, in the container) and Excel (openpyxl,
+  formulas) in German and English, stored with hash, regenerated per version; HTTPS on
+  https://localhost:8443 as single entry (HTTP redirects, HSTS, strict CSP, forwarded IP
+  only from Caddy); migrations V026-V027; contract 1.4; security review (gitleaks, pip-audit,
+  npm audit). Decisions 118-122.
 
 ## Phase 12: Automation, email, reporting
 - **Goal:** the platform runs on its own and is measurable.

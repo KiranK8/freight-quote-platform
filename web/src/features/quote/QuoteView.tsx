@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { apiGet } from '../../api/client';
 import type { QuoteDetail } from '../../api/types';
+import { BackLink } from '../../components/BackLink';
 import { StatusBadge } from '../../components/StatusBadge';
 import { apiText } from '../../i18n';
 import { formatDay } from '../../lib/dates';
@@ -25,21 +26,44 @@ import { QuoteActions } from './QuoteActions';
 
 const CHANGEABLE = ['SHOWN', 'PENDING_APPROVAL', 'APPROVED'];
 
-/** The quote page of customers and guests (one component, decision 112). Customers also
- *  see the other options of the request side by side. */
-export function QuoteView({ quote, token }: { quote: QuoteDetail; token?: string }) {
+export interface BackLink {
+  to: string;
+  label: string;
+  state?: unknown;
+}
+
+/** The quote page of customers and guests (one component, decision 112). Customers and
+ *  guests (one link per request, decision 123) see all options of the request side by
+ *  side. `back` is a real link to where the user came from (decision 124). */
+export function QuoteView({
+  quote,
+  token,
+  requestToken,
+  allOptions,
+  back,
+}: {
+  quote: QuoteDetail;
+  token?: string;
+  requestToken?: string;
+  allOptions?: QuoteDetail[];
+  back?: BackLink;
+}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const customer = !token;
+  const customer = !token && !requestToken;
   const others = useQueries({
-    queries: customer
-      ? quote.other_options.map((o) => ({
-          queryKey: ['quote', o.quote_number],
-          queryFn: () => apiGet<QuoteDetail>(`/v1/quotes/${o.quote_number}`),
-        }))
-      : [],
+    queries:
+      customer && !allOptions
+        ? quote.other_options.map((o) => ({
+            queryKey: ['quote', o.quote_number],
+            queryFn: () => apiGet<QuoteDetail>(`/v1/quotes/${o.quote_number}`),
+          }))
+        : [],
   });
-  const options = [quote, ...others.map((o) => o.data).filter((d): d is QuoteDetail => !!d)];
+  const options = allOptions ?? [
+    quote,
+    ...others.map((o) => o.data).filter((d): d is QuoteDetail => !!d),
+  ];
 
   // Announce a status change (e.g. pending -> approved) to screen readers (aria-live).
   const previous = useRef(quote.status);
@@ -53,6 +77,7 @@ export function QuoteView({ quote, token }: { quote: QuoteDetail; token?: string
 
   return (
     <Stack gap="md">
+      {back && <BackLink to={back.to} label={back.label} state={back.state} />}
       <div aria-live="polite" className="visually-hidden" data-testid="announcement">
         {announcement}
       </div>
@@ -132,7 +157,13 @@ export function QuoteView({ quote, token }: { quote: QuoteDetail; token?: string
               <QuoteActions
                 option={o}
                 allowed={o.allowed_actions ?? []}
-                target={token ? { token } : { quoteNo: o.quote_number }}
+                target={
+                  requestToken
+                    ? { requestToken, quoteNo: o.quote_number }
+                    : token
+                      ? { token }
+                      : { quoteNo: o.quote_number }
+                }
               />
             }
           />
@@ -182,9 +213,6 @@ export function QuoteView({ quote, token }: { quote: QuoteDetail; token?: string
             {t('quote.newRequest')}
           </Button>
         )}
-        <Text size="xs" c="dimmed">
-          {t('quote.downloads')}
-        </Text>
       </Group>
     </Stack>
   );

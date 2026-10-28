@@ -66,7 +66,7 @@ Details: [docs/architecture.md](docs/architecture.md)
 | 8 | 2027 data, API contract, acceptance test set | ✅ done |
 | 9 | Quote API (FastAPI, lifecycle, outbox, Docker, acceptance over HTTP) | ✅ done |
 | 10 | Website (React + TypeScript: request form, quotes, guest links, analyst screens) | ✅ done |
-| 11 | Login, downloads, security | planned |
+| 11 | Login (Keycloak), PDF/Excel quotes, HTTPS (Caddy), security review | ✅ done |
 | 12 | Automation, email, reporting | planned |
 
 Details per phase: [docs/phases.md](docs/phases.md)
@@ -147,7 +147,7 @@ dbt connects as `dbt_runner`; always run it through `scripts\dbt.ps1`, which loa
 | Check installation and connection | `.\scripts\dbt.ps1 debug` |
 | Load the reference lists (seeds) into `ref` | `.\scripts\dbt.ps1 seed` |
 | Run the data tests | `.\scripts\dbt.ps1 test` |
-| Documentation site | `.\scripts\dbt.ps1 docs generate`, then `.\scripts\dbt.ps1 docs serve --port 8080 --host 127.0.0.1` |
+| Documentation site | `.\scripts\dbt.ps1 docs generate`, then `.\scripts\dbt.ps1 docs serve --port 8081 --host 127.0.0.1` |
 
 ## Database
 PostgreSQL runs in Docker as container `freight-db`, reachable only from this computer
@@ -316,19 +316,25 @@ The API (`quote_api/`, FastAPI) prices requests, stores quotes and runs their li
 [docs/api.md](docs/api.md); protection: [docs/security.md](docs/security.md); try it with
 [api_examples.http](api_examples.http) (VS Code REST Client) or `/docs`.
 
+Since phase 11 everything runs behind Caddy at **https://localhost:8443** (the API at
+`/api`, Keycloak at `/auth`); first steps in [docs/runbook.md](docs/runbook.md), "Start the
+stack" (Keycloak database, certificate, test users).
+
 | Task | Command |
 |---|---|
-| Development users (once) | `python scripts\seed_dev_users.py` |
-| Start locally (reloads on save) | `uvicorn quote_api.main:create_app --factory --reload --port 8000` |
-| Start in Docker | `docker compose build api` then `docker compose up -d api` |
-| Check | `curl.exe http://127.0.0.1:8000/ready` · <http://127.0.0.1:8000/docs> |
+| Keycloak database (once) | `python scripts\create_keycloak_db.py` |
+| Start the stack | `docker compose build api web` then `docker compose up -d` |
+| Trust the local certificate (once) | `powershell -File scripts\export_caddy_root.ps1`, then runbook "Trust the local certificate" |
+| Test users (once, development) | `python scripts\seed_dev_users.py` · `python scripts\keycloak_dev_import.py` |
+| Check | <https://localhost:8443/api/ready> · <https://localhost:8443/api/docs> |
 | Test database for HTTP tests | `python scripts\create_test_db.py` (then test mode, see runbook) |
-| API tests | `pytest -m api` (in-process) · `pytest -m live` (container on freight_test) |
-| Acceptance over HTTP | `python -m tests.acceptance.runner --driver http --base-url http://127.0.0.1:8000` |
+| API tests | `pytest -m api` (in-process) · `pytest -m live` (stack on freight_test, real tokens) |
+| Acceptance over HTTPS | `python -m tests.acceptance.runner --driver http --base-url https://localhost:8443` |
 | Load test | `python -m tests.load.run_load_test` |
 
-Logins: development header `X-Dev-User: dev-customer-4711` (only with `APP_ENV=dev`);
-Keycloak replaces it in phase 11.
+Logins: Keycloak (realm `freight`); the API checks the token on every call. New accounts
+wait until an administrator links them to a customer (page "Konten"). Quotes can be
+downloaded as PDF and Excel once the price is shown.
 
 ## Website
 `web/` (React + TypeScript, Vite, Mantine): customers request a quote in five steps, see
@@ -338,13 +344,13 @@ pages and screenshots: [docs/website.md](docs/website.md).
 
 | Task | Command |
 |---|---|
-| Open the website (Docker) | `docker compose up -d web` -> <http://127.0.0.1:8080> |
-| Development server | `cd web; npm ci; npm run dev` -> <http://127.0.0.1:5173> |
+| Open the website (Docker) | `docker compose up -d` -> <https://localhost:8443> |
+| Development server | `cd web; npm ci; npm run dev` -> <http://localhost:5173> (login and API from the stack) |
 | All website checks | `cd web; npm run check` |
 | End-to-end tests | see [docs/runbook.md](docs/runbook.md), "Website" |
 
-In development, choose who you are in the header (customer 4711, customer 2250, analyst,
-admin, guest); the real login comes in phase 11.
+"Anmelden" leads to Keycloak's login page (test users in the runbook); guests request
+quotes without an account.
 
 ## Data sources and attribution
 Postcode data © GeoNames (https://www.geonames.org), licensed under CC BY 4.0

@@ -2,15 +2,16 @@ import { Button, Group, Modal, Select, Stack, Text, Textarea } from '@mantine/co
 import { notifications } from '@mantine/notifications';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ApiError } from '../../api/client';
+import { ApiError, apiDownload } from '../../api/client';
 import { errorMessage } from '../../api/errors';
-import { useFormOptions, useQuoteActions } from '../../api/hooks';
+import { quoteBase, type QuoteTarget, useFormOptions, useQuoteActions } from '../../api/hooks';
 import type { DeclineReason } from '../../api/types';
 import { formatMoney } from '../../lib/money';
 import type { OptionView } from './OptionCard';
 
 /** Buttons come only from allowed_actions (decision 112): the API decides what is
- *  possible, the page never guesses from the status. */
+ *  possible, the page never guesses from the status. PDF/Excel (decision 120) are
+ *  downloaded with the login header and saved under the API's file name. */
 export function QuoteActions({
   option,
   allowed,
@@ -18,7 +19,7 @@ export function QuoteActions({
 }: {
   option: OptionView;
   allowed: string[];
-  target: { quoteNo?: string; token?: string };
+  target: QuoteTarget;
 }) {
   const { t, i18n } = useTranslation();
   const { accept, decline } = useQuoteActions(target);
@@ -40,6 +41,12 @@ export function QuoteActions({
       message: errorMessage(error, t, lang),
     });
   if (!allowed.length) return null;
+  const download = (kind: 'pdf' | 'xlsx') => {
+    if (!option.quote_number) return;
+    const path = `${quoteBase(target)}/${kind}`;
+    const language = lang.startsWith('en') ? 'en' : 'de';
+    apiDownload(`${path}?lang=${language}`, `${option.quote_number}.${kind}`).catch(failed);
+  };
   return (
     <>
       <Group gap="xs">
@@ -55,6 +62,24 @@ export function QuoteActions({
             data-testid={`decline-${option.service_level}`}
           >
             {t('quote.decline')}
+          </Button>
+        )}
+        {allowed.includes('DOWNLOAD_PDF') && (
+          <Button
+            variant="default"
+            onClick={() => download('pdf')}
+            data-testid={`pdf-${option.service_level}`}
+          >
+            {t('quote.pdf')}
+          </Button>
+        )}
+        {allowed.includes('DOWNLOAD_XLSX') && (
+          <Button
+            variant="default"
+            onClick={() => download('xlsx')}
+            data-testid={`xlsx-${option.service_level}`}
+          >
+            {t('quote.xlsx')}
           </Button>
         )}
       </Group>

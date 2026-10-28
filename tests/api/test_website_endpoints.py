@@ -16,7 +16,7 @@ def test_company_profile_is_public_and_has_no_bank_details(client):
     r = client.get("/api/v1/reference/company")
     assert r.status_code == 200
     data = r.json()
-    assert data["name"] and data["schema_version"] == "1.3"
+    assert data["name"] and data["schema_version"] == "1.5"
     assert not {"iban", "bic", "bank_name", "logo_path"} & set(data)
 
 
@@ -120,7 +120,7 @@ def test_working_hours():
 
 def test_guest_quote_detail_has_the_same_extras(client):
     link = submit(client, body("REQ-0003"), GUEST)["options"][0]["guest_link"]
-    detail = client.get(f"/api/v1/guest/quotes/{link.rsplit('/', 1)[1]}").json()
+    detail = client.get(f"/api/v1/guest/requests/{link.rsplit('/', 1)[1]}").json()["options"][0]
     assert detail["chargeable_weight"]["chargeable_kg"] == "2400" and detail["goods"]
     assert date.fromisoformat(detail["valid_until"]) >= date(2026, 11, 2)
 

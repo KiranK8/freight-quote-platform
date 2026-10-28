@@ -24,8 +24,8 @@ chargeable weight. Decisions 105-116 in [decisions.md](decisions.md).
 | `*` | Not found | - | - |
 
 Header on every page: company name (from the API), navigation by role, language switch
-DE/EN, in development the user switcher (customer 4711, customer 2250, blocked user,
-analyst, admin, guest). Footer: Impressum, Datenschutz, AGB, company address.
+DE/EN, "Anmelden" / "Registrieren" (Keycloak) or the user's name and "Abmelden" (phase
+11). Footer: Impressum, Datenschutz, AGB, company address.
 
 ## States every page handles
 
@@ -35,7 +35,7 @@ analyst, admin, guest). Footer: Impressum, Datenschutz, AGB, company address.
 | empty | friendly text and the next step ("Noch keine Angebote - jetzt anfragen") |
 | error | message from the API (German or English), the X-Request-ID to quote to support, "Erneut versuchen" |
 | API unreachable (network error, 503) | banner at the top with "Erneut versuchen", data already shown stays |
-| 401 | "Bitte anmelden" (dev: user switcher) |
+| 401 | "Bitte melden Sie sich an" with the button "Anmelden"; an expired login logs in again and returns to the page |
 | 403 | no-access page |
 | 404 | not-found page (also wrong guest token, other customer's quote) |
 | 409 | "Der Stand hat sich geändert" + the current state is loaded again |
@@ -56,7 +56,7 @@ analyst, admin, guest). Footer: Impressum, Datenschutz, AGB, company address.
 -----------------------------------------------------------------------------------------
 1 Wer      Customer: "Angemeldet als Lena Brandt, Kunde 4711" + Ihre Referenz [______]
            Guest:    Firma [____] Name [____] E-Mail* [____] Telefon [____]
-                     [x] Sicherheitsabfrage (dev)                          [Weiter >]
+                     (no captcha, decision 119)                            [Weiter >]
 2 Strecke  Abholung  PLZ* [20457] -> Hamburg (Hamburg)   Firma/Straße (optional)
                      Abholdatum* [10.11.2026 v] (only allowed days)  Zeitfenster [08:00-12:00]
            Zustellung PLZ* [80331] -> München (Bayern)  Wunschtermin [__] oder spätestens [__]
@@ -93,7 +93,7 @@ Hamburg 20457 -> München 80331 · Abholung 10.11.2026 · frachtpflichtig 2.400 
 | [Annehmen] [Ablehnen]                        |
 -----------------------------------------------------------------------------------
 Hinweise: Wartezeiten sind nicht enthalten ...
-[Anfrage ändern]           (PDF/Excel-Download: ab Phase 11)
+[Anfrage ändern]  [PDF herunterladen] [Excel herunterladen]   (from allowed_actions)
 ```
 
 The other options of the request are linked under "Weitere Optionen"; the result page
@@ -160,7 +160,7 @@ message and reloads the quote.
 | expired | Das Angebot ist abgelaufen. Bitte fragen Sie neu an. | The quote has expired. Please send a new request. |
 | api down | Der Dienst ist gerade nicht erreichbar. | The service cannot be reached right now. |
 | rate limit | Zu viele Anfragen. Bitte in {{seconds}} Sekunden erneut versuchen. | Too many requests. Please try again in {{seconds}} seconds. |
-| downloads | PDF- und Excel-Download folgen in Kürze. | PDF and Excel downloads will follow soon. |
+| pdf / xlsx | PDF herunterladen / Excel herunterladen | Download PDF / Download Excel |
 
 Messages that come from the API (errors, status texts, the analyst's message) are shown
 in the API's German or English text; the website only translates its own labels.
@@ -186,12 +186,14 @@ screens, the stepper shows "Schritt 2 von 5".
 ```
 web/
   index.html, vite.config.ts, tsconfig.json, eslint.config.js, playwright.config.ts
-  Dockerfile, Caddyfile          Docker image: Node build -> Caddy (port 8080)
+  Dockerfile, Caddyfile          Docker image: Node build -> Caddy (HTTPS 8443, the stack's entry)
+  public/                        silent-check-sso.html/.js (hidden login check frame)
   scripts/                       gen-api (API types), bundle-size, e2e wrapper
   src/
     api/        schema.ts (generated), types.ts, client.ts (fetch wrapper, ApiError),
                 hooks.ts (TanStack Query), errors.ts (texts), status.ts (reachable?)
-    auth/       session.ts, AuthProvider, context, DevUserSwitcher   <- phase 11: Keycloak
+    auth/       keycloak.ts (the only keycloak-js user), adapter.ts, session.ts,
+                AuthProvider (role and status from /me), context
     components/ Layout (header, footer), ApiStatusBanner, ErrorAlert, StatusBadge,
                 RequireRole, Loading, not-found / no-access pages
     features/   request/ (5 steps, model, fieldMap, draft, ErrorSummary)
@@ -205,6 +207,17 @@ web/
   e2e/          Playwright: customer, flows, guest, resilience, mobile, pages
 ```
 
+## Login, accounts and downloads (phase 11)
+
+| Page / part | What it does |
+|---|---|
+| Header | "Anmelden" and "Registrieren" lead to Keycloak's page (German or English) and back; afterwards the name and "Abmelden" (clears cached data and the form draft) |
+| Start-up | keycloak-js asks Keycloak in a hidden frame whether the browser is logged in (check-sso); after 15 s without answer the site goes on for guests |
+| Expired login | the token is refreshed 30 s before it expires; when that fails (session ended) or the API answers 401, the login page opens and returns to the same page - the request form's draft (route, goods, services) is still there |
+| `/admin/users` "Konten" (admin) | accounts by status (PENDING first), suggested customer from the e-mail domain, "Zuordnen und freischalten", role, "Sperren" |
+| Pending account | "Ihr Konto wird geprüft" instead of the request form and my quotes |
+| Quote page | "PDF herunterladen" / "Excel herunterladen" when `allowed_actions` contains them; the file comes with the login header and is saved under the API's name |
+
 ## Results
 
 | Check | Result |
@@ -213,6 +226,7 @@ web/
 | E2E (Playwright, Docker stack on freight_test) | 15 tests: worked example 592,76 / 738,06 / 616,56 € and accept, guest link, case 4 approval with auto-refresh, validation at the fields, decline, change request -> version 2, my quotes filter, reject with message, API down and back, 429 message, 360 px mobile, every page |
 | Accessibility (axe, WCAG 2.1 AA rules) | no serious or critical violation on any page |
 | First page | 180 KB JavaScript gzip (budget 300 KB) + 39 KB CSS; the request form (71 KB) and the analyst screens load when opened |
+| Phase 11 (2026-10-28) | `npm run check`: 36 component tests; E2E 19 passed over https://localhost:8443 with Keycloak logins (PDF/Excel totals, logout, guest PDF, pending account -> admin link -> contract prices, session end with draft kept, HTTP -> HTTPS); axe clean on the new pages; first page 185 KB JavaScript gzip |
 
 ## Screenshots
 
@@ -235,5 +249,7 @@ Taken by the E2E tests (`docs/images/website/`, desktop 1280 px unless noted).
 | Analyst queue | ![queue](images/website/analyst-queue.png) |
 | Analyst quote page with history bar | ![analyst quote](images/website/analyst-quote.png) |
 | Analyst: request without a price | ![unpriced](images/website/analyst-unpriced.png) |
+| Account waiting for approval (phase 11) | ![pending account](images/website/account-pending.png) |
+| Admin: accounts, link a customer (phase 11) | ![accounts](images/website/admin-users.png) |
 | Impressum / Datenschutz / AGB | ![impressum](images/website/impressum.png) ![privacy](images/website/datenschutz.png) ![terms](images/website/agb.png) |
 | Mobile 360 px | ![mobile](images/website/mobile-quote.png) |

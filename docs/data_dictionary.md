@@ -1017,7 +1017,7 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 ## Schema `app`: website users and their data
 
 ### app.web_user
-- **Owner:** SQL migrations · **Phase:** 2 (development users from phase 9 by `scripts/seed_dev_users.py`, read by the quote API's development login `X-Dev-User`; real logins from phase 11)
+- **Owner:** SQL migrations · **Phase:** 2 (development accounts by `scripts/seed_dev_users.py`; from phase 11 created at the first Keycloak login as PENDING and activated by an administrator, decision 118)
 - **Grain:** one person who has logged in to the website
 - **Primary key:** `user_id`
 
@@ -1031,9 +1031,11 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | status | text | no | `'PENDING'` | `ACTIVE`, `PENDING`, `BLOCKED` | Account state |
 | created_at | timestamptz | no | `now()` | | First login |
 | last_login_at | timestamptz | yes | | | Most recent login |
+| subject | text | yes | | unique (V026) | Keycloak subject (token claim `sub`), set at the first login; accounts from before phase 11 are linked by their verified e-mail |
+| suggested_customer_id | text | yes | | (V026) | Customer found by the e-mail domain (`app.customer_domain`) at the first login; an administrator confirms it |
 
 ### app.customer_domain
-- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 11)
+- **Owner:** SQL migrations · **Phase:** 2 (filled from phase 11: new logins of a domain are suggested for its customer; development: `maschinenbau-4711.example` -> 4711)
 - **Grain:** one e-mail domain linked to one customer
 - **Primary key:** `email_domain`
 
@@ -1119,6 +1121,7 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | response | jsonb | yes | | set together with `response_status` | The answer sent (QuoteResponse or ErrorResponse); returned again for a replay of the same request id and body (V023, decision 96) |
 | response_status | smallint | yes | | 200-599 | HTTP status of that answer (201 or 422) (V023) |
 | analyst_view | jsonb | yes | | | AnalystQuoteView calculated at submission (cost, margin, history, reasons, trace summary); analysts only, `GET /api/v1/analyst/requests/{request_id}` (V025) |
+| guest_token | text | yes | | unique, 32-100 characters (V028) | Private guest link of the whole request (`/guest/<token>`, decision 123); the older per-option links (`quote.quote.public_token`) lead here |
 
 ### quote.rfq_line
 - **Owner:** SQL migrations · **Phase:** 2 (filled from phase 7 by `pricing_engine/store.py`)
@@ -1248,6 +1251,26 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | decided_at | timestamptz | no | `now()` | | When the result was recorded |
 
 ---
+
+
+### quote.quote_document
+- **Owner:** SQL migrations (V026) · **Phase:** 11 (decision 120)
+- **Grain:** one generated document (PDF or Excel) of one quote version in one language
+- **Primary key:** `(quote_id, version, kind, language)`; FK `(quote_id, version)` -> `quote.quote`
+- **Filled by:** the quote API on the first download (`quote_api/documents/store.py`); the file lies below `quotes/`
+
+| Column | Type | Null | Default | Rule | Meaning |
+|---|---|---|---|---|---|
+| quote_id | text | no | | | Quote number |
+| version | integer | no | | | Quote version the document shows |
+| kind | text | no | | `PDF`, `XLSX` | Document type |
+| language | text | no | | `de`, `en` | Language |
+| path | text | no | | relative, no `..` | Path below the quotes folder, e.g. `2026/Q-2026-000088-v1-de.pdf` |
+| sha256 | char(64) | no | | lowercase hex | SHA-256 of the file, checked before every download |
+| size_bytes | integer | no | | > 0 | File size |
+| created_at | timestamptz | no | `now()` | | When the file was generated |
+
+V026 also created `app.captcha_used` for a guest captcha; V027 removed it again (no captcha, decision 119).
 
 ## Schema `silver`: cleaned data
 - **Owner:** dbt models · **Phase:** 4 (postcodes), 6 (everything else)

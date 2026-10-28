@@ -6,7 +6,7 @@ import { QuoteView } from './QuoteView';
 
 describe('quote page', () => {
   it('shows the amounts as returned and buttons from allowed_actions', async () => {
-    renderPage(<QuoteView quote={quote()} />);
+    await renderPage(<QuoteView quote={quote()} />);
     const gross = await screen.findByTestId('gross');
     expect(gross.textContent?.replace(/\s/g, ' ')).toBe('592,76 €');
     expect(screen.getByRole('button', { name: 'Annehmen' })).toBeInTheDocument();
@@ -19,9 +19,10 @@ describe('quote page', () => {
   it.each([
     [['ACCEPT'], ['Annehmen'], ['Ablehnen']],
     [['DECLINE'], ['Ablehnen'], ['Annehmen']],
-    [[], [], ['Annehmen', 'Ablehnen']],
-  ])('allowed_actions %j -> buttons %j', (allowed, shown, hidden) => {
-    renderPage(
+    [[], [], ['Annehmen', 'Ablehnen', 'PDF herunterladen']],
+    [['DOWNLOAD_PDF', 'DOWNLOAD_XLSX'], ['PDF herunterladen', 'Excel herunterladen'], ['Annehmen']],
+  ])('allowed_actions %j -> buttons %j', async (allowed, shown, hidden) => {
+    await renderPage(
       <QuoteView quote={quote({ allowed_actions: allowed as ('ACCEPT' | 'DECLINE')[] })} />,
     );
     for (const name of shown) expect(screen.getByRole('button', { name })).toBeInTheDocument();
@@ -29,15 +30,15 @@ describe('quote page', () => {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
   });
 
-  it('accepted quote: no buttons even if the status alone would not tell', () => {
-    renderPage(<QuoteView quote={quote({ status: 'ACCEPTED', allowed_actions: [] })} />);
+  it('accepted quote: no buttons even if the status alone would not tell', async () => {
+    await renderPage(<QuoteView quote={quote({ status: 'ACCEPTED', allowed_actions: [] })} />);
     for (const badge of screen.getAllByTestId('status'))
       expect(badge).toHaveTextContent('Angenommen');
     expect(screen.queryByRole('button', { name: 'Annehmen' })).not.toBeInTheDocument();
   });
 
-  it('pending quote: no lines, no amounts, the checking text', () => {
-    renderPage(
+  it('pending quote: no lines, no amounts, the checking text', async () => {
+    await renderPage(
       <QuoteView
         quote={quote({
           status: 'PENDING_APPROVAL',
@@ -62,8 +63,8 @@ describe('quote page', () => {
     expect(screen.getByText('Diese Seite aktualisiert sich automatisch.')).toBeInTheDocument();
   });
 
-  it('shows the analyst message of a rejected quote', () => {
-    renderPage(
+  it('shows the analyst message of a rejected quote', async () => {
+    await renderPage(
       <QuoteView
         quote={quote({
           status: 'WITHDRAWN',

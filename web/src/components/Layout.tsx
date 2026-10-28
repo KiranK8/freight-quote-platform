@@ -1,24 +1,24 @@
-import { Anchor, AppShell, Container, Group, SegmentedControl, Text } from '@mantine/core';
+import { Anchor, AppShell, Button, Container, Group, SegmentedControl, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { Suspense } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { useCompany } from '../api/hooks';
 import { useAuth } from '../auth/context';
-import { DevUserSwitcher } from '../auth/DevUserSwitcher';
 import { ApiStatusBanner } from './ApiStatusBanner';
 import { Loading } from './Loading';
 
-/** Header, navigation by role, language switch, footer with the legal pages. */
+/** Header, navigation by role, language switch, login/logout, footer with the legal pages. */
 export function Layout() {
   const { t, i18n } = useTranslation();
-  const { user } = useAuth();
+  const { role, me, pending, login, register, logout } = useAuth();
   const company = useCompany();
   const name = company.data?.name ?? '';
   const links = [
     { to: '/request', label: t('nav.request'), roles: ['CUSTOMER', 'GUEST'] },
     { to: '/quotes', label: t('nav.myQuotes'), roles: ['CUSTOMER'] },
     { to: '/analyst', label: t('nav.queue'), roles: ['ANALYST', 'ADMIN'] },
-  ].filter((l) => l.roles.includes(user.role));
+    { to: '/admin/users', label: t('nav.admin'), roles: ['ADMIN'] },
+  ].filter((l) => l.roles.includes(role) && !(pending && l.to !== '/request'));
   return (
     <AppShell header={{ height: { base: 'auto' } }} padding={0}>
       <a href="#main" className="skip-link">
@@ -51,7 +51,25 @@ export function Layout() {
                   { value: 'en', label: 'EN' },
                 ]}
               />
-              <DevUserSwitcher />
+              {role === 'GUEST' ? (
+                <>
+                  <Button size="xs" onClick={login} data-testid="login">
+                    {t('nav.login')}
+                  </Button>
+                  <Button size="xs" variant="light" onClick={register} data-testid="register">
+                    {t('nav.register')}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Text size="sm" data-testid="user-name">
+                    {me?.name ?? me?.email}
+                  </Text>
+                  <Button size="xs" variant="light" onClick={logout} data-testid="logout">
+                    {t('nav.logout')}
+                  </Button>
+                </>
+              )}
             </Group>
           </Group>
         </Container>

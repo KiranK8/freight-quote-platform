@@ -1,63 +1,45 @@
-// Who is logged in - development version (decision 109). Phase 11 replaces this folder
-// with the Keycloak login; nothing outside src/auth knows how the login works.
-// Development: the chosen user id is sent as X-Dev-User (the API accepts it only with
-// APP_ENV=dev); a guest sends X-Dev-Captcha: passed once the dev captcha is ticked.
+// Who is logged in (decision 118). Nothing outside src/auth knows how the login works:
+// the API client asks authHeaders() for the Authorization header, pages ask useAuth().
+import type { LoginAdapter } from './adapter';
+import { keycloakAdapter } from './keycloak';
 
 export type Role = 'CUSTOMER' | 'ANALYST' | 'ADMIN' | 'GUEST';
 
-export interface DevUser {
-  id: string; // user id in app.web_user, or "guest"
-  role: Role;
-  label: string;
+let adapter: LoginAdapter = keycloakAdapter;
+let loggedIn = false;
+
+/** component tests replace the login system with a fake */
+export function setLoginAdapter(next: LoginAdapter): void {
+  adapter = next;
 }
 
-export const DEV_USERS: DevUser[] = [
-  { id: 'dev-customer-4711', role: 'CUSTOMER', label: 'Kunde 4711' },
-  { id: 'dev-customer-2250', role: 'CUSTOMER', label: 'Kunde 2250' },
-  { id: 'dev-customer-blocked', role: 'CUSTOMER', label: 'Gesperrter Kunde' },
-  { id: 'dev-analyst', role: 'ANALYST', label: 'Analyst' },
-  { id: 'dev-admin', role: 'ADMIN', label: 'Admin' },
-  { id: 'guest', role: 'GUEST', label: 'Gast' },
-];
-
-const KEY = 'freight.devUser';
-export const isDevAuth = (import.meta.env.VITE_APP_ENV ?? 'dev') === 'dev';
-
-let current: DevUser = DEV_USERS[0] as DevUser;
-let captchaSolved = false;
-
-function load(): void {
-  try {
-    const id = window.localStorage.getItem(KEY);
-    const found = DEV_USERS.find((u) => u.id === id);
-    if (found) current = found;
-  } catch {
-    // storage blocked (private mode): stay with the default user
-  }
-}
-load();
-
-export function currentUser(): DevUser {
-  return current;
+export function loginAdapter(): LoginAdapter {
+  return adapter;
 }
 
-export function setCurrentUser(id: string): DevUser {
-  current = DEV_USERS.find((u) => u.id === id) ?? current;
-  captchaSolved = false;
-  try {
-    window.localStorage.setItem(KEY, current.id);
-  } catch {
-    // ignore: only a convenience
-  }
-  return current;
+const START_TIMEOUT_MS = 15_000;
+
+/** Check for an existing login. If the login server does not answer in time, the site
+ *  goes on for guests (it must never hang on "loading"). */
+export async function startLogin(): Promise<boolean> {
+  const timeout = new Promise<boolean>((resolve) =>
+    setTimeout(() => resolve(false), START_TIMEOUT_MS),
+  );
+  loggedIn = await Promise.race([adapter.init(), timeout]);
+  return loggedIn;
 }
 
-export function setCaptchaSolved(value: boolean): void {
-  captchaSolved = value;
+export function isLoggedIn(): boolean {
+  return loggedIn;
 }
 
-export function authHeaders(): Record<string, string> {
-  if (!isDevAuth) return {};
-  if (current.role === 'GUEST') return captchaSolved ? { 'X-Dev-Captcha': 'passed' } : {};
-  return { 'X-Dev-User': current.id };
+export async function authHeaders(): Promise<Record<string, string>> {
+  if (!loggedIn) return {};
+  const token = await adapter.token();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+/** the API refused the token (expired, revoked): log in again, back to this page */
+export function sessionEnded(): void {
+  if (loggedIn) adapter.reLogin();
 }

@@ -15,9 +15,13 @@ export const MyQuotesPage = lazy(() =>
 export const CustomerQuotePage = lazy(() =>
   import('../features/quote/QuotePages').then((m) => ({ default: m.CustomerQuotePage })),
 );
+export const GuestRequestPage = lazy(() =>
+  import('../features/quote/QuotePages').then((m) => ({ default: m.GuestRequestPage })),
+);
 export const GuestQuotePage = lazy(() =>
   import('../features/quote/QuotePages').then((m) => ({ default: m.GuestQuotePage })),
 );
 export const QueuePage = lazy(() => import('../features/analyst/QueuePage'));
 export const AnalystQuotePage = lazy(() => import('../features/analyst/AnalystQuotePage'));
 export const UnpricedRequestPage = lazy(() => import('../features/analyst/UnpricedRequestPage'));
+export const UsersPage = lazy(() => import('../features/admin/UsersPage'));

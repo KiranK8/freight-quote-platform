@@ -277,7 +277,9 @@
       "items": {
         "enum": [
           "ACCEPT",
-          "DECLINE"
+          "DECLINE",
+          "DOWNLOAD_PDF",
+          "DOWNLOAD_XLSX"
         ],
         "type": "string"
       },
@@ -356,6 +358,19 @@
       "default": null,
       "title": "Gross Eur"
     },
+    "guest_request_link": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "1.5: opened with an old per-option guest link - the request's link",
+      "title": "Guest Request Link"
+    },
     "issue_date": {
       "format": "date",
       "title": "Issue Date",
@@ -431,8 +446,8 @@
       "type": "string"
     },
     "schema_version": {
-      "const": "1.3",
-      "default": "1.3",
+      "const": "1.5",
+      "default": "1.5",
       "title": "Schema Version",
       "type": "string"
     },
@@ -511,7 +526,8 @@
     "goods",
     "chargeable_weight",
     "defaults_applied",
-    "warnings"
+    "warnings",
+    "guest_request_link"
   ],
   "title": "QuoteDetail",
   "type": "object"

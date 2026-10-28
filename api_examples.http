@@ -1,23 +1,55 @@
-# Quote API examples for the VS Code extension "REST Client" (phase 9).
-# Click "Send Request" above a block. The API must run (docs/api.md, "Starting it").
+# Quote API examples for the VS Code extension "REST Client" (phases 9-11).
+# Click "Send Request" above a block. The stack must run (docs/runbook.md) and the dev
+# users must be imported (python scripts/keycloak_dev_import.py).
+# First send the four "Login" blocks: they get tokens from Keycloak (client test-runner,
+# password KEYCLOAK_TEST_PASSWORD read from .env); tokens live 5 minutes - send again then.
 # Request bodies are the acceptance files; change the request_id before sending them a
 # second time, otherwise the answer is a replay (HTTP 200, Idempotent-Replay: true).
+# HTTPS uses Caddy's local certificate: trust it once (runbook, "Trust the local
+# certificate"); VS Code's own requests may still refuse it - then set
+# "http.proxyStrictSSL": false in your user settings (only on this computer).
 
-@api = http://127.0.0.1:8000/api/v1
-@customer = dev-customer-4711
-@customer2250 = dev-customer-2250
-@analyst = dev-analyst
-@admin = dev-admin
-# Set these from the answers above them:
+@base = https://localhost:8443
+@api = {{base}}/api/v1
+@tokenUrl = {{base}}/auth/realms/freight/protocol/openid-connect/token
+# Set these from the answers below:
 @quote = Q-2026-000905
 @pending = Q-2026-000095
 @token = paste-the-token-of-a-guest-link-here-at-least-32-characters
 
+### Login customer 4711
+# @name customer
+POST {{tokenUrl}}
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=test-runner&username=kunde4711&password={{$dotenv KEYCLOAK_TEST_PASSWORD}}
+
+### Login customer 2250
+# @name customer2250
+POST {{tokenUrl}}
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=test-runner&username=kunde2250&password={{$dotenv KEYCLOAK_TEST_PASSWORD}}
+
+### Login analyst
+# @name analyst
+POST {{tokenUrl}}
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=test-runner&username=analyst&password={{$dotenv KEYCLOAK_TEST_PASSWORD}}
+
+### Login admin
+# @name admin
+POST {{tokenUrl}}
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=password&client_id=test-runner&username=admin&password={{$dotenv KEYCLOAK_TEST_PASSWORD}}
+
 ### Alive and ready
-GET http://127.0.0.1:8000/health
+GET {{base}}/api/health
 
 ###
-GET http://127.0.0.1:8000/ready
+GET {{base}}/api/ready
 
 ### Postcode lookup (anyone)
 GET {{api}}/postcodes/20457
@@ -27,61 +59,60 @@ GET {{api}}/reference/form-options
 
 ### Submit the worked example as customer 4711 (201; again: 200 replay)
 POST {{api}}/quotes
-X-Dev-User: {{customer}}
+Authorization: Bearer {{customer.response.body.access_token}}
 Content-Type: application/json
 
 < ./tests/acceptance/requests/REQ-0001.json
 
 ### Submit with three options (STANDARD, EXPRESS, FIXED_DAY)
 POST {{api}}/quotes
-X-Dev-User: {{customer}}
+Authorization: Bearer {{customer.response.body.access_token}}
 Content-Type: application/json
 
 < ./tests/acceptance/requests/REQ-0002.json
 
 ### Case 4: customer 2250, waits for approval (no amounts in the answer)
 POST {{api}}/quotes
-X-Dev-User: {{customer2250}}
+Authorization: Bearer {{customer2250.response.body.access_token}}
 Content-Type: application/json
 
 < ./tests/acceptance/requests/REQ-0004.json
 
 ### Guest request (needs the captcha header; the answer has a private link per option)
 POST {{api}}/quotes
-X-Dev-Captcha: passed
 Content-Type: application/json
 
 < ./tests/acceptance/requests/REQ-0003.json
 
 ### Input errors: pickup on a Sunday (422, stored as REJECTED_INPUT)
 POST {{api}}/quotes
-X-Dev-User: {{customer}}
+Authorization: Bearer {{customer.response.body.access_token}}
 Content-Type: application/json
 
 < ./tests/acceptance/invalid/INV-01-sunday.json
 
 ### My quotes (paginated, optional status filter)
 GET {{api}}/quotes?status=SHOWN&limit=5&offset=0
-X-Dev-User: {{customer}}
+Authorization: Bearer {{customer.response.body.access_token}}
 
 ### One quote
 GET {{api}}/quotes/{{quote}}
-X-Dev-User: {{customer}}
+Authorization: Bearer {{customer.response.body.access_token}}
 
 ### Another customer's quote: 404
 GET {{api}}/quotes/{{quote}}
-X-Dev-User: {{customer2250}}
+Authorization: Bearer {{customer2250.response.body.access_token}}
 
 ### Accept an option (the other options of the request are withdrawn)
 POST {{api}}/quotes/{{quote}}/accept
-X-Dev-User: {{customer}}
+Authorization: Bearer {{customer.response.body.access_token}}
 Content-Type: application/json
 
 {"option": "STANDARD"}
 
 ### Decline
 POST {{api}}/quotes/{{quote}}/decline
-X-Dev-User: {{customer}}
+Authorization: Bearer {{customer.response.body.access_token}}
 Content-Type: application/json
 
 {"reason": "PRICE", "text": "Too expensive for this lane"}
@@ -91,34 +122,34 @@ GET {{api}}/guest/quotes/{{token}}
 
 ### Analyst: approval queue
 GET {{api}}/analyst/queue?limit=20
-X-Dev-User: {{analyst}}
+Authorization: Bearer {{analyst.response.body.access_token}}
 
 ### Analyst: quote with cost, margin, history, reasons, events
 GET {{api}}/analyst/quotes/{{pending}}
-X-Dev-User: {{analyst}}
+Authorization: Bearer {{analyst.response.body.access_token}}
 
 ### Analyst: approve
 POST {{api}}/analyst/quotes/{{pending}}/approve
-X-Dev-User: {{analyst}}
+Authorization: Bearer {{analyst.response.body.access_token}}
 Content-Type: application/json
 
 {"note": "Margin accepted for this lane"}
 
 ### Analyst: reject with a message for the customer
 POST {{api}}/analyst/quotes/{{pending}}/reject
-X-Dev-User: {{analyst}}
+Authorization: Bearer {{analyst.response.body.access_token}}
 Content-Type: application/json; charset=utf-8
 
 {"reason": "Margin too low", "customer_message": "Für diese Strecke können wir derzeit kein Angebot machen."}
 
 ### Analyst: price again with today's reference data (new version)
 POST {{api}}/analyst/quotes/{{quote}}/reprice
-X-Dev-User: {{analyst}}
+Authorization: Bearer {{analyst.response.body.access_token}}
 
 ### Admin: state of the API
 GET {{api}}/admin/status
-X-Dev-User: {{admin}}
+Authorization: Bearer {{admin.response.body.access_token}}
 
 ### Admin: reload reference data
 POST {{api}}/admin/cache/refresh
-X-Dev-User: {{admin}}
+Authorization: Bearer {{admin.response.body.access_token}}

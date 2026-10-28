@@ -13,6 +13,7 @@ from pathlib import Path
 from common.contracts.messages import (
     AcceptBody,
     ActionResult,
+    AdminUserList,
     AnalystQueue,
     AnalystQuoteDetail,
     AnalystQuoteView,
@@ -22,6 +23,8 @@ from common.contracts.messages import (
     DeclineBody,
     ErrorResponse,
     FormOptions,
+    GuestRequest,
+    LinkCustomerBody,
     Me,
     PickupDates,
     PostcodeInfo,
@@ -31,6 +34,7 @@ from common.contracts.messages import (
     QuoteResponse,
     QuoteTerms,
     RejectBody,
+    SetRoleBody,
 )
 
 OUT = Path(__file__).resolve().parents[2] / "docs" / "contracts"
@@ -57,9 +61,24 @@ MODELS = {
     "quote_terms": QuoteTerms,
     "pickup_dates": PickupDates,
     "me": Me,
+    # login administration (phase 11, schema 1.4)
+    "admin_user_list": AdminUserList,
+    "link_customer_body": LinkCustomerBody,
+    "set_role_body": SetRoleBody,
+    # one guest link per request (1.5)
+    "guest_request": GuestRequest,
 }
 # Bodies the client sends are described as the API reads them; answers as it writes them.
-REQUEST_MODELS = (QuoteRequestBody, AuthContext, AcceptBody, DeclineBody, ApproveBody, RejectBody)
+REQUEST_MODELS = (
+    QuoteRequestBody,
+    AuthContext,
+    AcceptBody,
+    DeclineBody,
+    ApproveBody,
+    RejectBody,
+    LinkCustomerBody,
+    SetRoleBody,
+)
 
 
 def schema_text(model) -> str:

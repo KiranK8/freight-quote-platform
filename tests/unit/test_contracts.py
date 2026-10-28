@@ -27,7 +27,7 @@ TODAY = date(2026, 11, 2)  # Monday
 KNOWN = {"20457": "Hamburg", "80331": "Bayern", "22113": "Hamburg"}
 SNAP = snapshot_builder()
 CUSTOMER = AuthContext(kind="CUSTOMER", user_id="u1", customer_id="4711")
-GUEST = AuthContext(kind="GUEST", captcha_verified=True)
+GUEST = AuthContext(kind="GUEST")
 
 
 def locate(plz: str) -> Located:
@@ -125,8 +125,6 @@ def test_line_errors_with_json_paths():
 def test_guest_rules():
     assert ("guest.email", "GUEST_EMAIL_REQUIRED") in codes(body(), GUEST)
     assert ("guest.email", "GUEST_EMAIL_INVALID") in codes(body(guest={"email": "x@y"}), GUEST)
-    no_captcha = AuthContext(kind="GUEST")
-    assert (None, "CAPTCHA_REQUIRED") in codes(body(guest={"email": "a@b.de"}), no_captcha)
     assert ("guest", "GUEST_NOT_ALLOWED") in codes(body(guest={"email": "a@b.de"}))
 
 

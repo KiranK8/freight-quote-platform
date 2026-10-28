@@ -37,7 +37,8 @@ from pricing_engine.rounding import round_to
 from pricing_engine.store import StoreResult
 from pricing_engine.trace import explain
 
-GUEST_LINK = "/quote/{token}"  # path of the private guest page (phase 10/11)
+GUEST_LINK = "/guest/{token}"  # the private guest page of a request (1.5, decision 123)
+OPTION_LINK = "/quote/{token}"  # older per-option guest links (still valid, lead to the request)
 
 
 def _fmt(value: Decimal) -> str:
@@ -210,7 +211,7 @@ def _option(o, saved: StoreResult | None) -> dict:
     if saved is not None:
         stored = next((q for q in saved.quotes if q.service_level == o.service_level), None)
     shown = o.decision.status == "SHOWN"
-    token = stored.public_token if stored else None
+    token = saved.guest_token if saved is not None else None
     return {
         "quote_number": stored.quote_id if stored else None,
         "version": stored.version if stored else None,
@@ -263,6 +264,9 @@ def to_quote_response(
         request_status="PRICED" if result.options else "NEEDS_APPROVAL",
         price_date=result.price_date,
         options=[Option(**_option(o, saved)) for o in result.options],
+        guest_link=GUEST_LINK.format(token=saved.guest_token)
+        if saved is not None and saved.guest_token
+        else None,
         defaults_applied=list(defaults),
         warnings=_warnings(result),
         messages=_messages(result, defaults),

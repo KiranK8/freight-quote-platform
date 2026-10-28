@@ -9,6 +9,7 @@ import type {
   AnalystQuoteView,
   CompanyProfile,
   DeclineReason,
+  GuestRequest,
   FormOptions,
   Me,
   PickupDates,
@@ -144,10 +145,37 @@ export const useSubmitQuote = () =>
     mutationFn: (body: QuoteRequestBody) => apiPost<QuoteResponse>('/v1/quotes', body),
   });
 
-/** Accept / decline as customer (by quote number) or guest (by token). */
-export function useQuoteActions(target: { quoteNo?: string; token?: string }) {
+/** Whose quote: a customer's (quote number), an option of a guest's request (request
+ *  token + quote number, contract 1.5) or an older per-option guest link (token). */
+export interface QuoteTarget {
+  quoteNo?: string | null;
+  requestToken?: string;
+  token?: string;
+}
+
+/** API path of a quote for actions and documents. */
+export function quoteBase(target: QuoteTarget): string {
+  if (target.requestToken)
+    return `/v1/guest/requests/${target.requestToken}/quotes/${target.quoteNo}`;
+  if (target.token) return `/v1/guest/quotes/${target.token}`;
+  return `/v1/quotes/${target.quoteNo}`;
+}
+
+export const useGuestRequest = (token: string) =>
+  useQuery({
+    queryKey: ['guest-request', token],
+    queryFn: ({ signal }) => apiGet<GuestRequest>(`/v1/guest/requests/${token}`, signal),
+    retry: false,
+    refetchInterval: (query) =>
+      query.state.data?.options.some((o) => o.status === 'PENDING_APPROVAL')
+        ? pendingRefresh('PENDING_APPROVAL')
+        : false,
+  });
+
+/** Accept / decline (see QuoteTarget). */
+export function useQuoteActions(target: QuoteTarget) {
   const client = useQueryClient();
-  const base = target.token ? `/v1/guest/quotes/${target.token}` : `/v1/quotes/${target.quoteNo}`;
+  const base = quoteBase(target);
   const refresh = () => client.invalidateQueries();
   const accept = useMutation({
     mutationFn: (option: string) => apiPost<ActionResult>(`${base}/accept`, { option }),

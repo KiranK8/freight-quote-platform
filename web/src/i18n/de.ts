@@ -8,8 +8,11 @@ export const de = {
     myQuotes: 'Meine Angebote',
     queue: 'Freigaben',
     language: 'Sprache',
+    login: 'Anmelden',
+    register: 'Registrieren',
+    logout: 'Abmelden',
+    admin: 'Konten',
   },
-  dev: { user: 'Entwicklungs-Benutzer', banner: 'Entwicklungsumgebung: Anmeldung per Auswahl' },
   footer: { impressum: 'Impressum', privacy: 'Datenschutz', terms: 'AGB' },
   common: {
     loading: 'Wird geladen …',
@@ -73,7 +76,6 @@ export const de = {
       name: 'Name',
       email: 'E-Mail',
       phone: 'Telefon',
-      captcha: 'Sicherheitsabfrage bestätigt (Entwicklung)',
       blocked: 'Dieses Konto ist gesperrt. Bitte wenden Sie sich an uns.',
     },
     route: {
@@ -117,6 +119,7 @@ export const de = {
       defaultsHint: 'Leere Maße: das Standardmaß der Verpackung wird verwendet.',
     },
     service: {
+      extraLabels: { AVIS: 'Avisierung (telefonische Anmeldung)' },
       compare: 'Leistungen vergleichen',
       compareHint: 'Standard wird immer berechnet.',
       fixedDate: 'Fixtermin Datum',
@@ -139,8 +142,12 @@ export const de = {
     },
     guestResult: {
       title: 'Ihre Angebote',
-      lead: 'Speichern Sie diese Links: nur mit ihnen können Sie die Angebote wieder öffnen.',
+      lead: 'Speichern Sie diesen Link – nur mit ihm können Sie Ihr Angebot wieder öffnen.',
       open: 'Angebot öffnen',
+      copy: 'Link kopieren',
+      copied: 'Link kopiert',
+      copyFailed:
+        'Kopieren nicht möglich – bitte den Link nach dem Öffnen aus der Adresszeile kopieren.',
     },
   },
   quote: {
@@ -169,7 +176,8 @@ export const de = {
     declineDone: 'Angebot abgelehnt.',
     pending: 'Ihr Preis wird geprüft. Sie erhalten das Angebot in Kürze.',
     pendingRefresh: 'Diese Seite aktualisiert sich automatisch.',
-    downloads: 'PDF- und Excel-Download folgen in Kürze.',
+    pdf: 'PDF herunterladen',
+    xlsx: 'Excel herunterladen',
     statusChanged: 'Neuer Status: {{status}}',
     description: 'Beschreibung',
   },
@@ -249,6 +257,31 @@ export const de = {
     noTracking: 'Diese Website verwendet keine Cookies, kein Tracking und keine Analyse-Werkzeuge.',
     quoteTerms: 'Angebotsbedingungen',
   },
+  admin: {
+    title: 'Konten',
+    lead: 'Neue Anmeldungen warten, bis sie einer Kundennummer zugeordnet sind. Der Vorschlag kommt aus der E-Mail-Domain.',
+    filter: 'Status',
+    status: { PENDING: 'Wartet', ACTIVE: 'Aktiv', BLOCKED: 'Gesperrt', ALL: 'Alle' },
+    roles: { CUSTOMER: 'Kunde', ANALYST: 'Analyst', ADMIN: 'Administrator' },
+    email: 'E-Mail / Name',
+    statusLabel: 'Status',
+    customer: 'Kundennummer',
+    customerFor: 'Kundennummer für {{email}}',
+    roleFor: 'Rolle von {{email}}',
+    suggested: 'Vorschlag: {{no}} {{name}}',
+    role: 'Rolle',
+    actions: 'Aktionen',
+    link: 'Zuordnen und freischalten',
+    block: 'Sperren',
+    empty: 'Keine Konten in diesem Status.',
+    saved: 'Gespeichert: {{email}}',
+  },
+  back: {
+    myQuotes: 'Meine Angebote',
+    queue: 'Freigaben',
+    result: 'Zurück zum Ergebnis',
+    home: 'Startseite',
+  },
   pages: {
     notFound: 'Seite nicht gefunden',
     notFoundText:
@@ -256,6 +289,10 @@ export const de = {
     noAccess: 'Kein Zugriff',
     noAccessText: 'Diese Seite ist für Ihre Rolle nicht freigegeben.',
     home: 'Zur Startseite',
+    pending: 'Ihr Konto wird geprüft',
+    pendingText:
+      'Sie sind angemeldet als {{email}}. Sobald wir Ihr Konto Ihrer Kundennummer zugeordnet haben, sehen Sie hier Ihre Vertragspreise. Bis dahin können Sie als Gast ein Angebot anfordern, nachdem Sie sich abgemeldet haben.',
+    loginNeeded: 'Bitte melden Sie sich an, um diese Seite zu sehen.',
   },
 };
 

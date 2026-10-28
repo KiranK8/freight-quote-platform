@@ -1,0 +1,17 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "customer_id": {
+      "maxLength": 20,
+      "minLength": 1,
+      "pattern": "^[0-9A-Za-z-]+$",
+      "title": "Customer Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "customer_id"
+  ],
+  "title": "LinkCustomerBody",
+  "type": "object"
+}

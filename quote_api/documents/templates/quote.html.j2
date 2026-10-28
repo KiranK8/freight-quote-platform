@@ -1,0 +1,95 @@
+<!doctype html>
+{#- Quote document (PDF via WeasyPrint). Blocks from top to bottom: header, customer,
+    shipment, charges, totals, notes and terms; the footer with company, register, VAT id
+    and bank repeats on every page. Values are prepared in documents/data.py; amounts are
+    formatted here, never calculated. -#}
+{%- set lb = d.labels -%}
+<html lang="{{ d.language }}">
+<head>
+  <meta charset="utf-8">
+  <title>{{ lb.title }} {{ d.quote_no }}</title>
+  <meta name="author" content="{{ d.company.name or '' }}">
+</head>
+<body>
+  <footer id="footer">
+    {%- for line in d.footer %}<div>{{ line }}</div>{% endfor %}
+    <div class="page">{{ lb.page }} <span class="page-no"></span> {{ lb.of }} <span class="page-count"></span></div>
+  </footer>
+
+  <header class="band">
+    <div class="sender">
+      <div class="company">{{ d.company.name or '' }}</div>
+      <div>{{ d.company.street or '' }} · {{ d.company.plz or '' }} {{ d.company.city or '' }}</div>
+      {%- if d.company.email %}<div>{{ d.company.email }}</div>{% endif %}
+    </div>
+    <div class="doc-title">{{ lb.title }}</div>
+  </header>
+
+  <section class="top">
+    <div class="block customer">
+      <h2>{{ lb.customer }}</h2>
+      {%- if d.customer_no %}<div>{{ lb.customer_no }}: {{ d.customer_no }}</div>{% endif %}
+      {%- for line in d.customer_lines %}<div>{{ line }}</div>{% endfor %}
+    </div>
+    <table class="block facts">
+      <tr><th>{{ lb.quote_no }}</th><td data-field="quote_no">{{ d.quote_no }}</td></tr>
+      <tr><th>{{ lb.version }}</th><td>{{ d.version }}</td></tr>
+      <tr><th>{{ lb.issue_date }}</th><td>{{ fmt_date(d.issue_date) }}</td></tr>
+      <tr><th>{{ lb.valid_until }}</th><td>{{ fmt_date(d.valid_until) }}</td></tr>
+      {%- if d.customer_reference %}<tr><th>{{ lb.reference }}</th><td>{{ d.customer_reference }}</td></tr>{% endif %}
+    </table>
+  </section>
+
+  <section class="block">
+    <h2>{{ lb.shipment }}</h2>
+    <table class="kv">
+      <tr><th>{{ lb.service }}</th><td>{{ d.service_level }}</td></tr>
+      <tr><th>{{ lb.pickup }}</th><td>{{ d.pickup }} · {{ lb.pickup_date }} {{ fmt_date(d.pickup_date) }}</td></tr>
+      <tr><th>{{ lb.delivery }}</th><td>{{ d.delivery }}</td></tr>
+      <tr><th>{{ lb.goods }}</th><td>{% for g in d.goods %}<div>{{ g }}</div>{% endfor %}</td></tr>
+      {%- if d.chargeable_text %}<tr><th>{{ lb.chargeable }}</th><td>{{ d.chargeable_text }}</td></tr>{% endif %}
+    </table>
+  </section>
+
+  <section class="block">
+    <h2>{{ lb.charges }}</h2>
+    <table class="charges">
+      <thead>
+        <tr>
+          <th>{{ lb.description }}</th><th>{{ lb.basis }}</th>
+          <th class="num">{{ lb.rate }}</th><th class="num">{{ lb.quantity }}</th>
+          <th class="num">{{ lb.amount }}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {%- for line in d.lines %}
+        <tr>
+          <td>{{ line.description }}</td>
+          <td>{{ line.basis_text }}</td>
+          <td class="num">{{ fmt_number(line.rate) }}{% if line.basis == 'PERCENT' %} %{% endif %}</td>
+          <td class="num">{{ fmt_number(line.quantity) }} {{ line.unit }}</td>
+          <td class="num">{{ fmt_money(line.amount) }}</td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+    <table class="totals">
+      <tr><th>{{ lb.net }}</th><td class="num" data-field="net">{{ fmt_money(d.net) }}</td></tr>
+      <tr><th>{{ lb.vat.format(rate=fmt_number(d.vat_rate)) }}</th><td class="num" data-field="vat">{{ fmt_money(d.vat) }}</td></tr>
+      <tr class="grand"><th>{{ lb.gross }}</th><td class="num" data-field="gross">{{ fmt_money(d.gross) }}</td></tr>
+    </table>
+  </section>
+
+  {%- if d.notes %}
+  <section class="block">
+    <h2>{{ lb.notes }}</h2>
+    <ul>{% for n in d.notes %}<li>{{ n }}</li>{% endfor %}</ul>
+  </section>
+  {%- endif %}
+
+  <section class="block terms">
+    <h2>{{ lb.terms }}</h2>
+    <ol>{% for t in d.terms %}<li>{{ t }}</li>{% endfor %}</ol>
+  </section>
+</body>
+</html>

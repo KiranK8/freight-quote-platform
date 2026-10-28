@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  apiToken,
   exampleDraft,
   expectAccessible,
   grossOf,
@@ -83,7 +84,7 @@ test('analyst: request without a price (over truck capacity)', async ({ page, re
   body.request_id = crypto.randomUUID();
   const answer = await request.post('/api/v1/quotes', {
     data: body,
-    headers: { 'X-Dev-User': 'dev-customer-4711' },
+    headers: { Authorization: `Bearer ${await apiToken(request, 'dev-customer-4711')}` },
   });
   expect(answer.status()).toBe(201);
   expect((await answer.json()).request_status).toBe('NEEDS_APPROVAL');

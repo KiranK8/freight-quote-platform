@@ -50,6 +50,8 @@ test('(3) case 4: pending without amounts, analyst approves, customer page updat
   await analyst.getByTestId('approve').click();
   await analyst.getByTestId('confirm-approve').click();
   await expect(analyst.getByTestId('status').first()).toHaveText('Freigegeben');
+  await analyst.getByTestId('back').click(); // back to the queue
+  await expect(analyst).toHaveURL(/\/analyst$/);
   await context.close();
 
   // the customer's page asks the API again every 60 s while the price is checked

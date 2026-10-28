@@ -2,9 +2,15 @@
 // jsdom does not have but Mantine uses (matchMedia, ResizeObserver, scrollIntoView).
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterAll, afterEach, beforeAll } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest';
+import { setLoginAdapter } from '../auth/session';
 import '../i18n';
+import { fakeAdapter, fakeLogin } from './fakeLogin';
 import { server } from './server';
+
+// no Keycloak in component tests: a fake login (customer 4711 unless a test logs out)
+setLoginAdapter(fakeAdapter);
+beforeEach(() => fakeLogin.reset());
 
 Object.defineProperty(window, 'matchMedia', {
   writable: true,

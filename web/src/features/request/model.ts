@@ -44,7 +44,6 @@ export const formSchema = z
       email: z.string().max(254),
       phone: z.string().max(50),
     }),
-    captcha: z.boolean(),
     pickup: z.object({
       plz: z.string().regex(/^\d{5}$/, 'errors.plz'),
       city: z.string().max(100),
@@ -109,7 +108,7 @@ export type LineValues = z.infer<typeof lineSchema>;
 
 /** Fields checked before leaving each step ("Weiter"). */
 export const STEP_FIELDS: Record<StepKey, string[]> = {
-  who: ['customerReference', 'guest', 'captcha'],
+  who: ['customerReference', 'guest'],
   route: ['pickup', 'delivery'],
   goods: ['lines'],
   service: ['serviceLevels', 'fixedDate', 'fixedTime', 'unNumbers', 'goodsValue'],
@@ -132,7 +131,6 @@ export const defaultValues = (isGuest: boolean): FormValues => ({
   isGuest,
   customerReference: '',
   guest: { company: '', name: '', email: '', phone: '' },
-  captcha: false,
   pickup: { plz: '', city: '', company: '', street: '', date: '', timeWindow: '' },
   delivery: { plz: '', city: '', company: '', street: '', date: '', deadline: '' },
   lines: [emptyLine()],
@@ -159,7 +157,7 @@ export const defaultValues = (isGuest: boolean): FormValues => ({
 const text = (v: string) => (v.trim() === '' ? undefined : v.trim());
 const num = (v: number | '') => (v === '' ? undefined : v);
 
-/** Form values -> request body (contract 1.3). Empty sizes are left out: the API fills
+/** Form values -> request body (contract 1.5). Empty sizes are left out: the API fills
  *  them from the packaging type and lists them as defaults_applied. */
 export function toBody(
   v: FormValues,
@@ -169,7 +167,7 @@ export function toBody(
   const levels = v.serviceLevels.length ? v.serviceLevels : ['STANDARD'];
   const fixed = levels.includes('FIXED_DAY') || levels.includes('FIXED_TIME');
   const body: QuoteRequestBody = {
-    schema_version: '1.3',
+    schema_version: '1.5',
     request_id: requestId,
     customer_reference: text(v.customerReference) ?? null,
     pickup: {

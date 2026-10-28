@@ -33,7 +33,7 @@ services:
   api:
     # Quote API (phase 9). Build: docker compose build api   Start: docker compose up -d api
     build: .
-    image: freight-quote-api:0.9.0
+    image: freight-quote-api:0.11.0
     container_name: freight-api
     restart: unless-stopped
     depends_on:
@@ -51,28 +51,80 @@ services:
       API__RATE_LIMITS__GUEST: ${API_RATE_LIMIT_GUEST:-10/hour}
       API__RATE_LIMITS__CUSTOMER: ${API_RATE_LIMIT_CUSTOMER:-120/hour}
       API__RATE_LIMITS__POSTCODE: ${API_RATE_LIMIT_POSTCODE:-60/minute}
-    ports:
-      # Only reachable from this computer.
-      - "127.0.0.1:8000:8000"
+    # No port on the host (phase 11): the API is reached only through Caddy
+    # (https://localhost:8443/api), which is the single entry (decision 121).
+    volumes:
+      # generated quote documents (PDF, Excel); the folder is git-ignored
+      - ./quotes:/app/quotes
+
+  keycloak:
+    # Login server (phase 11, decision 118). Admin console: https://localhost:8443/auth/admin
+    # Realm "freight" is imported at the first start from infra/keycloak/realm-freight.json;
+    # development users come from scripts/keycloak_dev_import.py (never in that file).
+    image: quay.io/keycloak/keycloak:26.8.0
+    container_name: freight-keycloak
+    restart: unless-stopped
+    command: ["start", "--import-realm"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # its own database and user in our Postgres (scripts/create_keycloak_db.py)
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?KEYCLOAK_DB_PASSWORD missing in .env}
+      # public address behind Caddy; Caddy talks plain HTTP to it inside the network
+      KC_HOSTNAME: ${KEYCLOAK_HOSTNAME:?KEYCLOAK_HOSTNAME missing in .env}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      # first administrator of the master realm (only used when the database is new)
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?KEYCLOAK_ADMIN_USER missing in .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD missing in .env}
+      TZ: Europe/Berlin
+    volumes:
+      - ./infra/keycloak/realm-freight.json:/opt/keycloak/data/import/realm-freight.json:ro
+    healthcheck:
+      # the image has no curl: ask the management port with bash's /dev/tcp
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /auth/health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
 
   web:
-    # Website (phase 10): Caddy with the built site, /api forwarded to the api service.
+    # Caddy (phase 11: the single entry, HTTPS): the website, /api -> api, /auth -> keycloak.
     # Build: docker compose build web   Start: docker compose up -d web
     build:
       context: ./web
-      args:
-        VITE_APP_ENV: ${WEB_APP_ENV:-dev}
-    image: freight-quote-web:0.10.0
+    image: freight-quote-web:0.11.0
     container_name: freight-web
     restart: unless-stopped
     depends_on:
       api:
         condition: service_healthy
+      keycloak:
+        condition: service_healthy
     ports:
-      # http://127.0.0.1:8080 - only reachable from this computer.
+      # Only reachable from this computer: https://localhost:8443, and 8080 which only
+      # redirects to HTTPS.
+      - "127.0.0.1:8443:8443"
       - "127.0.0.1:8080:8080"
+    volumes:
+      # Caddy's local certificate authority: kept, so a trusted root stays trusted
+      - freight_caddy_data:/data
 
 volumes:
   freight_pgdata:
     # Fixed name, so the volume is not prefixed with the project name.
     name: freight_pgdata
+  freight_caddy_data:
+    name: freight_caddy_data

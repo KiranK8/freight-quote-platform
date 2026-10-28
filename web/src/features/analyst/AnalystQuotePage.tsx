@@ -23,6 +23,7 @@ import { ApiError } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import { useAnalystActions, useAnalystQuote, useAnalystRequest } from '../../api/hooks';
 import type { AnalystOption } from '../../api/types';
+import { BackLink } from '../../components/BackLink';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { Loading } from '../../components/Loading';
 import { NotFoundPage } from '../../components/SimplePages';
@@ -113,6 +114,7 @@ export default function AnalystQuotePage() {
   const options = request.data?.options.filter((o) => o.version === q.version) ?? [];
   return (
     <Stack>
+      <BackLink to="/analyst" label={t('back.queue')} />
       <Group justify="space-between" wrap="wrap">
         <Stack gap={2}>
           <Title order={1} size="h2">

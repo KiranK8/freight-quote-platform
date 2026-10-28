@@ -69,3 +69,6 @@ web/test-results/
 web/playwright-report/
 web/blob-report/
 web/playwright/.cache/
+
+# Local certificates (Caddy's exported root certificate, phase 11)
+certs/

@@ -1,0 +1,31 @@
+{
+  "_comment": "Development and test additions to realm freight, never for production. Applied by scripts/keycloak_dev_import.py (Keycloak partial import); the users come from common/dev_users.py and get the password KEYCLOAK_TEST_PASSWORD from .env.",
+  "clients": [
+    {
+      "clientId": "test-runner",
+      "name": "Test runner (development only)",
+      "description": "Gets tokens with user name and password (direct grant) for automated tests",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "protocolMappers": [
+        {
+          "name": "audience quote-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "quote-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

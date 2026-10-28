@@ -10,11 +10,13 @@ import {
   AnalystQuotePage,
   CustomerQuotePage,
   GuestQuotePage,
+  GuestRequestPage,
   GuestResultPage,
   MyQuotesPage,
   QueuePage,
   RequestPage,
   UnpricedRequestPage,
+  UsersPage,
 } from './lazyPages';
 
 const analyst = (element: React.ReactNode) => (
@@ -54,10 +56,21 @@ export const routes: RouteObject[] = [
           </RequireRole>
         ),
       },
+      { path: 'guest/:token', element: <GuestRequestPage /> },
       { path: 'quote/:token', element: <GuestQuotePage /> },
       { path: 'analyst', element: analyst(<QueuePage />) },
       { path: 'analyst/quotes/:quoteNo', element: analyst(<AnalystQuotePage />) },
       { path: 'analyst/requests/:requestId', element: analyst(<UnpricedRequestPage />) },
+      {
+        path: 'admin/users',
+        element: (
+          <RequireRole roles={['ADMIN']}>
+            <Suspense fallback={<Loading />}>
+              <UsersPage />
+            </Suspense>
+          </RequireRole>
+        ),
+      },
       { path: 'impressum', element: <ImpressumPage /> },
       { path: 'datenschutz', element: <DatenschutzPage /> },
       { path: 'agb', element: <AgbPage /> },

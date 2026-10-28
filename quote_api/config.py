@@ -6,8 +6,9 @@ Sources, strongest first: environment variables, the .env file, config/api.yaml.
 - config/api.yaml: everything else, nested under "api"; override one value with
   API__<KEY> or API__<SECTION>__<KEY>, e.g. API__RATE_LIMITS__CUSTOMER=100000/hour
 
-A wrong or missing value stops the start with a message naming the setting. Dev auth
-(X-Dev-User) outside APP_ENV=dev is refused, and so is a fixed date in production.
+A wrong or missing value stops the start with a message naming the setting. A fixed date
+in production is refused. Login: Keycloak tokens only (phase 11; the development login
+X-Dev-User of phases 9-10 is gone).
 """
 
 from __future__ import annotations
@@ -36,8 +37,27 @@ class RateLimits(BaseModel):
     postcode: str = Field(default="60/minute", pattern=LIMIT_RE)
 
 
+class AuthOptions(BaseModel):
+    """Keycloak tokens (decision 118). The issuer is the public address of the realm; the
+    keys are fetched inside the compose network."""
+
+    issuer: str = "https://localhost:8443/auth/realms/freight"
+    jwks_url: str = "http://keycloak:8080/auth/realms/freight/protocol/openid-connect/certs"
+    audience: str = "quote-api"
+    leeway_seconds: int = Field(default=30, ge=0, le=300)
+    jwks_cache_seconds: int = Field(default=300, ge=10, le=86400)
+
+
+class DocumentOptions(BaseModel):
+    """Quote documents (decision 120): generated files below this folder."""
+
+    folder: Path = ROOT / "quotes"
+
+
 class ApiOptions(BaseModel):
-    auth_mode: Literal["dev", "keycloak"] = "dev"
+    auth: AuthOptions = Field(default_factory=AuthOptions)
+    documents: DocumentOptions = Field(default_factory=DocumentOptions)
+    trusted_proxies: list[str] = Field(default_factory=list)
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
     max_body_bytes: int = Field(default=262144, ge=1024, le=10_485_760)
     rate_limits: RateLimits = Field(default_factory=RateLimits)
@@ -93,11 +113,6 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _safety(self) -> Settings:
-        if self.api.auth_mode == "dev" and self.app_env != "dev":
-            raise ValueError(
-                f"auth_mode 'dev' (X-Dev-User headers) is only allowed with APP_ENV=dev, "
-                f"not APP_ENV={self.app_env}; configure the real login (phase 11)"
-            )
         if self.api.fixed_today is not None and self.app_env == "prod":
             raise ValueError("fixed_today is not allowed with APP_ENV=prod")
         return self

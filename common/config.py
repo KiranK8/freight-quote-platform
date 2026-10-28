@@ -31,6 +31,12 @@ REQUIRED_ENV_KEYS = (
     "REPORT_PASSWORD",
     "APP_ENV",
     "TZ",
+    # login (phase 11)
+    "KEYCLOAK_HOSTNAME",
+    "KEYCLOAK_DB_PASSWORD",
+    "KEYCLOAK_ADMIN_USER",
+    "KEYCLOAK_ADMIN_PASSWORD",
+    "KEYCLOAK_TEST_PASSWORD",
 )
 
 # Dotted keys point into nested YAML sections, e.g. "address.city".

@@ -8,7 +8,6 @@ import { ApiError } from '../../api/client';
 import { errorMessage } from '../../api/errors';
 import { useQuoteRequest, useSubmitQuote } from '../../api/hooks';
 import { useAuth } from '../../auth/context';
-import { setCaptchaSolved } from '../../auth/session';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { Loading } from '../../components/Loading';
 import { usePageTitle } from '../../components/usePageTitle';
@@ -36,13 +35,13 @@ import { StepWho } from './StepWho';
 
 export function RequestPage() {
   const { t, i18n } = useTranslation();
-  const { user } = useAuth();
+  const { role } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const replaces = params.get('replaces');
   // ?from= pre-fills a new request from an old quote (e.g. expired) without replacing it
   const source = replaces ?? params.get('from');
-  const isGuest = user.role === 'GUEST';
+  const isGuest = role === 'GUEST';
   const original = useQuoteRequest(source);
   usePageTitle(replaces ? t('request.changeTitle', { quote: replaces }) : t('request.title'));
 
@@ -98,7 +97,6 @@ export function RequestPage() {
     try {
       const answer = await submit.mutateAsync(toBody(values, requestId.current, replaces));
       clearDraft();
-      setCaptchaSolved(false);
       const first = answer.data.options[0]?.quote_number;
       if (!isGuest && first) navigate(`/quotes/${first}`, { state: { submitted: answer.data } });
       else navigate('/request/result', { state: { answer: answer.data } });

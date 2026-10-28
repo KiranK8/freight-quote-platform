@@ -23,3 +23,8 @@ psycopg-pool==3.3.3
 slowapi==0.1.10
 # Time zones for zoneinfo (Europe/Berlin): Windows and slim images have no system database
 tzdata==2026.5
+# Login (phase 11): check Keycloak's signed access tokens (RS256) with its public keys
+PyJWT==2.15.1
+cryptography==50.0.2
+# Quote documents (phase 11): HTML template engine (PDF itself only in the API container)
+Jinja2==3.1.6

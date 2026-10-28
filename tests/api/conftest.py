@@ -2,7 +2,8 @@
 
 client      the app in-process (FastAPI TestClient) on freight_test as api_user, inside one
             transaction that is rolled back after the test; fixed clock 2026-11-02; the
-            real rate limits of config/api.yaml (each test gets fresh counters)
+            real rate limits of config/api.yaml (each test gets fresh counters); tokens
+            signed with the test key (tests/api/tokens.py)
 admin_client the same as the admin user (tests that change reference data, rolled back)
 The development database is never touched. freight_test is created by
 scripts/create_test_db.py; without it the tests are skipped with that hint.
@@ -12,6 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import tempfile
 import uuid
 from collections.abc import Iterator
 from datetime import date
@@ -26,17 +28,19 @@ from common.db import DatabaseUnavailable, connect
 from quote_api.clock import Clock
 from quote_api.config import load_settings
 from quote_api.main import create_app
+from tests.api.tokens import bearer, verifier
 
 ROOT = Path(__file__).resolve().parents[2]
 REQUESTS = ROOT / "tests" / "acceptance" / "requests"
 TEST_DB = "freight_test"
 TODAY = date(2026, 11, 2)
-CUSTOMER_4711 = {"X-Dev-User": "dev-customer-4711"}
-CUSTOMER_2250 = {"X-Dev-User": "dev-customer-2250"}
-BLOCKED = {"X-Dev-User": "dev-customer-blocked"}
-ANALYST = {"X-Dev-User": "dev-analyst"}
-ADMIN = {"X-Dev-User": "dev-admin"}
-GUEST = {"X-Dev-Captcha": "passed"}
+# Login headers: tokens signed with the test key (tests/api/tokens.py); guests send none.
+CUSTOMER_4711 = bearer("dev-customer-4711")
+CUSTOMER_2250 = bearer("dev-customer-2250")
+BLOCKED = bearer("dev-customer-blocked")
+ANALYST = bearer("dev-analyst")
+ADMIN = bearer("dev-admin")
+GUEST: dict[str, str] = {}
 
 
 def body(case: str = "REQ-0001", **changes) -> dict:
@@ -47,8 +51,12 @@ def body(case: str = "REQ-0001", **changes) -> dict:
     return data
 
 
+DOCUMENTS = Path(tempfile.gettempdir()) / "freight-test-quotes"  # generated test documents
+
+
 def api_settings(**api):
-    return load_settings(postgres_db=TEST_DB, api={"build_check_seconds": 0, **api})
+    defaults = {"build_check_seconds": 0, "documents": {"folder": str(DOCUMENTS)}}
+    return load_settings(postgres_db=TEST_DB, api={**defaults, **api})
 
 
 def open_test_db(user: str | None = None, password: str | None = None) -> psycopg.Connection:
@@ -66,8 +74,17 @@ def app_on(conn: psycopg.Connection, settings=None) -> Iterator[TestClient]:
     def shared() -> Iterator[psycopg.Connection]:
         yield conn
 
-    app = create_app(settings or api_settings(), clock=Clock(fixed=TODAY), db_source=shared)
+    settings = settings or api_settings()
+    app = create_app(
+        settings,
+        clock=Clock(fixed=TODAY),
+        db_source=shared,
+        tokens=verifier(),
+    )
     with conn.transaction(force_rollback=True), TestClient(app) as client:
+        # accounts may be linked to real Keycloak users (live and E2E runs): the test
+        # tokens link them again by e-mail, inside this rolled-back transaction
+        conn.execute("UPDATE app.web_user SET subject = NULL WHERE subject IS NOT NULL")
         yield client
 
 

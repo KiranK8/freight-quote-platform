@@ -107,7 +107,11 @@ export function StepService() {
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           {(options.data?.extras ?? []).map((x) => {
             const key = EXTRA_FIELDS[x.code];
-            return key ? check(`extras.${key}`, en ? x.name_en : x.name_de) : null;
+            // the website's own wording where the API's name alone is unclear (Avis)
+            const label = t(`request.service.extraLabels.${x.code}`, {
+              defaultValue: en ? x.name_en : x.name_de,
+            });
+            return key ? check(`extras.${key}`, label) : null;
           })}
           {check('dedicatedTruck', t('request.service.dedicatedTruck'))}
           {check('temperatureControlled', t('request.service.temperature'))}

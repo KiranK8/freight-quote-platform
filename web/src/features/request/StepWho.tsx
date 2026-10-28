@@ -1,15 +1,14 @@
-import { Alert, Checkbox, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
-import { Controller, useFormContext } from 'react-hook-form';
+import { Alert, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../api/client';
 import { useMe } from '../../api/hooks';
-import { setCaptchaSolved } from '../../auth/session';
 import type { FormValues } from './model';
 import { useFieldError } from './formTools';
 
 export function StepWho() {
   const { t } = useTranslation();
-  const { register, control, watch } = useFormContext<FormValues>();
+  const { register, watch } = useFormContext<FormValues>();
   const error = useFieldError();
   const isGuest = watch('isGuest');
   const me = useMe(!isGuest);
@@ -77,21 +76,6 @@ export function StepWho() {
         description={t('common.optional')}
         {...register('customerReference')}
         maw={360}
-      />
-      <Controller
-        control={control}
-        name="captcha"
-        render={({ field }) => (
-          <Checkbox
-            label={t('request.who.captcha')}
-            checked={field.value}
-            onChange={(e) => {
-              field.onChange(e.currentTarget.checked);
-              setCaptchaSolved(e.currentTarget.checked);
-            }}
-            data-testid="captcha"
-          />
-        )}
       />
     </Stack>
   );

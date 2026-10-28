@@ -4,8 +4,8 @@ account   guests 10/hour per client IP, logged-in users 120/hour per user; one c
           shared by all quote and guest endpoints (scope "account")
 postcode  60/minute per client IP for the postcode lookup
 Above the limit: 429 RATE_LIMITED with Retry-After (seconds), see errors.py.
-The client IP is the direct connection (scope["client"]); behind the HTTPS proxy of
-phase 11 the proxy's X-Forwarded-For must be trusted instead (open question).
+The client IP is taken from Caddy's X-Forwarded-For when the connection comes from a
+trusted proxy (proxy.py, decision 121), else the direct connection.
 Counters live in memory: one API process (one Uvicorn worker) per container.
 """
 
@@ -15,12 +15,13 @@ from fastapi import Request
 from slowapi import Limiter
 
 from quote_api.config import Settings
+from quote_api.proxy import client_ip
 
 LIMITS = {"guest": "10/hour", "customer": "120/hour", "postcode": "60/minute"}
 
 
 def ip_key(request: Request) -> str:
-    return f"ip:{request.client.host if request.client else 'unknown'}"
+    return f"ip:{client_ip(request.scope) or 'unknown'}"
 
 
 def account_key(request: Request) -> str:
@@ -45,7 +46,11 @@ postcode = limiter.limit(postcode_limit, key_func=ip_key)
 
 def configure(settings: Settings) -> Limiter:
     limits = settings.api.rate_limits
-    LIMITS.update(guest=limits.guest, customer=limits.customer, postcode=limits.postcode)
+    LIMITS.update(
+        guest=limits.guest,
+        customer=limits.customer,
+        postcode=limits.postcode,
+    )
     limiter.enabled = limits.enabled
     limiter.reset()
     return limiter

@@ -26,6 +26,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from common.contracts.messages import ErrorResponse
 from common.contracts.validation import error
 from quote_api.logs import client_hash, request_id_var
+from quote_api.proxy import client_ip
 
 access_log = logging.getLogger("quote_api.access")
 log = logging.getLogger("quote_api")
@@ -70,7 +71,6 @@ class RequestContextMiddleware:
                 await response(scope, receive, send_with_id)
         finally:
             route = scope.get("route")
-            client = scope.get("client")
             access_log.info(
                 "request",
                 extra={
@@ -79,7 +79,7 @@ class RequestContextMiddleware:
                     "endpoint": getattr(route, "path", None) or "<no route>",
                     "status": status["code"],
                     "duration_ms": round((time.perf_counter() - started) * 1000, 1),
-                    "client": client_hash(client[0] if client else None, self.salt),
+                    "client": client_hash(client_ip(scope), self.salt),
                 },
             )
             request_id_var.reset(token)

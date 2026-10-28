@@ -17,3 +17,5 @@ pycel==1.0b30
 # Quote API tests (phase 9): HTTP client (TestClient, HttpDriver) and the load test
 httpx==0.28.1
 locust==2.47.0
+# Security review (phase 11): known vulnerabilities of the pinned Python packages
+pip-audit==2.10.1

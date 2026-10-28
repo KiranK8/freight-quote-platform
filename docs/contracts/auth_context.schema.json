@@ -1,12 +1,7 @@
 {
   "additionalProperties": false,
-  "description": "Who asks; set by the API from the login (Keycloak, phase 11) or the captcha.",
+  "description": "Who asks; set by the API from the login (Keycloak, phase 11); no login = guest.",
   "properties": {
-    "captcha_verified": {
-      "default": false,
-      "title": "Captcha Verified",
-      "type": "boolean"
-    },
     "customer_id": {
       "anyOf": [
         {

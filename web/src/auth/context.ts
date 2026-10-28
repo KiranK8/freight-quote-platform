@@ -1,10 +1,16 @@
 import { createContext, useContext } from 'react';
-import type { DevUser } from './session';
+import type { Me } from '../api/types';
+import type { Role } from './session';
 
 export interface AuthState {
-  user: DevUser;
-  isDev: boolean;
-  switchUser: (id: string) => void;
+  /** GUEST when nobody is logged in */
+  role: Role;
+  me: Me | null;
+  /** logged in, but an administrator has not linked a customer yet */
+  pending: boolean;
+  login: () => void;
+  register: () => void;
+  logout: () => void;
 }
 
 export const AuthContext = createContext<AuthState | null>(null);

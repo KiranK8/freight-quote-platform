@@ -78,7 +78,8 @@ def groupage_base(snap: ReferenceSnapshot, tariff: Tariff, zone: int, kg: int) -
             ),
             detail={"tariff_line_id": line.tariff_line_id},
         )
-    where = f"zone {zone}, {line.kg_from}-{line.kg_to} kg"
+    # the bracket as the price list names it: kg_from < kg <= kg_to -> "2,001-2,500 kg"
+    where = f"zone {zone}, {line.kg_from + 1:,}-{line.kg_to:,} kg"
     if line.unit == "PER_SHIPMENT":
         price_line = PriceLine(
             charge_code="BASE_FREIGHT",
@@ -145,7 +146,7 @@ def _break_weight(
     return (
         PriceLine(
             charge_code="BASE_FREIGHT",
-            description=f"{_name(snap)} (zone {zone}, break weight {bw_kg} kg)",
+            description=f"{_name(snap)} (zone {zone}, break weight {bw_kg:,} kg)",
             basis="PER_100KG",
             rate=nxt.price,
             quantity=units,

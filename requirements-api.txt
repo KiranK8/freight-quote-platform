@@ -11,3 +11,10 @@ pydantic-settings==2.16.1
 psycopg-pool==3.3.3
 slowapi==0.1.10
 tzdata==2026.5
+# login (phase 11)
+PyJWT==2.15.1
+cryptography==50.0.2
+# quote documents (phase 11)
+weasyprint==70.0
+Jinja2==3.1.6
+openpyxl==3.1.5

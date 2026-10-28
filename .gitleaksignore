@@ -1,0 +1,5 @@
+# Findings of the secret scan (gitleaks) that were checked and are NOT secrets.
+# Format: <commit>:<file>:<rule>:<line>   Checked 2026-10-28 (phase 11 security review).
+# A comment "/api/v1/quotes -> http://api:8000/api/v1/quotes" in the Caddyfile of phase 10
+# (a container address, not a key); the comment was reworded in phase 11.
+c4e243c5b779990194b6b3e352000381cd36882d:web/Caddyfile:generic-api-key:11

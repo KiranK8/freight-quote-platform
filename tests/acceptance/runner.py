@@ -25,7 +25,7 @@ Usage (venv active, database running):
     python -m tests.acceptance.runner --write-baseline write the BASELINE rows from the engine
                                                        (only after reviewing them, step 9)
     python -m tests.acceptance.runner --driver http-inprocess   HTTP, in-process
-    python -m tests.acceptance.runner --driver http --base-url http://localhost:8000
+    python -m tests.acceptance.runner --driver http --base-url https://localhost:8443
                                                        HTTP against a running API
                                                        (reads its database, default
                                                        freight_test, for the stored-row checks)
@@ -121,7 +121,7 @@ def read_json(path: Path) -> dict:
 
 def auth_of(spec: dict) -> AuthContext:
     if spec["kind"] == "GUEST":
-        return AuthContext(kind="GUEST", captcha_verified=spec.get("captcha_verified", True))
+        return AuthContext(kind="GUEST")
     # No web user: the EngineDriver prices as the engine does without a login (the customer
     # number is the contact); the HttpDriver logs in as dev-customer-<no> (phase 9).
     return AuthContext(kind=spec["kind"], role="CUSTOMER", customer_id=spec.get("customer_id"))
@@ -173,7 +173,7 @@ class EngineDriver:
         return Reply(out.http_status, customer, analyst)
 
     def open_guest_link(self, token: str) -> bool:
-        return store.quote_for_token(self.conn, token) is not None
+        return store.request_for_token(self.conn, token) is not None
 
     def rfq(self, request_id: str) -> dict | None:
         row = self.conn.execute(
@@ -195,12 +195,12 @@ class EngineDriver:
 
 
 class HttpDriver(EngineDriver):
-    """Phase 9: the body goes to POST /api/v1/quotes with the development login of the
-    case's customer (X-Dev-User: dev-customer-<no>) or as a guest with a solved captcha;
-    the analyst view is read as dev-analyst. rfq() and row_counts() read the API's
-    database directly (inherited from EngineDriver)."""
-
-    ANALYST = {"X-Dev-User": "dev-analyst"}
+    """The body goes to POST /api/v1/quotes as the case's customer (account
+    dev-customer-<no>) or as a guest; the analyst view is read as dev-analyst. Logins:
+    in-process with tokens signed by the test key (tests/api/tokens.py), against the
+    running stack (https://localhost:8443) with real Keycloak tokens of the test-runner
+    client (phase 11). rfq() and row_counts() read the API's database directly
+    (inherited from EngineDriver)."""
 
     def __init__(self, base_url: str | None = None, dbname: str = TEST_DB):
         super().__init__()
@@ -208,6 +208,7 @@ class HttpDriver(EngineDriver):
         self.dbname = dbname
         self.client = None
         self.app = None
+        self._tokens: dict[str, dict[str, str]] = {}
 
     def _connect(self):
         from common.config import load_env
@@ -228,7 +229,12 @@ class HttpDriver(EngineDriver):
     def _container_session(self):
         import httpx
 
-        with self._connect() as conn, httpx.Client(base_url=self.base_url, timeout=30) as c:
+        from common.keycloak import ca_file
+
+        with (
+            self._connect() as conn,
+            httpx.Client(base_url=self.base_url, timeout=60, verify=ca_file()) as c,
+        ):
             self.conn, self.client = conn, c
             try:
                 yield self
@@ -240,6 +246,7 @@ class HttpDriver(EngineDriver):
 
         from quote_api.config import load_settings
         from quote_api.main import create_app
+        from tests.api.tokens import verifier
 
         with self._connect() as conn:
             self.conn = conn
@@ -254,18 +261,38 @@ class HttpDriver(EngineDriver):
                 "postcode": "100000/minute",
             }
             settings = load_settings(postgres_db=self.dbname, api={"rate_limits": unlimited})
-            self.app = create_app(settings, db_source=shared)
+            self.app = create_app(settings, db_source=shared, tokens=verifier())
             try:
                 with conn.transaction(force_rollback=True), TestClient(self.app) as client:
                     self.client = client
+                    # accounts linked to real Keycloak users are linked again to the test
+                    # tokens by e-mail (inside this rolled-back transaction)
+                    conn.execute("UPDATE app.web_user SET subject = NULL WHERE subject IS NOT NULL")
                     yield self
             finally:
                 self.conn = self.client = self.app = None
 
+    def _login(self, user_id: str) -> dict[str, str]:
+        if user_id not in self._tokens or self.app is None:
+            if self.app is not None:
+                from tests.api.tokens import bearer
+
+                self._tokens[user_id] = bearer(user_id)
+            else:  # real token (5 minutes): fetched again for every call of the stack
+                from common.config import load_env
+                from common.dev_users import by_id
+                from common.keycloak import password_token
+
+                token = password_token(
+                    by_id(user_id).username, load_env()["KEYCLOAK_TEST_PASSWORD"], self.base_url
+                )
+                return {"Authorization": f"Bearer {token}"}
+        return self._tokens[user_id]
+
     def _headers(self, auth: AuthContext) -> dict[str, str]:
         if auth.kind == "GUEST":
-            return {"X-Dev-Captcha": "passed"} if auth.captcha_verified else {}
-        return {"X-Dev-User": f"dev-customer-{auth.customer_id}"}
+            return {}
+        return self._login(f"dev-customer-{auth.customer_id}")
 
     def _check_clock(self, clock: date) -> None:
         if self.app is not None:
@@ -273,7 +300,7 @@ class HttpDriver(EngineDriver):
 
             self.app.state.clock = Clock(fixed=clock)
             return
-        today = self.client.get("/api/v1/admin/status", headers={"X-Dev-User": "dev-admin"})
+        today = self.client.get("/api/v1/admin/status", headers=self._login("dev-admin"))
         if today.status_code != 200 or today.json()["today"] != clock.isoformat():
             raise RuntimeError(
                 f"the API's date is not {clock} (set API_FIXED_TODAY={clock} for the container)"
@@ -287,13 +314,15 @@ class HttpDriver(EngineDriver):
         analyst = None
         request_id = body.get("request_id") if isinstance(body, dict) else None
         if status == 200 and request_id:
-            a = self.client.get(f"/api/v1/analyst/requests/{request_id}", headers=self.ANALYST)
+            a = self.client.get(
+                f"/api/v1/analyst/requests/{request_id}", headers=self._login("dev-analyst")
+            )
             if a.status_code == 200:
                 analyst = a.json()
         return Reply(status, customer, analyst)
 
     def open_guest_link(self, token: str) -> bool:
-        return self.client.get(f"/api/v1/guest/quotes/{token}").status_code == 200
+        return self.client.get(f"/api/v1/guest/requests/{token}").status_code == 200
 
 
 # --- comparing --------------------------------------------------------------------------------
@@ -713,7 +742,7 @@ def make_driver(kind: str, base_url: str | None = None, dbname: str = TEST_DB) -
     if kind == "http-inprocess":
         return HttpDriver(None, dbname)
     if kind == "http":
-        return HttpDriver(base_url or "http://127.0.0.1:8000", dbname)
+        return HttpDriver(base_url or "https://localhost:8443", dbname)
     raise SystemExit(f"unknown driver {kind}: engine, http-inprocess or http")
 
 

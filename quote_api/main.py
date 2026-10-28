@@ -25,6 +25,7 @@ from psycopg_pool import ConnectionPool
 
 from common.contracts.messages import QuoteRequestBody
 from quote_api import __version__, errors, logs, ratelimit
+from quote_api.auth import TokenVerifier
 from quote_api.cache import BuildAwareSnapshotCache
 from quote_api.clock import Clock
 from quote_api.config import Settings, get_settings
@@ -33,7 +34,16 @@ from quote_api.middleware import (
     RequestContextMiddleware,
     SecurityHeadersMiddleware,
 )
-from quote_api.routers import account, admin, analyst, guest, health, quotes, reference
+from quote_api.proxy import TrustedProxies
+from quote_api.routers import (
+    account,
+    admin,
+    analyst,
+    guest,
+    health,
+    quotes,
+    reference,
+)
 
 DbSource = Callable[[], contextlib.AbstractContextManager[psycopg.Connection]]
 
@@ -43,6 +53,7 @@ def create_app(
     *,
     clock: Clock | None = None,
     db_source: DbSource | None = None,
+    tokens: TokenVerifier | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     logs.setup()
@@ -77,7 +88,7 @@ def create_app(
     app = FastAPI(
         title="Quote API",
         version=__version__,
-        description="Freight quotes for German domestic road freight (phase 9).",
+        description="Freight quotes for German domestic road freight.",
         docs_url="/docs" if docs else None,
         redoc_url="/redoc" if docs else None,
         openapi_url="/openapi.json" if docs else None,
@@ -91,6 +102,15 @@ def create_app(
         settings.api.cache_max_entries, settings.api.build_check_seconds
     )
     app.state.limiter = ratelimit.configure(settings)
+    auth = settings.api.auth
+    app.state.tokens = tokens or TokenVerifier(
+        auth.issuer,
+        auth.audience,
+        jwks_url=auth.jwks_url,
+        leeway_seconds=auth.leeway_seconds,
+        jwks_cache_seconds=auth.jwks_cache_seconds,
+    )
+    app.state.proxies = TrustedProxies(settings.api.trusted_proxies)
 
     errors.install(app)
     # Added inner first: the last one added is the outermost.
@@ -99,8 +119,19 @@ def create_app(
         CORSMiddleware,
         allow_origins=settings.api.cors_origins,
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type", "X-Dev-User", "X-Dev-Captcha", "X-Request-ID"],
-        expose_headers=["X-Request-ID", "Idempotent-Replay", "Retry-After", "Location"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "Accept-Language",
+            "X-Request-ID",
+        ],
+        expose_headers=[
+            "X-Request-ID",
+            "Idempotent-Replay",
+            "Retry-After",
+            "Location",
+            "Content-Disposition",
+        ],
         allow_credentials=False,
         max_age=600,
     )

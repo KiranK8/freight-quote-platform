@@ -24,6 +24,19 @@
       ],
       "title": "Customer Name"
     },
+    "email": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Login e-mail (contract 1.4)",
+      "title": "Email"
+    },
     "name": {
       "anyOf": [
         {
@@ -45,9 +58,20 @@
       "type": "string"
     },
     "schema_version": {
-      "const": "1.3",
-      "default": "1.3",
+      "const": "1.5",
+      "default": "1.5",
       "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "default": "ACTIVE",
+      "description": "PENDING: an administrator still has to link the customer",
+      "enum": [
+        "ACTIVE",
+        "PENDING",
+        "BLOCKED"
+      ],
+      "title": "Status",
       "type": "string"
     },
     "user_id": {
@@ -61,7 +85,9 @@
     "name",
     "role",
     "customer_id",
-    "customer_name"
+    "customer_name",
+    "email",
+    "status"
   ],
   "title": "Me",
   "type": "object"

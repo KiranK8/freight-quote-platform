@@ -9,6 +9,7 @@ import psycopg
 import pytest
 
 from tests.api.conftest import (
+    ADMIN,
     ANALYST,
     CUSTOMER_2250,
     CUSTOMER_4711,
@@ -20,6 +21,14 @@ from tests.api.conftest import (
 
 pytestmark = [pytest.mark.api, pytest.mark.db]
 ACTIONS = ("accept", "decline", "approve", "reject", "reprice")
+
+
+def guest_quote_no(client, token: str) -> str:
+    return client.get(f"/api/v1/guest/requests/{token}").json()["options"][0]["quote_number"]
+
+
+DOWNLOADS = ["DOWNLOAD_PDF", "DOWNLOAD_XLSX"]  # once the price was shown (decision 120)
+ALL_ACTIONS = ["ACCEPT", "DECLINE", *DOWNLOADS]
 
 
 def act(client, quote: str, action: str):
@@ -122,7 +131,10 @@ def test_accept_withdraws_the_other_options_and_writes_outbox(client):
     detail = client.get(
         f"/api/v1/quotes/{options[2]['quote_number']}", headers=CUSTOMER_4711
     ).json()
-    assert detail["status"] == "WITHDRAWN" and detail["allowed_actions"] == []
+    assert detail["status"] == "WITHDRAWN" and detail["allowed_actions"] == [
+        "DOWNLOAD_PDF",
+        "DOWNLOAD_XLSX",
+    ]
     conn = client.app.state.db_source
     with conn() as c:
         mails = c.execute(
@@ -167,7 +179,7 @@ def test_case_4_pending_approved_then_accepted(admin_client):
     assert r.json()["valid_until"] == "2026-11-10"
     seen = client.get(f"/api/v1/quotes/{quote}", headers=CUSTOMER_2250).json()
     assert seen["status"] == "APPROVED" and seen["gross_eur"] == "523.21"
-    assert seen["allowed_actions"] == ["ACCEPT", "DECLINE"]
+    assert seen["allowed_actions"] == ALL_ACTIONS
     detail = client.get(f"/api/v1/analyst/quotes/{quote}", headers=ANALYST).json()
     assert detail["approved_by"] == "dev-analyst"
     ok = client.post(
@@ -205,7 +217,10 @@ def test_expired_quote_cannot_be_accepted_and_stays_expired(client):
     )
     assert r.status_code == 409 and r.json()["errors"][0]["code"] == "QUOTE_EXPIRED"
     detail = client.get(f"/api/v1/quotes/{quote}", headers=CUSTOMER_4711).json()
-    assert detail["status"] == "EXPIRED" and detail["allowed_actions"] == []
+    assert detail["status"] == "EXPIRED" and detail["allowed_actions"] == [
+        "DOWNLOAD_PDF",
+        "DOWNLOAD_XLSX",
+    ]
     events = [
         e["event"]
         for e in client.get(f"/api/v1/analyst/quotes/{quote}", headers=ANALYST).json()["events"]
@@ -240,16 +255,21 @@ def test_reprice_after_a_reference_data_change(admin_client):
     assert r.status_code == 200 and r.json()["version"] == 2
     seen = client.get(f"/api/v1/quotes/{quote['quote_number']}", headers=CUSTOMER_4711).json()
     assert seen["version"] == 2 and seen["gross_eur"] == "604.66"  # + 10.00 net + 19 % VAT
-    status = client.get("/api/v1/admin/status", headers={"X-Dev-User": "dev-admin"}).json()
+    status = client.get("/api/v1/admin/status", headers=ADMIN).json()
     assert status["cache"]["build_id"] == "test-reference-change"
 
 
 def test_guest_accepts_through_the_link(client):
     link = submit(client, body("REQ-0003"), GUEST)["options"][0]["guest_link"]
     token = link.rsplit("/", 1)[1]
-    r = client.post(f"/api/v1/guest/quotes/{token}/accept", json={"option": "STANDARD"})
+    quote = guest_quote_no(client, token)
+    r = client.post(
+        f"/api/v1/guest/requests/{token}/quotes/{quote}/accept", json={"option": "STANDARD"}
+    )
     assert r.status_code == 200 and r.json()["status"] == "ACCEPTED"
-    again = client.post(f"/api/v1/guest/quotes/{token}/decline", json={"reason": "OTHER"})
+    again = client.post(
+        f"/api/v1/guest/requests/{token}/quotes/{quote}/decline", json={"reason": "OTHER"}
+    )
     assert again.status_code == 409
 
 
@@ -276,10 +296,17 @@ def replay(client, data: dict, headers: dict) -> dict:
 def test_replay_after_expiry_shows_expired(client):
     data = body()
     first = submit(client, data, CUSTOMER_4711)["options"][0]
-    assert first["status"] == "SHOWN" and first["allowed_actions"] == ["ACCEPT", "DECLINE"]
+    assert first["status"] == "SHOWN" and first["allowed_actions"] == [
+        "ACCEPT",
+        "DECLINE",
+        *DOWNLOADS,
+    ]
     set_today(client, date(2026, 11, 11))  # valid until 2026-11-10
     again = replay(client, data, CUSTOMER_4711)["options"][0]
-    assert (again["status"], again["allowed_actions"]) == ("EXPIRED", [])
+    assert (again["status"], again["allowed_actions"]) == (
+        "EXPIRED",
+        DOWNLOADS,
+    )
     assert again["gross_eur"] == first["gross_eur"] and again["valid_until"] == "2026-11-10"
     assert status_of(client, first["quote_number"]) == "EXPIRED"  # stored, with its event
 
@@ -296,7 +323,7 @@ def test_replay_after_acceptance_shows_accepted_and_withdrawn(client):
     again = {o["service_level"]: o for o in replay(client, data, CUSTOMER_4711)["options"]}
     assert again["EXPRESS"]["status"] == "ACCEPTED"
     assert again["STANDARD"]["status"] == again["FIXED_DAY"]["status"] == "WITHDRAWN"
-    assert all(o["allowed_actions"] == [] for o in again.values())
+    assert all("ACCEPT" not in o["allowed_actions"] for o in again.values())
 
 
 def test_replay_after_approval_shows_the_price(client):
@@ -306,13 +333,13 @@ def test_replay_after_approval_shows_the_price(client):
     client.post(f"/api/v1/analyst/quotes/{first['quote_number']}/approve", headers=ANALYST)
     again = replay(client, data, CUSTOMER_2250)["options"][0]
     assert (again["status"], again["gross_eur"]) == ("APPROVED", "523.21")
-    assert again["allowed_actions"] == ["ACCEPT", "DECLINE"] and again["lines"]
+    assert again["allowed_actions"] == ALL_ACTIONS and again["lines"]
 
 
 def test_older_schema_versions_are_accepted_answers_are_current(client):
     data = body(schema_version="1.0")
     answer = client.post("/api/v1/quotes", json=data, headers=CUSTOMER_4711)
-    assert answer.status_code == 201 and answer.json()["schema_version"] == "1.3"
+    assert answer.status_code == 201 and answer.json()["schema_version"] == "1.5"
     newer = client.post("/api/v1/quotes", json=body(schema_version="1.1"), headers=CUSTOMER_4711)
     assert newer.status_code == 201
     unknown = client.post("/api/v1/quotes", json=body(schema_version="2.0"), headers=CUSTOMER_4711)
