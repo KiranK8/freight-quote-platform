@@ -309,10 +309,10 @@ def test_replay_after_approval_shows_the_price(client):
     assert again["allowed_actions"] == ["ACCEPT", "DECLINE"] and again["lines"]
 
 
-def test_schema_version_1_0_requests_are_accepted_answers_are_1_1(client):
+def test_older_schema_versions_are_accepted_answers_are_current(client):
     data = body(schema_version="1.0")
     answer = client.post("/api/v1/quotes", json=data, headers=CUSTOMER_4711)
-    assert answer.status_code == 201 and answer.json()["schema_version"] == "1.1"
+    assert answer.status_code == 201 and answer.json()["schema_version"] == "1.3"
     newer = client.post("/api/v1/quotes", json=body(schema_version="1.1"), headers=CUSTOMER_4711)
     assert newer.status_code == 201
     unknown = client.post("/api/v1/quotes", json=body(schema_version="2.0"), headers=CUSTOMER_4711)

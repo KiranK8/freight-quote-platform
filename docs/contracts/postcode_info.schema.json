@@ -10,6 +10,14 @@
       "title": "Location Accuracy",
       "type": "string"
     },
+    "places": {
+      "description": "1.2: all located places of the postcode, to choose from",
+      "items": {
+        "type": "string"
+      },
+      "title": "Places",
+      "type": "array"
+    },
     "plz": {
       "title": "Plz",
       "type": "string"
@@ -30,7 +38,8 @@
     "plz",
     "city",
     "state",
-    "location_accuracy"
+    "location_accuracy",
+    "places"
   ],
   "title": "PostcodeInfo",
   "type": "object"

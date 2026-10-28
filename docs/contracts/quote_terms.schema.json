@@ -1,0 +1,54 @@
+{
+  "$defs": {
+    "TermItem": {
+      "additionalProperties": false,
+      "properties": {
+        "no": {
+          "title": "No",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "no",
+        "text"
+      ],
+      "title": "TermItem",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "language": {
+      "enum": [
+        "de",
+        "en"
+      ],
+      "title": "Language",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.3",
+      "default": "1.3",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "terms": {
+      "items": {
+        "$ref": "#/$defs/TermItem"
+      },
+      "title": "Terms",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "language",
+    "terms"
+  ],
+  "title": "QuoteTerms",
+  "type": "object"
+}

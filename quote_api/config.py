@@ -49,11 +49,16 @@ class ApiOptions(BaseModel):
     docs_environments: list[Literal["dev", "test", "prod"]] = Field(default_factory=lambda: ["dev"])
     time_zone: str = "Europe/Berlin"
     fixed_today: dt.date | None = None
+    office_start: dt.time = dt.time(8, 0)
+    office_end: dt.time = dt.time(17, 0)
+    review_target_hours: float = Field(default=4, gt=0, le=200)
 
     @model_validator(mode="after")
     def _pool(self) -> ApiOptions:
         if self.pool_min_size > self.pool_max_size:
             raise ValueError("pool_min_size must not be larger than pool_max_size")
+        if self.office_start >= self.office_end:
+            raise ValueError("office_start must be before office_end")
         return self
 
 

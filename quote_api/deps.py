@@ -13,6 +13,7 @@ get_auth     who is asking -> AuthContext. Phase 9: development login, only in A
              replaces only this function (Keycloak token).
 require_*    role checks: 401 without login, 403 with the wrong role
 get_clock / get_cache   today's date and the snapshot cache from the app state
+get_lang     de or en from Accept-Language (price line texts, contract 1.3)
 """
 
 from __future__ import annotations
@@ -26,6 +27,8 @@ from fastapi import Depends, Header, Request
 from common.contracts.messages import AuthContext
 from quote_api.cache import BuildAwareSnapshotCache
 from quote_api.errors import ApiError
+from quote_api.services import line_text
+from quote_api.services.line_text import Language
 
 CAPTCHA_PASSED = "passed"
 
@@ -52,6 +55,14 @@ def get_clock_today(request: Request) -> date:
 
 def get_cache(request: Request) -> BuildAwareSnapshotCache:
     return request.app.state.cache
+
+
+def get_lang(
+    accept_language: str | None = Header(
+        default=None, description="Language of price line texts: de (default) or en"
+    ),
+) -> Language:
+    return line_text.language(accept_language)
 
 
 def get_auth(

@@ -127,6 +127,13 @@ updated documentation, including study notes in `docs/learning/`.
 - **Deliverables:** React + TypeScript app with request form, validation messages and
   quote display; prices come only from the API.
 - **Done when:** a request entered on the website shows the same price as the API.
+- **Status:** done. `web/` (Vite, React 19, TypeScript strict, Mantine 9, TanStack Query,
+  React Hook Form + Zod, i18next DE/EN): request form in 5 steps, quote page for customers
+  and guests, my quotes, analyst queue and quote page, legal pages; Docker service `web`
+  (Caddy) on 127.0.0.1:8080. API additions with contract 1.2 (company, terms, pickup
+  dates, me, original request, chargeable-weight text, queue waiting hours). 31 component
+  tests, 15 E2E tests with axe on every page (worked example 592,76 / 738,06 / 616,56 €);
+  first page 180 KB JavaScript gzip. Decisions 105-116, [website.md](website.md).
 
 ## Phase 11: Login, downloads, security
 - **Goal:** secure access and quote documents.

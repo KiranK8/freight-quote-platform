@@ -65,7 +65,7 @@ Details: [docs/architecture.md](docs/architecture.md)
 | 7 | Pricing engine (16 steps, decision rules, calculation trace, quote storage) | ✅ done |
 | 8 | 2027 data, API contract, acceptance test set | ✅ done |
 | 9 | Quote API (FastAPI, lifecycle, outbox, Docker, acceptance over HTTP) | ✅ done |
-| 10 | Website | planned |
+| 10 | Website (React + TypeScript: request form, quotes, guest links, analyst screens) | ✅ done |
 | 11 | Login, downloads, security | planned |
 | 12 | Automation, email, reporting | planned |
 
@@ -329,6 +329,22 @@ The API (`quote_api/`, FastAPI) prices requests, stores quotes and runs their li
 
 Logins: development header `X-Dev-User: dev-customer-4711` (only with `APP_ENV=dev`);
 Keycloak replaces it in phase 11.
+
+## Website
+`web/` (React + TypeScript, Vite, Mantine): customers request a quote in five steps, see
+and accept or decline their quotes; guests use a private link; analysts work the approval
+queue. The website only shows what the API returns - it never calculates a price. Plan,
+pages and screenshots: [docs/website.md](docs/website.md).
+
+| Task | Command |
+|---|---|
+| Open the website (Docker) | `docker compose up -d web` -> <http://127.0.0.1:8080> |
+| Development server | `cd web; npm ci; npm run dev` -> <http://127.0.0.1:5173> |
+| All website checks | `cd web; npm run check` |
+| End-to-end tests | see [docs/runbook.md](docs/runbook.md), "Website" |
+
+In development, choose who you are in the header (customer 4711, customer 2250, analyst,
+admin, guest); the real login comes in phase 11.
 
 ## Data sources and attribution
 Postcode data © GeoNames (https://www.geonames.org), licensed under CC BY 4.0

@@ -22,14 +22,22 @@ from common.contracts.messages import (
     ErrorResponse,
     QuoteDetail,
     QuoteList,
+    QuoteRequestBody,
     QuoteResponse,
     QuoteStatus,
 )
 from quote_api import ratelimit
 from quote_api.cache import BuildAwareSnapshotCache
-from quote_api.deps import get_auth, get_cache, get_clock_today, get_db, require_customer
+from quote_api.deps import (
+    get_auth,
+    get_cache,
+    get_clock_today,
+    get_db,
+    get_lang,
+    require_customer,
+)
 from quote_api.errors import ApiError
-from quote_api.services import lifecycle, submission, views
+from quote_api.services import lifecycle, line_text, submission, views
 
 router = APIRouter(prefix="/api/v1", tags=["quotes"])
 QuoteNo = Path(pattern=QUOTE_NO, description="Quote number, e.g. Q-2026-000123")
@@ -72,8 +80,12 @@ def create_quote(
     conn: psycopg.Connection = Depends(get_db, scope="function"),
     today=Depends(get_clock_today),
     cache: BuildAwareSnapshotCache = Depends(get_cache),
+    lang: line_text.Language = Depends(get_lang),
 ) -> JSONResponse:
     answer = submission.submit(conn, body, auth, today, cache)
+    for option in answer.body.get("options") or []:
+        if option.get("lines"):
+            option["lines"] = line_text.localize_lines(conn, option["lines"], lang)
     headers = {}
     if answer.replay:
         headers["Idempotent-Replay"] = "true"
@@ -116,8 +128,9 @@ def get_quote(
     auth: AuthContext = Depends(require_customer),
     conn: psycopg.Connection = Depends(get_db, scope="function"),
     today=Depends(get_clock_today),
+    lang: line_text.Language = Depends(get_lang),
 ) -> QuoteDetail:
-    return views.detail(conn, own_quote(conn, quote_no, auth, today), today)
+    return views.detail(conn, own_quote(conn, quote_no, auth, today), today, lang)
 
 
 @router.post(
@@ -156,3 +169,30 @@ def decline_quote(
 ) -> ActionResult:
     row = own_quote(conn, quote_no, auth, today)
     return lifecycle.decline(conn, row, body.reason, body.text, auth, today)
+
+
+@router.get(
+    "/quotes/{quote_no}/request",
+    # The schema of the request body itself (not an answer variant of it, see main.openapi)
+    responses={
+        200: {
+            "description": "The stored request as a request body",
+            "content": {
+                "application/json": {"schema": {"$ref": "#/components/schemas/QuoteRequestBody"}}
+            },
+        },
+        **ERRORS,
+    },
+    summary="The request behind a quote, to pre-fill 'change request' (new request_id needed)",
+)
+@ratelimit.account
+def get_quote_request(
+    request: Request,
+    quote_no: str = QuoteNo,
+    auth: AuthContext = Depends(require_customer),
+    conn: psycopg.Connection = Depends(get_db, scope="function"),
+    today=Depends(get_clock_today),
+) -> JSONResponse:
+    row = own_quote(conn, quote_no, auth, today)
+    body = QuoteRequestBody.model_validate(views.request_body(conn, row))
+    return JSONResponse(body.model_dump(mode="json", exclude_none=True))

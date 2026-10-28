@@ -314,6 +314,12 @@
         "service_level",
         "status",
         "valid_until",
+        "lines",
+        "net_eur",
+        "vat_eur",
+        "gross_eur",
+        "guest_link",
+        "allowed_actions",
         "service_type",
         "vehicle",
         "price_source",
@@ -369,6 +375,7 @@
           "type": "string"
         },
         "description": {
+          "description": "Text of the line in the language of the Accept-Language header (de or en, default de; contract 1.3)",
           "title": "Description",
           "type": "string"
         },
@@ -473,8 +480,8 @@
       "type": "string"
     },
     "schema_version": {
-      "const": "1.1",
-      "default": "1.1",
+      "const": "1.3",
+      "default": "1.3",
       "title": "Schema Version",
       "type": "string"
     },
@@ -501,10 +508,16 @@
     }
   },
   "required": [
+    "schema_version",
     "request_id",
     "request_status",
     "customer_id",
-    "price_date"
+    "price_date",
+    "options",
+    "unpriced_reasons",
+    "defaults_applied",
+    "warnings",
+    "trace_summary"
   ],
   "title": "AnalystQuoteView",
   "type": "object"

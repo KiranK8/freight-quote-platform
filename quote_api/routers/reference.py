@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
-import psycopg
-from fastapi import APIRouter, Depends, Path, Request
+from typing import Literal
 
-from common.contracts.messages import FormOptions, PostcodeInfo
+import psycopg
+from fastapi import APIRouter, Depends, Path, Query, Request
+
+from common.contracts.messages import (
+    CompanyProfile,
+    FormOptions,
+    PickupDates,
+    PostcodeInfo,
+    QuoteTerms,
+)
 from quote_api import ratelimit
 from quote_api.cache import BuildAwareSnapshotCache
 from quote_api.deps import get_cache, get_clock_today, get_db
@@ -42,3 +50,47 @@ def get_form_options(
     cache: BuildAwareSnapshotCache = Depends(get_cache),
 ) -> FormOptions:
     return reference.form_options(conn, today, cache)
+
+
+@router.get(
+    "/reference/company",
+    response_model=CompanyProfile,
+    responses=ERRORS,
+    summary="Public company profile (name, address, register) for header and legal pages",
+)
+def get_company(
+    request: Request,
+    conn: psycopg.Connection = Depends(get_db, scope="function"),
+    today=Depends(get_clock_today),
+) -> CompanyProfile:
+    return reference.company(conn, today)
+
+
+@router.get(
+    "/reference/terms",
+    response_model=QuoteTerms,
+    summary="Quote terms in German or English",
+)
+def get_terms(
+    request: Request,
+    lang: Literal["de", "en"] = Query(default="de", description="Language of the terms"),
+    conn: psycopg.Connection = Depends(get_db, scope="function"),
+) -> QuoteTerms:
+    return reference.terms(conn, lang)
+
+
+@router.get(
+    "/reference/pickup-dates",
+    response_model=PickupDates,
+    responses=ERRORS,
+    summary="Days a pickup may be requested on (holidays of the pickup's state)",
+)
+@ratelimit.postcode
+def get_pickup_dates(
+    request: Request,
+    plz: str | None = Query(default=None, max_length=10, description="Pickup postcode"),
+    conn: psycopg.Connection = Depends(get_db, scope="function"),
+    today=Depends(get_clock_today),
+    cache: BuildAwareSnapshotCache = Depends(get_cache),
+) -> PickupDates:
+    return reference.pickup_dates(conn, today, cache, plz)

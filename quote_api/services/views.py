@@ -21,6 +21,9 @@ from common.contracts.messages import (
     AnalystHistory,
     AnalystQueueItem,
     AnalystQuoteDetail,
+    ChargeableWeight,
+    DefaultApplied,
+    GoodsSummary,
     Line,
     OptionRef,
     QuoteDetail,
@@ -28,6 +31,8 @@ from common.contracts.messages import (
     QuoteSummary,
     Text,
 )
+from quote_api.services import line_text
+from quote_api.services.line_text import Language
 
 COLUMNS = """
     q.quote_id, q.version, q.status, q.service_level, q.service_type, q.price_date,
@@ -37,7 +42,7 @@ COLUMNS = """
     q.hist_n, q.hist_p10, q.hist_median, q.hist_p90, q.hist_check, q.decision_reasons,
     q.approved_by, q.approved_at, q.public_token, q.calc_trace, q.created_at,
     r.request_id, r.customer_reference, r.pickup_plz, r.pickup_city, r.pickup_date,
-    r.delivery_plz, r.delivery_city, r.user_id
+    r.delivery_plz, r.delivery_city, r.user_id, r.response
 """
 FROM = "FROM quote.quote AS q JOIN quote.rfq AS r USING (rfq_id)"
 ACCEPTABLE = ("SHOWN", "APPROVED")
@@ -76,14 +81,15 @@ def by_token(conn: psycopg.Connection, token: str) -> dict | None:
     return found
 
 
-def lines(conn: psycopg.Connection, quote_id: str, version: int) -> list[Line]:
+def lines(conn: psycopg.Connection, quote_id: str, version: int, lang: Language) -> list[Line]:
+    """The price lines, texts in the caller's language (line_text.py)."""
     rows = _rows(
         conn,
         "SELECT charge_code, description, basis, rate, quantity, unit, amount_eur AS amount, "
         "vat_rate FROM quote.quote_line WHERE quote_id = %s AND version = %s ORDER BY line_no",
         (quote_id, version),
     )
-    return [Line(**r) for r in rows]
+    return [Line(**r) for r in line_text.localize_lines(conn, rows, lang)]
 
 
 def siblings(conn: psycopg.Connection, row: dict) -> list[OptionRef]:
@@ -145,7 +151,7 @@ def _messages(conn: psycopg.Connection, row: dict) -> list[Text]:
     return []
 
 
-def detail_fields(conn: psycopg.Connection, row: dict, today: date) -> dict:
+def detail_fields(conn: psycopg.Connection, row: dict, today: date, lang: Language) -> dict:
     shown = row["shown_at"] is not None
     acceptable = row["status"] in ACCEPTABLE and row["valid_until"] >= today
     return {
@@ -164,18 +170,145 @@ def detail_fields(conn: psycopg.Connection, row: dict, today: date) -> dict:
         "delivery_plz": row["delivery_plz"],
         "delivery_city": row["delivery_city"],
         "chargeable_weight_kg": row["chargeable_weight_kg"],
-        "lines": lines(conn, row["quote_id"], row["version"]) if shown else [],
+        "lines": lines(conn, row["quote_id"], row["version"], lang) if shown else [],
         "net_eur": row["net_amount_eur"] if shown else None,
         "vat_eur": row["vat_eur"] if shown else None,
         "gross_eur": row["gross_amount_eur"] if shown else None,
         "allowed_actions": ["ACCEPT", "DECLINE"] if acceptable else [],
         "other_options": siblings(conn, row),
         "messages": _messages(conn, row),
+        "goods": goods(conn, row["rfq_id"]),
+        "chargeable_weight": chargeable_weight(row),
+        "defaults_applied": [
+            DefaultApplied(**d) for d in (row["response"] or {}).get("defaults_applied", [])
+        ],
+        "warnings": [Text(**w) for w in (row["response"] or {}).get("warnings", [])],
     }
 
 
-def detail(conn: psycopg.Connection, row: dict, today: date) -> QuoteDetail:
-    return QuoteDetail(**detail_fields(conn, row, today))
+def goods(conn: psycopg.Connection, rfq_id: int) -> list[GoodsSummary]:
+    rows = _rows(
+        conn,
+        "SELECT quantity, packaging_code AS packaging, description, length_cm, width_cm, "
+        "height_cm, total_weight_kg, stackable FROM quote.rfq_line WHERE rfq_id = %s "
+        "ORDER BY line_no",
+        (rfq_id,),
+    )
+    return [GoodsSummary(**r) for r in rows]
+
+
+def _de(value: Decimal, places: int) -> str:
+    """German number format with thousands dots: 2400 -> 2.400, 5.76 -> 5,76."""
+    text = f"{value:,.{places}f}"
+    return text.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _en(value: Decimal, places: int) -> str:
+    return f"{value:,.{places}f}"
+
+
+def chargeable_weight(row: dict) -> ChargeableWeight | None:
+    """The engine's step 3 figures from the calculation trace, with a sentence in German
+    and English (the website shows it as it is; it calculates nothing)."""
+    steps = (row.get("calc_trace") or {}).get("steps") or []
+    m = next((s for s in steps if s.get("step") == 3), None)
+    if m is None:
+        return None
+    actual, volume_kg = Decimal(str(m["actual_kg"])), Decimal(str(m["volume_kg"]))
+    ldm_kg, chargeable = Decimal(str(m["ldm_kg"])), Decimal(str(m["chargeable_kg"]))
+    volume, ldm = Decimal(str(m["volume_m3"])), Decimal(str(m["ldm"]))
+    basis = max((("ACTUAL", actual), ("VOLUME", volume_kg), ("LDM", ldm_kg)), key=lambda x: x[1])[0]
+    de = (
+        f"Frachtpflichtiges Gewicht {_de(chargeable, 0)} kg: das höchste aus Ist-Gewicht "
+        f"{_de(actual, 0)} kg, Volumengewicht {_de(volume_kg, 0)} kg ({_de(volume, 2)} m³) "
+        f"und Lademetergewicht {_de(ldm_kg, 0)} kg ({_de(ldm, 2)} ldm)."
+    )
+    en = (
+        f"Chargeable weight {_en(chargeable, 0)} kg: the highest of actual weight "
+        f"{_en(actual, 0)} kg, volume weight {_en(volume_kg, 0)} kg ({_en(volume, 2)} m³) "
+        f"and loading-metre weight {_en(ldm_kg, 0)} kg ({_en(ldm, 2)} ldm)."
+    )
+    return ChargeableWeight(
+        actual_kg=actual,
+        volume_m3=volume,
+        volume_weight_kg=volume_kg.quantize(Decimal("1")),
+        ldm=ldm,
+        ldm_weight_kg=ldm_kg.quantize(Decimal("1")),
+        chargeable_kg=chargeable,
+        basis=basis,
+        explanation=Text(code="CHARGEABLE_WEIGHT", message_de=de, message_en=en),
+    )
+
+
+def request_body(conn: psycopg.Connection, row: dict) -> dict:
+    """The stored request as a request body (contract 1.3) to pre-fill "change request".
+    Sizes are the stored ones (after packaging defaults); a fixed time is kept in notes."""
+    r = _rows(conn, "SELECT * FROM quote.rfq WHERE rfq_id = %s", (row["rfq_id"],))[0]
+    lines = _rows(
+        conn, "SELECT * FROM quote.rfq_line WHERE rfq_id = %s ORDER BY line_no", (row["rfq_id"],)
+    )
+
+    def address(prefix: str) -> dict:
+        out = {
+            "plz": r[f"{prefix}_plz"],
+            "city": r[f"{prefix}_city"],
+            "company": r[f"{prefix}_company"],
+            "street": r[f"{prefix}_street"],
+            "country": r[f"{prefix}_country"],
+        }
+        return {k: v for k, v in out.items() if v is not None}
+
+    pickup = {**address("pickup"), "date": r["pickup_date"].isoformat()}
+    if r["pickup_window"]:
+        pickup["time_window"] = r["pickup_window"]
+    delivery = address("delivery")
+    if r["delivery_date"]:
+        delivery["date"] = r["delivery_date"].isoformat()
+    body = {
+        "schema_version": "1.3",
+        "request_id": r["request_id"],
+        "customer_reference": r["customer_reference"],
+        "pickup": pickup,
+        "delivery": delivery,
+        "service_levels": list(r["requested_service_levels"] or ["STANDARD"]),
+        "extras": {
+            "tail_lift_pickup": r["tail_lift_pickup"],
+            "tail_lift_delivery": r["tail_lift_delivery"],
+            "avis": r["avis"],
+            "pallet_exchange": r["pallet_exchange"],
+        },
+        "dedicated_truck": r["dedicated_truck"],
+        "temperature_controlled": r["temperature_controlled"],
+        "insurance_requested": r["insurance_requested"],
+        "notes": r["notes"],
+        "terms_accepted": False,
+        "lines": [
+            {
+                k: v
+                for k, v in {
+                    "quantity": line["quantity"],
+                    "packaging": line["packaging_code"],
+                    "description": line["description"],
+                    "length_cm": line["length_cm"],
+                    "width_cm": line["width_cm"],
+                    "height_cm": line["height_cm"],
+                    "total_weight_kg": line["total_weight_kg"],
+                    "stackable": line["stackable"],
+                }.items()
+                if v is not None
+            }
+            for line in lines
+        ],
+    }
+    if r["goods_value_eur"] is not None:
+        body["goods_value_eur"] = r["goods_value_eur"]
+    if r["adr"]:
+        body["adr"] = {"un_numbers": list(r["adr_un_numbers"] or [])}
+    return body
+
+
+def detail(conn: psycopg.Connection, row: dict, today: date, lang: Language) -> QuoteDetail:
+    return QuoteDetail(**detail_fields(conn, row, today, lang))
 
 
 def summary(row: dict) -> QuoteSummary:
@@ -212,7 +345,10 @@ def customer_quotes(
     return [summary(r) for r in rows], total
 
 
-def queue(conn: psycopg.Connection, limit: int, offset: int) -> tuple[list[AnalystQueueItem], int]:
+def queue(
+    conn: psycopg.Connection, limit: int, offset: int, waited=None
+) -> tuple[list[AnalystQueueItem], int]:
+    """Oldest first; waited(created_at) gives the working hours waited (worktime.py)."""
     latest_cte = (
         f"WITH latest AS (SELECT DISTINCT ON (q.quote_id) {COLUMNS} {FROM} "
         "ORDER BY q.quote_id, q.version DESC) "
@@ -222,13 +358,15 @@ def queue(conn: psycopg.Connection, limit: int, offset: int) -> tuple[list[Analy
     rows = _rows(
         conn,
         f"{latest_cte} SELECT * FROM latest {where} "
-        "ORDER BY issue_date, quote_id LIMIT %(l)s OFFSET %(o)s",
+        "ORDER BY created_at, quote_id LIMIT %(l)s OFFSET %(o)s",
         {"l": limit, "o": offset},
     )
     items = [
         AnalystQueueItem(
             quote_number=r["quote_id"],
             version=r["version"],
+            created_at=r["created_at"],
+            waiting_working_hours=waited(r["created_at"]) if waited else None,
             customer_id=r["customer_id"],
             service_level=r["service_level"],
             service_type=r["service_type"],
@@ -244,10 +382,12 @@ def queue(conn: psycopg.Connection, limit: int, offset: int) -> tuple[list[Analy
     return items, total
 
 
-def analyst_detail(conn: psycopg.Connection, row: dict, today: date) -> AnalystQuoteDetail:
-    base = detail_fields(conn, row, today)
+def analyst_detail(
+    conn: psycopg.Connection, row: dict, today: date, lang: Language
+) -> AnalystQuoteDetail:
+    base = detail_fields(conn, row, today, lang)
     base.update(
-        lines=lines(conn, row["quote_id"], row["version"]),
+        lines=lines(conn, row["quote_id"], row["version"], lang),
         net_eur=row["net_amount_eur"],
         vat_eur=row["vat_eur"],
         gross_eur=row["gross_amount_eur"],

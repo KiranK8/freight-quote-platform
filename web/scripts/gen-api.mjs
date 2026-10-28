@@ -1,0 +1,46 @@
+// Generates src/api/schema.ts (TypeScript types of every API request and answer) from the
+// running quote API's OpenAPI description, so the website and the API cannot drift apart.
+//
+//   npm run gen:api     write src/api/schema.ts
+//   npm run check:api   fail (exit 1) when src/api/schema.ts differs from the running API
+//
+// The API must run with APP_ENV=dev (only then it serves /openapi.json):
+//   API_URL defaults to http://127.0.0.1:8000
+import { readFile, writeFile } from 'node:fs/promises';
+import openapiTS, { astToString } from 'openapi-typescript';
+
+const API = process.env.API_URL ?? 'http://127.0.0.1:8000';
+const TARGET = new URL('../src/api/schema.ts', import.meta.url);
+const HEADER =
+    '// Types of the quote API, generated from its OpenAPI description by `npm run gen:api`.\n' +
+    '// Do not edit by hand; run the script again after an API change.\n\n';
+
+async function generate() {
+    const response = await fetch(`${API}/openapi.json`);
+    if (!response.ok) throw new Error(`${API}/openapi.json answered ${response.status}`);
+    const spec = await response.json();
+    // A field with a default may be left out by the sender: optional in TypeScript.
+    // (Answers mark every field as required in their schema, contract 1.2.)
+    const ast = await openapiTS(spec, { defaultNonNullable: false });
+    return HEADER + astToString(ast);
+}
+
+const check = process.argv.includes('--check');
+try {
+    const text = await generate();
+    if (check) {
+        const current = await readFile(TARGET, 'utf8').catch(() => '');
+        if (current !== text) {
+            console.error('src/api/schema.ts differs from the running API: run "npm run gen:api".');
+            process.exit(1);
+        }
+        console.log('API types are up to date.');
+    } else {
+        await writeFile(TARGET, text, 'utf8');
+        console.log('written src/api/schema.ts');
+    }
+} catch (error) {
+    console.error(`Cannot read the API description: ${error.message}`);
+    console.error('Start the API first (docs/runbook.md, "Quote API").');
+    process.exit(2);
+}

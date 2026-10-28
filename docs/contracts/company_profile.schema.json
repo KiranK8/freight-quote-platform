@@ -1,0 +1,154 @@
+{
+  "additionalProperties": false,
+  "description": "The public company data (letterhead, Impressum); never bank details.",
+  "properties": {
+    "city": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "City"
+    },
+    "country": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Country"
+    },
+    "email": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Email"
+    },
+    "managing_director": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Managing Director"
+    },
+    "name": {
+      "title": "Name",
+      "type": "string"
+    },
+    "phone": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Phone"
+    },
+    "plz": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Plz"
+    },
+    "register_court": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Register Court"
+    },
+    "register_no": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Register No"
+    },
+    "schema_version": {
+      "const": "1.3",
+      "default": "1.3",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "street": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Street"
+    },
+    "vat_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Vat Id"
+    },
+    "website": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Website"
+    }
+  },
+  "required": [
+    "schema_version",
+    "name",
+    "street",
+    "plz",
+    "city",
+    "country",
+    "phone",
+    "email",
+    "website",
+    "vat_id",
+    "register_court",
+    "register_no",
+    "managing_director"
+  ],
+  "title": "CompanyProfile",
+  "type": "object"
+}

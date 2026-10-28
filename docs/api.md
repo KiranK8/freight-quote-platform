@@ -52,9 +52,14 @@ only through the private link (token, compared in constant time).
 | `GET /ready` | anyone | 200 / 503 | database and reference data reachable |
 | `GET /api/v1/postcodes/{plz}` | anyone | 200 | town and state of a postcode (60/minute per IP) |
 | `GET /api/v1/reference/form-options` | anyone | 200 | service levels, packaging, extras, decline reasons, earliest and latest pickup date |
+| `GET /api/v1/reference/pickup-dates?plz=` | anyone (60 per minute per IP) | 200, 404, 422 | every allowed pickup day (working days of the postcode's state, lead days, 90-day window); 1.2 |
+| `GET /api/v1/reference/company` | anyone | 200 | public company profile (name, address, register, VAT id; never bank details); 1.2 |
+| `GET /api/v1/reference/terms?lang=de\|en` | anyone | 200, 422 | quote terms in German or English; 1.2 |
+| `GET /api/v1/me` | logged-in user | 200, 401, 403 | who is logged in (name, role, customer number and name); 1.2 |
 | `POST /api/v1/quotes` | customer, guest | 201 new, 200 replay | submit a freight request, get the priced options |
 | `GET /api/v1/quotes?status=&limit=&offset=` | customer | 200 | own quotes, newest first, paginated |
 | `GET /api/v1/quotes/{quote_no}` | customer (owner) | 200 | one quote (latest version) |
+| `GET /api/v1/quotes/{quote_no}/request` | customer (owner) | 200, 404 | the stored request as a request body, to pre-fill "change request" (send it with a new `request_id` and `replaces_quote_no`); 1.2 |
 | `POST /api/v1/quotes/{quote_no}/accept` | customer (owner) | 200 | accept an option; the others are withdrawn |
 | `POST /api/v1/quotes/{quote_no}/decline` | customer (owner) | 200 | decline with a reason |
 | `GET /api/v1/guest/quotes/{token}` | guest link | 200 | the guest's quote |
@@ -133,6 +138,11 @@ price was shown), `allowed_actions` (`ACCEPT`, `DECLINE` while SHOWN or APPROVED
 valid), `other_options` (the other service levels of the request) and `messages` (e.g.
 `QUOTE_EXPIRED_INFO`, or `QUOTE_REJECTED_INFO` plus the analyst's message
 `MESSAGE_FROM_PRICING`). 404 if the quote does not exist or belongs to another customer.
+
+**Language of price lines (contract 1.3):** `Accept-Language: en` gives English line texts
+("Base freight (zone 7, 2000-2500 kg)"), anything else German ("Grundfracht (Zone 7,
+2000-2500 kg)"); the same for `POST /api/v1/quotes`, guest and analyst quote pages
+(decision 117). Amounts never change with the language.
 
 ### Accept and decline
 

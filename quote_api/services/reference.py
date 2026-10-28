@@ -12,8 +12,17 @@ from datetime import date, timedelta
 import psycopg
 
 from common.contracts.errors import DECLINE_REASONS
-from common.contracts.messages import CodeName, FormOptions, PackagingOption, PostcodeInfo
-from common.contracts.validation import add_working_days
+from common.contracts.messages import (
+    CodeName,
+    CompanyProfile,
+    FormOptions,
+    PackagingOption,
+    PickupDates,
+    PostcodeInfo,
+    QuoteTerms,
+    TermItem,
+)
+from common.contracts.validation import add_working_days, is_working_day
 from pricing_engine import geo
 from quote_api.cache import BuildAwareSnapshotCache
 from quote_api.errors import ApiError
@@ -29,8 +38,17 @@ def postcode(conn: psycopg.Connection, plz: str) -> PostcodeInfo:
         raise ApiError(422, "POSTCODE_INVALID", "path.plz") from None
     except geo.UnknownPostcode:
         raise ApiError(404, "POSTCODE_UNKNOWN", "path.plz") from None
+    row = conn.execute(
+        "SELECT all_places FROM ref.postal_code WHERE plz = %s", (info.plz,)
+    ).fetchone()
+    others = sorted(set(row[0] or []) - {info.city}) if row and info.accuracy == "EXACT" else []
+    places = [info.city, *others]  # the main town first
     return PostcodeInfo(
-        plz=info.plz, city=info.city, state=info.state, location_accuracy=info.accuracy
+        plz=info.plz,
+        city=info.city,
+        state=info.state,
+        location_accuracy=info.accuracy,
+        places=places,
     )
 
 
@@ -77,4 +95,51 @@ def form_options(
         decline_reasons=[
             CodeName(code=c, name_de=d, name_en=e) for c, (d, e) in DECLINE_REASONS.items()
         ],
+    )
+
+
+def company(conn: psycopg.Connection, today: date) -> CompanyProfile:
+    """The public company profile valid today (no bank details)."""
+    row = conn.execute(
+        "SELECT name, street, plz, city, country, phone, email, website, vat_id, "
+        "register_court, register_no, managing_director FROM ref.company_profile "
+        "WHERE valid_from <= %s ORDER BY valid_from DESC LIMIT 1",
+        (today,),
+    ).fetchone()
+    if row is None:
+        raise ApiError(404, "NOT_FOUND")
+    keys = ("name", "street", "plz", "city", "country", "phone", "email", "website", "vat_id",
+            "register_court", "register_no", "managing_director")  # fmt: skip
+    return CompanyProfile(
+        **{k: (str(v).strip() if v is not None else None) for k, v in zip(keys, row, strict=True)}
+    )
+
+
+def terms(conn: psycopg.Connection, language: str) -> QuoteTerms:
+    rows = conn.execute(
+        "SELECT term_no, text FROM ref.quote_terms WHERE language = %s ORDER BY term_no",
+        (language,),
+    ).fetchall()
+    return QuoteTerms(language=language, terms=[TermItem(no=n, text=t) for n, t in rows])
+
+
+def pickup_dates(
+    conn: psycopg.Connection, today: date, cache: BuildAwareSnapshotCache, plz: str | None
+) -> PickupDates:
+    """Every day a pickup may be requested on: from the earliest pickup day (lead working
+    days) to today + PICKUP_MAX_DAYS_AHEAD, working days of the pickup's federal state
+    (national holidays when no postcode is given). The same rules as validate_body."""
+    state = None
+    if plz:
+        state = postcode(conn, plz).state
+    snap = cache.get(conn, today, today)
+    earliest = add_working_days(today, int(snap.rule("PICKUP_LEAD_WORKING_DAYS")), state)
+    latest = today + timedelta(days=int(snap.rule("PICKUP_MAX_DAYS_AHEAD")))
+    days, day = [], earliest
+    while day <= latest:
+        if is_working_day(day, state):
+            days.append(day)
+        day += timedelta(days=1)
+    return PickupDates(
+        today=today, plz=plz, state=state, earliest=earliest, latest=latest, dates=days
     )

@@ -36,6 +36,19 @@ What is protected today, how, and what phase 11 adds. Decisions 94, 98 and 100 i
 | Container | runs as an unprivileged user, port bound to 127.0.0.1, health check | `Dockerfile`, `docker-compose.yml` |
 | E-mails | the outbox stores recipient references (user id, request id, SALES), never addresses | V021 |
 
+## Website (phase 10)
+
+| Topic | Measure |
+|---|---|
+| Prices | the browser never calculates; amounts are shown as the API returns them (decision 106) |
+| Login | `src/auth` only; development switcher only in builds with `VITE_APP_ENV=dev`; switching the user clears all cached data and the form draft |
+| Stored in the browser | only localStorage: language, development user, form draft without contact data; no cookies, no tracking, no analytics |
+| Headers (Caddy) | `Content-Security-Policy: default-src 'self'; script-src 'self'` (no inline scripts; styles need `'unsafe-inline'` for Mantine), `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy` (no camera, microphone, location, payment), `X-Content-Type-Options: nosniff`, no `Server` header |
+| Same origin | the site calls only `/api` on its own address (Caddy forwards); CORS stays limited to the Vite dev server |
+| Guest links | the token is only in the path of the guest page and in the API call; the site sends no referrer |
+| Errors | shown with the API's text and the X-Request-ID; never stack traces |
+| Container | multi-stage build: the image holds Caddy and the built files only (no Node, no source, no node_modules) |
+
 ## Not yet - phase 11
 
 - Real login with Keycloak (tokens instead of `X-Dev-User`); real captcha for guests.

@@ -1,0 +1,9 @@
+# Only what the build needs goes into the image build context.
+node_modules
+dist
+coverage
+test-results
+playwright-report
+blob-report
+e2e
+*.md

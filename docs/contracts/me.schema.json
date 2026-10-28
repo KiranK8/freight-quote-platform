@@ -1,0 +1,68 @@
+{
+  "additionalProperties": false,
+  "description": "Who is logged in (shown in the header and step 1 of the form).",
+  "properties": {
+    "customer_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Customer Id"
+    },
+    "customer_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Customer Name"
+    },
+    "name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Name"
+    },
+    "role": {
+      "enum": [
+        "CUSTOMER",
+        "ANALYST",
+        "ADMIN"
+      ],
+      "title": "Role",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.3",
+      "default": "1.3",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "user_id": {
+      "title": "User Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "user_id",
+    "name",
+    "role",
+    "customer_id",
+    "customer_name"
+  ],
+  "title": "Me",
+  "type": "object"
+}

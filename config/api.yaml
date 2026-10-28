@@ -37,5 +37,12 @@ docs_environments: [dev]
 
 time_zone: Europe/Berlin
 
+# Analyst queue (website, phase 10): waiting time is counted in working hours - Monday to
+# Friday between these times, without national holidays; items waiting longer than
+# review_target_hours are highlighted. ASSUMPTION, to be confirmed by pricing.
+office_start: "08:00"
+office_end: "17:00"
+review_target_hours: 4
+
 # Fixed "today" for tests and demonstrations (YYYY-MM-DD); empty = real date. Refused in prod.
 fixed_today:

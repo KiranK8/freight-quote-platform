@@ -94,7 +94,10 @@ def test_every_case_has_a_body_and_expected_rows():
 def test_baseline_values_are_approved():
     """Warns (does not fail) while BASELINE values wait for the owner's approval."""
     text = (ROOT / "docs" / "acceptance" / "baseline_review.md").read_text(encoding="utf-8")
-    open_items = re.findall(r"^\| (REQ-\d{4}) .*\|\s*\|\s*$", text, flags=re.M)
+    # rows whose "approved by" or "approved at" cell (the last two) is empty
+    open_items = re.findall(
+        r"^\| (REQ-\d{4}) .*?(?:\|\s*\|[^|\n]*\||\|[^|\n]*\|\s*\|)\s*$", text, flags=re.M
+    )
     baseline = {c["id"] for c in SPEC["cases"] if c["source"] == "BASELINE"}
     listed = set(re.findall(r"^\| (REQ-\d{4}) ", text, flags=re.M))
     assert baseline <= listed, f"BASELINE cases missing in baseline_review.md: {baseline - listed}"

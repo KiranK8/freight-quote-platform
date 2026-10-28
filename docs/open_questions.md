@@ -120,7 +120,7 @@ consistent; each needs confirmation before phase 7 relies on it.
 | Withdrawing a whole price period (decision 92) | a period missing from a newer file stays from the older version | Is a database correction enough, or should a file be able to say "period withdrawn"? | Pricing, operations |
 | `PICKUP_LEAD_WORKING_DAYS`, `PICKUP_MAX_DAYS_AHEAD` | 1 working day, 90 days | Earliest and latest pickup accepted online? | Operations, management |
 | Default height of a pallet without height | the packaging's maximum height (220 cm for EUP) | Conservative default (higher volume weight) or ask the customer? | Pricing |
-| BASELINE values of the acceptance set | 12 values in 6 cases (`docs/acceptance/baseline_review.md`) | Please review and approve | Owner |
+| BASELINE values of the acceptance set | 12 values in 6 cases (`docs/acceptance/baseline_review.md`) | Approved by the owner on 2026-10-28 (closed) | Owner |
 | Delivery date / deadline | stored with the request, not used for the price | Should a deadline shorter than the transit days change the service level? | Operations |
 
 ## Quote API (phase 9)
@@ -136,6 +136,19 @@ consistent; each needs confirmation before phase 7 relies on it.
 | Rate limit values | guests 10/hour per IP, customers 120/hour per user, postcodes 60/minute per IP | Enough for real customers (e.g. a dispatcher entering 50 requests in an hour)? Office networks share one IP for guests | Sales, IT |
 | Expiry job | quotes become EXPIRED on read or before an action; nothing runs at night | Nightly expiry and reminder e-mails in phase 12? | Operations |
 | Repeated identical requests days later | a replay returns the stored answer, even after the quote expired | Should a replay of an expired request say "expired" instead? | Sales |
+
+## Website (phase 10)
+
+| Item | Current value | Question | Who |
+|---|---|---|---|
+| Legal texts | Impressum, Datenschutz, AGB with placeholders "Text wird von der Rechtsabteilung geliefert"; company data from `config/company.yaml` | Final texts, responsible person, data protection officer, register entry | Legal, management |
+| Cookies / consent | none: no cookies, no tracking, no analytics (localStorage only for language, development user, form draft) | If analytics are ever wanted, a consent banner and a privacy update are needed first | Management, legal |
+| Guest data retention | guest requests and links have no end date (also phase 9) | Retention period; delete or anonymise guest contact data after N months | Management, data protection |
+| Price line texts | the lines of a quote come in English from the engine ("Base freight", "Diesel surcharge") also on the German page | German texts per charge (ref.charge_type has name_de) in the API answer - phase 11 with the PDF | Pricing |
+| Analyst office hours | 08:00-17:00, Monday-Friday, national holidays; target 4 working hours (`config/api.yaml`) | Real office hours and approval target | Pricing, management |
+| Places of a postcode | only located places (decision 39) are offered | Enough for customers, or a free text field for the town? | Sales |
+| Reference search in "My quotes" | searches the page shown (the API has no text search) | API search by reference when lists get long | Sales |
+| Browser support | current Chrome, Edge, Firefox, Safari (tested: Chromium) | Older browsers needed? | IT |
 
 ## Decided (kept for reference)
 

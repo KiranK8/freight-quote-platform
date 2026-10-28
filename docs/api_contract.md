@@ -1,4 +1,4 @@
-# API contract (schema version 1.1)
+# API contract (schema version 1.3)
 
 The agreement between the website (phase 10) and the quote API (phase 9): what the
 browser sends, who is asking, what comes back and what errors look like. The models are in
@@ -55,6 +55,8 @@ REJECTED_INPUT and the error codes.
 |---|---|---|
 | 1.0 | 2026-10-27 | First version (phase 8): request, login context, customer answer, analyst view, errors |
 | 1.1 | 2026-10-28 | Quote API (phase 9): only optional fields and new models, listed below. Answers say `"schema_version": "1.1"`; requests may say `"1.0"` or `"1.1"` (a 1.0 body is a valid 1.1 body); other values: `SCHEMA_VERSION_UNSUPPORTED`. A replay returns the answer as stored (also its version), with the current state of each option |
+| 1.2 | 2026-10-28 | Website (phase 10): only optional fields and new models. Answers say `"1.2"`; requests may say `"1.0"`, `"1.1"` or `"1.2"`. New models `CompanyProfile`, `QuoteTerms`, `PickupDates`, `Me`, `GoodsSummary`, `ChargeableWeight`; `QuoteDetail` gains `goods`, `chargeable_weight`, `defaults_applied`, `warnings`; `AnalystQueue` gains `review_target_hours`, its items `created_at` and `waiting_working_hours`. New endpoints `GET /api/v1/reference/company`, `/reference/terms`, `/reference/pickup-dates`, `/me`, `/quotes/{quote_no}/request` ([api.md](api.md)) |
+| 1.3 | 2026-10-28 | Phase 10 review: price line texts (`Line.description`) in the language of the `Accept-Language` header (`de` default, `en`); German uses `name_de` of `ref.charge_type`. Answers say `"1.3"`; requests may say `"1.0"` to `"1.3"`. No field added or removed |
 
 ### Additions in 1.1
 
@@ -88,7 +90,7 @@ Customer 4711 is logged in, so the body has no customer. Length and width are mi
 
 ```json
 {
-  "schema_version": "1.1",
+  "schema_version": "1.3",
   "request_id": "3f8e2c1a-7b4d-4e59-a6f0-2d1c9b8e7a65",
   "customer_reference": "PO-2026-118",
   "pickup": {
@@ -144,7 +146,7 @@ Two options, each its own quote with number, version and validity; no cost, marg
 
 ```json
 {
-  "schema_version": "1.1",
+  "schema_version": "1.3",
   "request_id": "3f8e2c1a-7b4d-4e59-a6f0-2d1c9b8e7a65",
   "request_status": "PRICED",
   "price_date": "2026-11-10",
@@ -308,7 +310,7 @@ Shortened (lines, trace). Adds service type, price source, cost, margin (4 decim
 
 ```json
 {
-  "schema_version": "1.1",
+  "schema_version": "1.3",
   "request_id": "3f8e2c1a-7b4d-4e59-a6f0-2d1c9b8e7a66",
   "request_status": "PRICED",
   "customer_id": "4711",
@@ -464,7 +466,7 @@ Malformed postcode, Sunday pickup and height 0 in one request: all three errors 
 
 ```json
 {
-  "schema_version": "1.1",
+  "schema_version": "1.3",
   "request_id": "3f8e2c1a-7b4d-4e59-a6f0-2d1c9b8e7a67",
   "errors": [
     {

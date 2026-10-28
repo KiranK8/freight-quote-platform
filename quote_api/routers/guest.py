@@ -18,10 +18,11 @@ from common.contracts.messages import (
     QuoteDetail,
 )
 from quote_api import ratelimit
-from quote_api.deps import get_auth, get_clock_today, get_db
+from quote_api.deps import get_auth, get_clock_today, get_db, get_lang
 from quote_api.errors import ApiError
 from quote_api.routers.quotes import ERRORS
 from quote_api.services import lifecycle, views
+from quote_api.services.line_text import Language
 
 router = APIRouter(prefix="/api/v1/guest", tags=["guest"])
 Token = Path(min_length=32, max_length=100, description="Private token of the guest link")
@@ -44,8 +45,9 @@ def get_guest_quote(
     auth: AuthContext = Depends(get_auth),
     conn: psycopg.Connection = Depends(get_db, scope="function"),
     today=Depends(get_clock_today),
+    lang: Language = Depends(get_lang),
 ) -> QuoteDetail:
-    return views.detail(conn, guest_quote(conn, token, today), today)
+    return views.detail(conn, guest_quote(conn, token, today), today, lang)
 
 
 @router.post(

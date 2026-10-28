@@ -55,6 +55,23 @@ services:
       # Only reachable from this computer.
       - "127.0.0.1:8000:8000"
 
+  web:
+    # Website (phase 10): Caddy with the built site, /api forwarded to the api service.
+    # Build: docker compose build web   Start: docker compose up -d web
+    build:
+      context: ./web
+      args:
+        VITE_APP_ENV: ${WEB_APP_ENV:-dev}
+    image: freight-quote-web:0.10.0
+    container_name: freight-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      # http://127.0.0.1:8080 - only reachable from this computer.
+      - "127.0.0.1:8080:8080"
+
 volumes:
   freight_pgdata:
     # Fixed name, so the volume is not prefixed with the project name.

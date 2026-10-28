@@ -1,5 +1,161 @@
 {
   "$defs": {
+    "ChargeableWeight": {
+      "additionalProperties": false,
+      "description": "1.2: the three weights the engine compared and the highest one, with a text.",
+      "properties": {
+        "actual_kg": {
+          "title": "Actual Kg",
+          "type": "string"
+        },
+        "basis": {
+          "enum": [
+            "ACTUAL",
+            "VOLUME",
+            "LDM"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "chargeable_kg": {
+          "title": "Chargeable Kg",
+          "type": "string"
+        },
+        "explanation": {
+          "$ref": "#/$defs/Text"
+        },
+        "ldm": {
+          "title": "Ldm",
+          "type": "string"
+        },
+        "ldm_weight_kg": {
+          "title": "Ldm Weight Kg",
+          "type": "string"
+        },
+        "volume_m3": {
+          "title": "Volume M3",
+          "type": "string"
+        },
+        "volume_weight_kg": {
+          "title": "Volume Weight Kg",
+          "type": "string"
+        }
+      },
+      "required": [
+        "actual_kg",
+        "volume_m3",
+        "volume_weight_kg",
+        "ldm",
+        "ldm_weight_kg",
+        "chargeable_kg",
+        "basis",
+        "explanation"
+      ],
+      "title": "ChargeableWeight",
+      "type": "object"
+    },
+    "DefaultApplied": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "value",
+        "source"
+      ],
+      "title": "DefaultApplied",
+      "type": "object"
+    },
+    "GoodsSummary": {
+      "additionalProperties": false,
+      "description": "1.2: one goods line as stored (sizes after packaging defaults).",
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Description"
+        },
+        "height_cm": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Height Cm"
+        },
+        "length_cm": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Length Cm"
+        },
+        "packaging": {
+          "title": "Packaging",
+          "type": "string"
+        },
+        "quantity": {
+          "title": "Quantity",
+          "type": "integer"
+        },
+        "stackable": {
+          "title": "Stackable",
+          "type": "boolean"
+        },
+        "total_weight_kg": {
+          "title": "Total Weight Kg",
+          "type": "string"
+        },
+        "width_cm": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Width Cm"
+        }
+      },
+      "required": [
+        "quantity",
+        "packaging",
+        "description",
+        "length_cm",
+        "width_cm",
+        "height_cm",
+        "total_weight_kg",
+        "stackable"
+      ],
+      "title": "GoodsSummary",
+      "type": "object"
+    },
     "Line": {
       "additionalProperties": false,
       "properties": {
@@ -16,6 +172,7 @@
           "type": "string"
         },
         "description": {
+          "description": "Text of the line in the language of the Accept-Language header (de or en, default de; contract 1.3)",
           "title": "Description",
           "type": "string"
         },
@@ -127,6 +284,18 @@
       "title": "Allowed Actions",
       "type": "array"
     },
+    "chargeable_weight": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ChargeableWeight"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "1.2: how the chargeable weight was found"
+    },
     "chargeable_weight_kg": {
       "title": "Chargeable Weight Kg",
       "type": "string"
@@ -143,6 +312,14 @@
       "default": null,
       "title": "Customer Reference"
     },
+    "defaults_applied": {
+      "description": "1.2: sizes taken from the packaging type",
+      "items": {
+        "$ref": "#/$defs/DefaultApplied"
+      },
+      "title": "Defaults Applied",
+      "type": "array"
+    },
     "delivery_city": {
       "anyOf": [
         {
@@ -158,6 +335,14 @@
     "delivery_plz": {
       "title": "Delivery Plz",
       "type": "string"
+    },
+    "goods": {
+      "description": "1.2: the goods lines",
+      "items": {
+        "$ref": "#/$defs/GoodsSummary"
+      },
+      "title": "Goods",
+      "type": "array"
     },
     "gross_eur": {
       "anyOf": [
@@ -246,8 +431,8 @@
       "type": "string"
     },
     "schema_version": {
-      "const": "1.1",
-      "default": "1.1",
+      "const": "1.3",
+      "default": "1.3",
       "title": "Schema Version",
       "type": "string"
     },
@@ -289,21 +474,44 @@
     "version": {
       "title": "Version",
       "type": "integer"
+    },
+    "warnings": {
+      "description": "1.2: notes for the customer, e.g. diesel provisional",
+      "items": {
+        "$ref": "#/$defs/Text"
+      },
+      "title": "Warnings",
+      "type": "array"
     }
   },
   "required": [
+    "schema_version",
     "quote_number",
     "version",
     "status",
     "service_level",
     "request_id",
+    "customer_reference",
     "price_date",
     "issue_date",
     "valid_until",
     "pickup_plz",
+    "pickup_city",
     "pickup_date",
     "delivery_plz",
-    "chargeable_weight_kg"
+    "delivery_city",
+    "chargeable_weight_kg",
+    "lines",
+    "net_eur",
+    "vat_eur",
+    "gross_eur",
+    "allowed_actions",
+    "other_options",
+    "messages",
+    "goods",
+    "chargeable_weight",
+    "defaults_applied",
+    "warnings"
   ],
   "title": "QuoteDetail",
   "type": "object"

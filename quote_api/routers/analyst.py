@@ -6,6 +6,9 @@ history and decision reasons; customers never do.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+from decimal import Decimal
+
 import psycopg
 from fastapi import APIRouter, Body, Depends, Path, Query, Request
 from fastapi.responses import JSONResponse
@@ -21,10 +24,12 @@ from common.contracts.messages import (
     RejectBody,
 )
 from quote_api.cache import BuildAwareSnapshotCache
-from quote_api.deps import get_cache, get_clock_today, get_db, require_analyst
+from quote_api.deps import get_cache, get_clock_today, get_db, get_lang, require_analyst
 from quote_api.errors import ApiError
 from quote_api.routers.quotes import ERRORS
 from quote_api.services import lifecycle, views
+from quote_api.services.line_text import Language
+from quote_api.services.worktime import working_hours
 
 router = APIRouter(prefix="/api/v1/analyst", tags=["analyst"])
 QuoteNo = Path(pattern=QUOTE_NO)
@@ -40,8 +45,20 @@ def get_queue(
     today=Depends(get_clock_today),
 ) -> AnalystQueue:
     lifecycle.expire_due(conn, today)
-    items, total = views.queue(conn, limit, offset)
-    return AnalystQueue(items=items, total=total, limit=limit, offset=offset)
+    api = request.app.state.settings.api
+    now = datetime.now(UTC)
+
+    def waited(created: datetime) -> Decimal:
+        return working_hours(created, now, api.office_start, api.office_end, api.time_zone)
+
+    items, total = views.queue(conn, limit, offset, waited)
+    return AnalystQueue(
+        review_target_hours=Decimal(str(api.review_target_hours)),
+        items=items,
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get(
@@ -53,12 +70,13 @@ def get_analyst_quote(
     auth: AuthContext = Depends(require_analyst),
     conn: psycopg.Connection = Depends(get_db, scope="function"),
     today=Depends(get_clock_today),
+    lang: Language = Depends(get_lang),
 ) -> AnalystQuoteDetail:
     lifecycle.expire_due(conn, today, quote_id=quote_no)
     row = views.latest(conn, quote_no)
     if row is None:
         raise ApiError(404, "NOT_FOUND")
-    return views.analyst_detail(conn, row, today)
+    return views.analyst_detail(conn, row, today, lang)
 
 
 @router.get(

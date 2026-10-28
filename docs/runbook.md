@@ -295,6 +295,45 @@ project folder and restarts on every save (development); the container runs the 
 that was copied into the image at `docker compose build api` (rebuild after a change),
 exactly as it would run on a server.
 
+## Website
+
+Details: [website.md](website.md). All commands in `web\` (PowerShell: `cd web`).
+
+| Task | Command |
+|---|---|
+| Install the packages (first time, after a pull) | `npm ci` |
+| Development server (reloads on save) on http://127.0.0.1:5173, `/api` goes to 127.0.0.1:8000 | `npm run dev` (the API must run: locally or the container) |
+| All checks (types, lint, format, component tests, build, bundle budget) | `npm run check` |
+| Component tests only / while editing | `npm test` / `npm run test:watch` |
+| Regenerate the API types after an API change (API running in dev) | `npm run gen:api`, then `npm run check` |
+| Check that the API types are up to date | `npm run check:api` |
+| Bundle size report | `npm run build; npm run size` |
+| Build the website image / start it | `docker compose build web` / `docker compose up -d web` -> http://127.0.0.1:8080 |
+| E2E browser (once, into `web\node_modules`) | `npm run e2e:install` |
+| E2E tests (Docker stack in test mode, see below) | `npm run e2e` |
+| Open the last E2E report | `npm run e2e:report` |
+
+**E2E against the Docker stack (freight_test, clock 2026-11-02):**
+
+```powershell
+python scripts\create_test_db.py
+$env:API_POSTGRES_DB = "freight_test"; $env:API_FIXED_TODAY = "2026-11-02"
+$env:API_RATE_LIMIT_GUEST = "100000/hour"; $env:API_RATE_LIMIT_CUSTOMER = "100000/hour"
+$env:API_RATE_LIMIT_POSTCODE = "100000/minute"
+docker compose build api web
+docker compose up -d api web
+cd web; npm run e2e
+```
+
+The E2E tests write screenshots to `docs/images/website/`, stop and start the API container
+once (test 9) and need about 3 minutes. After a code change of the website, rebuild the
+image (`docker compose build web`) - the container serves what was built.
+
+**Reading a Playwright report:** `npm run e2e:report` opens it in the browser: one row per
+test; a failed test shows the error, a screenshot of the moment it failed and a trace
+(every step with the page before and after, network calls, console) - open the trace and
+click through the steps to see where it went wrong.
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
@@ -332,6 +371,14 @@ exactly as it would run on a server.
 | API: old behaviour after a code change in Docker | the image still contains the old code | `docker compose build api; docker compose up -d api` |
 | HTTP acceptance run: "the API's date is not 2026-11-02" | container started without the test clock | start it in test mode (Quote API section) |
 | API 500 `INTERNAL_ERROR` with an `error_id` | an unexpected error | `docker logs freight-api 2>&1 \| Select-String <error_id>` shows the details |
+| `npm ci` / `npm install`: ERESOLVE | two packages want different versions of a shared package | never `--force`; pick versions that fit (phase 10: TypeScript 5.9.3) |
+| Website: `Unexpected token '<'` or blank page after an update | old cached `index.html` | reload with Ctrl+F5 (Caddy sends `index.html` with no-cache) |
+| Website shows old behaviour at :8080 | the image still has the old build | `docker compose build web; docker compose up -d web` |
+| Website: red banner "nicht erreichbar" | API container stopped or not healthy | `docker compose up -d api`, then "Erneut verbinden" |
+| `npm run check:api` fails | the API changed after the types were generated | `npm run gen:api` (API running), commit `src/api/schema.ts` |
+| E2E: "Executable doesn't exist" | browser not installed | `npm run e2e:install` |
+| E2E: amounts or dates differ | stack not in test mode (clock, freight_test) | start the stack as in "Website" |
+| A date is one day off | a business date went through `new Date()` / `toISOString()` | keep "YYYY-MM-DD" strings (src/lib/dates.ts); ESLint forbids toISOString |
 | dbt: `password authentication failed for user "dbt_runner"` | `.env` changed | `python scripts\create_db_users.py` |
 | Seed tables in a schema like `silver_ref` | macro `generate_schema_name` missing | restore `dbt_project/macros/generate_schema_name.sql` |
 | `api_user`: permission denied on a dbt table | table created without the `role_transform` session role | check `SELECT tableowner FROM pg_tables WHERE schemaname = 'ref'`; must be `role_transform` |

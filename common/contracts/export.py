@@ -18,14 +18,18 @@ from common.contracts.messages import (
     AnalystQuoteView,
     ApproveBody,
     AuthContext,
+    CompanyProfile,
     DeclineBody,
     ErrorResponse,
     FormOptions,
+    Me,
+    PickupDates,
     PostcodeInfo,
     QuoteDetail,
     QuoteList,
     QuoteRequestBody,
     QuoteResponse,
+    QuoteTerms,
     RejectBody,
 )
 
@@ -48,6 +52,11 @@ MODELS = {
     "analyst_quote_detail": AnalystQuoteDetail,
     "postcode_info": PostcodeInfo,
     "form_options": FormOptions,
+    # website (phase 10, schema 1.2)
+    "company_profile": CompanyProfile,
+    "quote_terms": QuoteTerms,
+    "pickup_dates": PickupDates,
+    "me": Me,
 }
 # Bodies the client sends are described as the API reads them; answers as it writes them.
 REQUEST_MODELS = (QuoteRequestBody, AuthContext, AcceptBody, DeclineBody, ApproveBody, RejectBody)

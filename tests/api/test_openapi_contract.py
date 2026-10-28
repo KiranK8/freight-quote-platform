@@ -74,6 +74,11 @@ def test_every_api_path_is_documented(openapi):
         "/api/v1/analyst/requests/{request_id}",
         "/api/v1/admin/status",
         "/api/v1/admin/cache/refresh",
+        "/api/v1/reference/company",
+        "/api/v1/reference/terms",
+        "/api/v1/reference/pickup-dates",
+        "/api/v1/me",
+        "/api/v1/quotes/{quote_no}/request",
     }
     assert set(openapi["paths"]) == expected
 

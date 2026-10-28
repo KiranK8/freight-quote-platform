@@ -33,7 +33,7 @@ from quote_api.middleware import (
     RequestContextMiddleware,
     SecurityHeadersMiddleware,
 )
-from quote_api.routers import admin, analyst, guest, health, quotes, reference
+from quote_api.routers import account, admin, analyst, guest, health, quotes, reference
 
 DbSource = Callable[[], contextlib.AbstractContextManager[psycopg.Connection]]
 
@@ -107,7 +107,7 @@ def create_app(
     app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestContextMiddleware, salt=settings.api_log_salt.get_secret_value())
 
-    for router in (health, reference, quotes, guest, analyst, admin):
+    for router in (health, reference, account, quotes, guest, analyst, admin):
         app.include_router(router.router)
 
     def openapi() -> dict:

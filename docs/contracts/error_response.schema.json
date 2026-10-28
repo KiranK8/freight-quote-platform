@@ -72,14 +72,17 @@
       "title": "Request Id"
     },
     "schema_version": {
-      "const": "1.1",
-      "default": "1.1",
+      "const": "1.3",
+      "default": "1.3",
       "title": "Schema Version",
       "type": "string"
     }
   },
   "required": [
-    "errors"
+    "schema_version",
+    "request_id",
+    "errors",
+    "error_id"
   ],
   "title": "ErrorResponse",
   "type": "object"

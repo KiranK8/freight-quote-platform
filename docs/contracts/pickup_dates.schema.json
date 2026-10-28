@@ -1,0 +1,73 @@
+{
+  "additionalProperties": false,
+  "description": "Days a pickup may be requested on; the server still checks every request.",
+  "properties": {
+    "dates": {
+      "description": "Every allowed day between earliest and latest",
+      "items": {
+        "format": "date",
+        "type": "string"
+      },
+      "title": "Dates",
+      "type": "array"
+    },
+    "earliest": {
+      "format": "date",
+      "title": "Earliest",
+      "type": "string"
+    },
+    "latest": {
+      "format": "date",
+      "title": "Latest",
+      "type": "string"
+    },
+    "plz": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Pickup postcode the days are for",
+      "title": "Plz"
+    },
+    "schema_version": {
+      "const": "1.3",
+      "default": "1.3",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "state": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Federal state whose holidays apply",
+      "title": "State"
+    },
+    "today": {
+      "format": "date",
+      "title": "Today",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "today",
+    "plz",
+    "state",
+    "earliest",
+    "latest",
+    "dates"
+  ],
+  "title": "PickupDates",
+  "type": "object"
+}
