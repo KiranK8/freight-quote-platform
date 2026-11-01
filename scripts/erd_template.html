@@ -1,0 +1,1306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freight Database ERD</title>
+<!-- Template of scripts/generate_erd.py. The data is inserted where "__ERD_DATA__" stands;
+     open docs/erd/database_erd.html, not this file. -->
+<style>
+:root {
+  --bg: #f4f5f7; --surface: #ffffff; --surface-2: #f7f8fa; --ink: #1c222b; --muted: #5e6875;
+  --faint: #8a939e; --line: #d8dde4; --grid: #e6e9ee; --row-alt: #fafbfc;
+  --link: #8d97a3; --link-strong: #59636f; --flow: #e8590c; --flow-soft: rgba(232, 89, 12, .14);
+  --accent: #2f6fed; --accent-soft: rgba(47, 111, 237, .12); --dim: .18;
+  --pk: #b7791f; --uk: #0f8a8a; --fk: #2f6fed; --jk: #7b57c2;
+  --s-ops: #6f7c91; --s-bronze: #b0652a; --s-silver: #5f7086; --s-ref: #2b8a57;
+  --s-app: #7b57c2; --s-quote: #2f6fed; --s-gold: #b8900f;
+  --r-fact: #d9480f; --r-dimension: #2b8a57; --r-bridge: #ae3ec9; --r-rate: #1c7ed6;
+  --r-staging: #5f7086; --r-raw: #b0652a; --r-log: #868e96;
+  --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .1);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161c; --surface: #1b2129; --surface-2: #212833; --ink: #e6e9ee; --muted: #a3acb8;
+    --faint: #7c8692; --line: #323b47; --grid: #1d232c; --row-alt: #1e252e;
+    --link: #6b7581; --link-strong: #a3acb8; --flow: #ff8a3d; --flow-soft: rgba(255, 138, 61, .16);
+    --accent: #6c9cff; --accent-soft: rgba(108, 156, 255, .16); --dim: .2;
+    --pk: #e3a83b; --uk: #3cc2c2; --fk: #6c9cff; --jk: #b197fc;
+    --s-ops: #8d9bb0; --s-bronze: #d98a4c; --s-silver: #8e9db1; --s-ref: #51c286;
+    --s-app: #b197fc; --s-quote: #6c9cff; --s-gold: #e3c03b;
+    --r-fact: #ff8a3d; --r-dimension: #51c286; --r-bridge: #e599f7; --r-rate: #74c0fc;
+    --r-staging: #8e9db1; --r-raw: #d98a4c; --r-log: #9aa3ad;
+    --shadow: 0 1px 3px rgba(0, 0, 0, .5);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161c; --surface: #1b2129; --surface-2: #212833; --ink: #e6e9ee; --muted: #a3acb8;
+  --faint: #7c8692; --line: #323b47; --grid: #1d232c; --row-alt: #1e252e;
+  --link: #6b7581; --link-strong: #a3acb8; --flow: #ff8a3d; --flow-soft: rgba(255, 138, 61, .16);
+  --accent: #6c9cff; --accent-soft: rgba(108, 156, 255, .16); --dim: .2;
+  --pk: #e3a83b; --uk: #3cc2c2; --fk: #6c9cff; --jk: #b197fc;
+  --s-ops: #8d9bb0; --s-bronze: #d98a4c; --s-silver: #8e9db1; --s-ref: #51c286;
+  --s-app: #b197fc; --s-quote: #6c9cff; --s-gold: #e3c03b;
+  --r-fact: #ff8a3d; --r-dimension: #51c286; --r-bridge: #e599f7; --r-rate: #74c0fc;
+  --r-staging: #8e9db1; --r-raw: #d98a4c; --r-log: #9aa3ad;
+  --shadow: 0 1px 3px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+button, select, input { font: inherit; color: inherit; }
+.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace; }
+
+/* ---- top bar ---------------------------------------------------------------------- */
+.bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+  padding: 8px 14px; background: var(--surface); border-bottom: 1px solid var(--line);
+  position: relative; z-index: 5;
+}
+.brand { display: flex; flex-direction: column; min-width: 0; margin-right: 6px; }
+.brand b { font-size: 15px; }
+.brand span { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.search { position: relative; flex: 1 1 240px; max-width: 360px; }
+.search input {
+  width: 100%; padding: 6px 10px 6px 30px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface-2);
+}
+.search input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.search svg { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; stroke: var(--muted); fill: none; stroke-width: 2; }
+.results {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; max-height: 60vh; overflow: auto;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow);
+  display: none; z-index: 20;
+}
+.results.open { display: block; }
+.results div { padding: 6px 10px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; }
+.results div:hover, .results div.on { background: var(--accent-soft); }
+.results small { color: var(--muted); white-space: nowrap; }
+.group { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.group > label.lbl { color: var(--muted); font-size: 11.5px; margin-right: 2px; }
+.chip {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 999px;
+  padding: 2px 10px; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; gap: 6px;
+  user-select: none;
+}
+.chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--c, var(--muted)); display: inline-block; }
+.chip.off { opacity: .45; text-decoration: line-through; }
+.chip.on { background: var(--accent-soft); border-color: var(--accent); }
+.btn {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 7px; padding: 4px 10px;
+  cursor: pointer; white-space: nowrap;
+}
+.btn:hover, .chip:hover { border-color: var(--accent); }
+.btn.icon { padding: 4px 9px; min-width: 32px; }
+select.btn { padding-right: 6px; }
+.zoomval { min-width: 46px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ---- main area -------------------------------------------------------------------- */
+main { flex: 1; display: flex; min-height: 0; }
+#canvas { flex: 1; position: relative; min-width: 0; overflow: hidden; touch-action: none; }
+#svg { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; }
+#svg.panning { cursor: grabbing; }
+.bg { fill: var(--bg); }
+.gridline { stroke: var(--grid); stroke-width: 1; }
+
+/* lanes */
+.lane-bg { fill: var(--sc); fill-opacity: .045; stroke: var(--sc); stroke-opacity: .35; stroke-width: 1.5; }
+.lane-title { fill: var(--sc); font-size: 30px; font-weight: 700; }
+.lane-text { fill: var(--muted); font-size: 13px; }
+.lane-count { fill: var(--faint); font-size: 13px; }
+.lane-empty { fill: none; stroke: var(--sc); stroke-opacity: .6; stroke-dasharray: 8 6; stroke-width: 1.5; }
+.lane-empty-text { fill: var(--muted); font-size: 14px; }
+.group-title { fill: var(--muted); font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+
+/* tables */
+.tbl { cursor: pointer; transition: opacity .15s; }
+.tbl .body { fill: var(--surface); stroke: var(--line); stroke-width: 1; filter: drop-shadow(0 1px 2px rgba(0,0,0,.08)); }
+.tbl .head { fill: var(--sc); fill-opacity: .12; }
+.tbl .stripe { fill: var(--sc); }
+.tbl .t-schema { fill: var(--sc); font-size: 10.5px; font-weight: 600; letter-spacing: .03em; }
+.tbl .t-name { fill: var(--ink); font-size: 13.5px; font-weight: 700; }
+.tbl .t-view { fill: var(--muted); font-size: 10.5px; font-style: italic; }
+.tbl .role rect { fill: var(--rc); fill-opacity: .14; stroke: var(--rc); stroke-opacity: .5; }
+.tbl .role text { fill: var(--rc); font-size: 9.5px; font-weight: 700; letter-spacing: .06em; }
+.tbl .row-bg { fill: transparent; }
+.tbl .row:nth-child(even) .row-bg { fill: var(--row-alt); }
+.tbl .row:hover .row-bg { fill: var(--accent-soft); }
+.tbl .c-name { fill: var(--ink); font-size: 12px; }
+.tbl .c-type { fill: var(--faint); font-size: 11px; }
+.tbl .c-null { fill: var(--faint); font-size: 11px; }
+.tbl .bdg { font-size: 9px; font-weight: 800; }
+.tbl .b-pk { fill: var(--pk); } .tbl .b-uk { fill: var(--uk); } .tbl .b-fk { fill: var(--fk); } .tbl .b-jk { fill: var(--jk); } .tbl .b-au { fill: var(--faint); }
+.tbl .more { fill: var(--faint); font-size: 11px; font-style: italic; }
+.tbl.sel .body { stroke: var(--flow); stroke-width: 2.5; }
+.tbl.near .body { stroke: var(--flow); stroke-opacity: .55; stroke-width: 1.5; }
+.tbl .row.hl .row-bg { fill: var(--flow-soft); }
+.tbl .row.hl .c-name { fill: var(--flow); font-weight: 700; }
+.tbl.dim { opacity: var(--dim); }
+.tbl.hit .body { stroke: var(--accent); stroke-width: 2.5; }
+
+/* links */
+.lk { fill: none; stroke: var(--link); stroke-width: 1.4; transition: opacity .15s; }
+.lk.fk { stroke: var(--link-strong); stroke-width: 1.6; }
+.lk.tested { stroke-dasharray: 7 4; }
+.lk.logical { stroke-dasharray: 1.5 4; stroke-linecap: round; stroke-width: 1.7; }
+.lk.range { stroke-dasharray: 10 4 2 4; }
+.lk.audit { opacity: .4; stroke-width: 1.1; }
+.lk.hover { stroke: var(--accent); stroke-width: 2.6; opacity: 1; }
+.lk.active { stroke: var(--flow); stroke-width: 3; stroke-dasharray: none; opacity: 1; }
+.lk.dim { opacity: .07; }
+.hitline { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; pointer-events: stroke; }
+.flow { fill: none; stroke: var(--surface); stroke-width: 1.6; stroke-dasharray: 3 11; stroke-linecap: round;
+        animation: flow .7s linear infinite; pointer-events: none; opacity: .95; }
+.dot { fill: var(--flow); stroke: var(--surface); stroke-width: 1.5; pointer-events: none; }
+@keyframes flow { from { stroke-dashoffset: 14; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .flow { animation: none; } .dot { display: none; } }
+.mk { fill: none; stroke: var(--link-strong); stroke-width: 1.4; }
+.mk-a { fill: none; stroke: var(--flow); stroke-width: 1.8; }
+.mk-c { fill: var(--surface); }
+
+/* tooltip */
+.tip {
+  position: absolute; pointer-events: none; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; box-shadow: var(--shadow);
+  font-size: 12px; max-width: 420px; display: none; z-index: 10;
+}
+.tip b { font-weight: 600; }
+.tip .mono { font-size: 11.5px; }
+
+/* legend */
+.legend {
+  position: absolute; left: 12px; bottom: 12px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: var(--shadow); padding: 10px 12px; font-size: 11.5px; max-width: 330px;
+  max-height: calc(100% - 24px); overflow: auto;
+}
+.legend.closed .lg-body { display: none; }
+.legend h4 { margin: 0; font-size: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; }
+.legend h5 { margin: 10px 0 4px; font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; }
+.lg-row { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+.lg-row svg { flex: none; }
+.lg-row .bdgx { font-weight: 800; font-size: 10px; width: 18px; display: inline-block; }
+.role-pill { display: inline-block; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; padding: 1px 6px; border-radius: 4px;
+  color: var(--rc); background: color-mix(in srgb, var(--rc) 14%, transparent); border: 1px solid color-mix(in srgb, var(--rc) 45%, transparent); }
+
+/* side panel */
+#panel {
+  width: 400px; flex: none; background: var(--surface); border-left: 1px solid var(--line);
+  display: flex; flex-direction: column; min-height: 0;
+}
+#panel.closed { display: none; }
+.tabs { display: flex; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; background: none; border: none; padding: 9px 6px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; }
+.tabs button.on { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+.pane { padding: 14px 16px 24px; overflow: auto; flex: 1; }
+.pane h2 { font-size: 16px; margin: 0 0 2px; word-break: break-all; }
+.pane h3 { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin: 18px 0 6px; }
+.pane p { margin: 6px 0; }
+.meta { color: var(--muted); font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; background: var(--sc); vertical-align: -1px; }
+.desc { white-space: pre-wrap; }
+.note { background: var(--surface-2); border-left: 3px solid var(--accent); padding: 6px 9px; border-radius: 4px; margin: 8px 0; }
+.warn { border-left-color: var(--flow); }
+.cols { width: 100%; border-collapse: collapse; font-size: 12px; }
+.cols td { padding: 4px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+.cols tr { cursor: pointer; }
+.cols tr:hover td, .cols tr.on td { background: var(--accent-soft); }
+.cols .ty { color: var(--faint); white-space: nowrap; }
+.cols .ds { color: var(--muted); font-size: 11.5px; }
+.cols .k { white-space: nowrap; font-weight: 800; font-size: 9.5px; }
+.k .pk { color: var(--pk); } .k .uk { color: var(--uk); } .k .fk { color: var(--fk); } .k .jk { color: var(--jk); } .k .au { color: var(--faint); }
+.jl { display: block; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; margin: 5px 0; cursor: pointer; }
+.jl:hover { border-color: var(--accent); background: var(--accent-soft); }
+.jl small { color: var(--muted); }
+.jl.ext { cursor: default; border-style: dashed; }
+.jl.ext:hover { border-color: var(--line); background: none; }
+.jl .dir { color: var(--muted); }
+.lnk { color: var(--accent); cursor: pointer; text-decoration: none; }
+.lnk:hover { text-decoration: underline; }
+.taglist { display: flex; flex-wrap: wrap; gap: 4px; }
+.taglist .lnk { font-size: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; }
+pre.sql {
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px;
+  font-size: 12px; line-height: 1.5; overflow: auto; margin: 6px 0; white-space: pre;
+}
+.row-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.pathform { display: grid; gap: 8px; }
+.pathform input[type=text] { width: 100%; padding: 6px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface-2); }
+.pathform label { font-size: 12px; color: var(--muted); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 12.5px; }
+.kv span:nth-child(odd) { color: var(--muted); }
+.lanes-list div { display: flex; gap: 8px; align-items: baseline; margin: 4px 0; }
+.lanes-list b { min-width: 86px; }
+
+@media (max-width: 900px) {
+  #panel { position: absolute; right: 0; top: 0; bottom: 0; width: min(400px, 92vw); z-index: 8; box-shadow: var(--shadow); }
+  main { position: relative; }
+  .legend { max-width: 260px; }
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><b>Freight database ERD</b><span id="meta"></span></div>
+  <div class="search">
+    <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="q" type="search" placeholder="Find table or column  ( / )" autocomplete="off" aria-label="Find table or column">
+    <div class="results" id="results" role="listbox"></div>
+  </div>
+  <div class="group"><label class="lbl" for="view">View</label><select id="view" class="btn" aria-label="View"></select></div>
+  <div class="group" id="schemaChips"><label class="lbl">Layers</label></div>
+  <div class="group" id="kindChips"><label class="lbl">Joins</label></div>
+  <div class="group">
+    <button class="chip" id="keysOnly" title="Show only key and join columns">Keys only</button>
+    <button class="chip" id="dimToggle" title="Fade tables that are not connected to the selection">Fade others</button>
+  </div>
+  <div class="group" style="margin-left:auto">
+    <button class="btn icon" id="zoomOut" title="Zoom out (-)">&minus;</button>
+    <span class="zoomval" id="zoomVal">100%</span>
+    <button class="btn icon" id="zoomIn" title="Zoom in (+)">+</button>
+    <button class="btn" id="fit" title="Fit to screen (0)">Fit</button>
+    <button class="btn" id="resetLayout" title="Forget moved tables">Reset layout</button>
+    <button class="btn" id="themeBtn" title="Switch light / dark">Theme</button>
+    <button class="btn" id="panelBtn" title="Show or hide the side panel">Panel</button>
+  </div>
+</header>
+<main>
+  <div id="canvas">
+    <svg id="svg" aria-label="Entity-relationship diagram">
+      <defs>
+        <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+          <path d="M40 0H0V40" class="gridline" fill="none"/>
+        </pattern>
+        <marker id="m-one" viewBox="-20 -8 22 16" refX="0" refY="0" markerWidth="22" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mk" d="M-9,-6V6M-13,-6V6"/></marker>
+        <marker id="m-zone" viewBox="-20 -8 22 16" refX="0" refY="0" markerWidth="22" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mk" d="M-6,-6V6"/><circle class="mk mk-c" cx="-13" cy="0" r="3.2"/></marker>
+        <marker id="m-many" viewBox="-20 -8 22 16" refX="0" refY="0" markerWidth="22" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mk" d="M-12,0L0,-6M-12,0L0,6M-12,0H0M-15,-6V6"/></marker>
+        <marker id="m-one-a" viewBox="-20 -8 22 16" refX="0" refY="0" markerWidth="22" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mk-a" d="M-9,-6V6M-13,-6V6"/></marker>
+        <marker id="m-zone-a" viewBox="-20 -8 22 16" refX="0" refY="0" markerWidth="22" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mk-a" d="M-6,-6V6"/><circle class="mk-a mk-c" cx="-13" cy="0" r="3.2"/></marker>
+        <marker id="m-many-a" viewBox="-20 -8 22 16" refX="0" refY="0" markerWidth="22" markerHeight="16" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mk-a" d="M-12,0L0,-6M-12,0L0,6M-12,0H0M-15,-6V6"/></marker>
+      </defs>
+      <rect class="bg" x="0" y="0" width="100%" height="100%"/>
+      <g id="viewport">
+        <rect id="gridRect" fill="url(#grid)"/>
+        <g id="lanes"></g>
+        <g id="links"></g>
+        <g id="tables"></g>
+        <g id="flows"></g>
+      </g>
+    </svg>
+    <div class="tip" id="tip"></div>
+    <div class="legend" id="legend">
+      <h4 id="legendHead">Legend <span class="lnk" id="legendToggle">hide</span></h4>
+      <div class="lg-body">
+        <h5>Joins (line points from foreign key to key)</h5>
+        <div class="lg-row"><svg width="58" height="14"><path class="lk fk" d="M2 7H56"/></svg>Foreign key, enforced by PostgreSQL</div>
+        <div class="lg-row"><svg width="58" height="14"><path class="lk tested" d="M2 7H56"/></svg>Checked by a dbt relationships test</div>
+        <div class="lg-row"><svg width="58" height="14"><path class="lk logical" d="M2 7H56"/></svg>Documented join (joins.yaml), not enforced</div>
+        <div class="lg-row"><svg width="58" height="14"><path class="lk range" d="M2 7H56"/></svg>Range join (value between two columns)</div>
+        <div class="lg-row"><svg width="58" height="14"><path class="lk logical audit" d="M2 7H56"/></svg>Load audit (load_id, extraction_id), off by default</div>
+        <div class="lg-row"><svg width="58" height="14"><path class="lk active" d="M2 7H56"/><path class="flow" d="M2 7H56"/></svg>Selected: flows from FK column to key column</div>
+        <h5>Ends of a line</h5>
+        <div class="lg-row"><svg width="58" height="16"><path class="lk fk" d="M2 8H56" marker-end="url(#m-many)"/></svg>many rows</div>
+        <div class="lg-row"><svg width="58" height="16"><path class="lk fk" d="M2 8H56" marker-end="url(#m-one)"/></svg>exactly one row</div>
+        <div class="lg-row"><svg width="58" height="16"><path class="lk fk" d="M2 8H56" marker-end="url(#m-zone)"/></svg>zero or one (the FK column can be empty: use LEFT JOIN)</div>
+        <h5>Columns</h5>
+        <div class="lg-row"><span class="bdgx" style="color:var(--pk)">PK</span>primary key or grain of the table</div>
+        <div class="lg-row"><span class="bdgx" style="color:var(--uk)">UK</span>unique key (constraint or dbt test)</div>
+        <div class="lg-row"><span class="bdgx" style="color:var(--fk)">FK</span>foreign key column</div>
+        <div class="lg-row"><span class="bdgx" style="color:var(--jk)">JK</span>join column without foreign key</div>
+        <div class="lg-row"><span class="bdgx mono" style="color:var(--faint)">?</span>after the type: column can be NULL</div>
+        <h5>Table roles</h5>
+        <div class="lg-row"><span class="role-pill" style="--rc:var(--r-fact)">FACT</span>events with amounts: start a query here</div>
+        <div class="lg-row"><span class="role-pill" style="--rc:var(--r-dimension)">DIMENSION</span>describes a thing (customer, postcode, code)</div>
+        <div class="lg-row"><span class="role-pill" style="--rc:var(--r-bridge)">BRIDGE</span>links two tables many-to-many</div>
+        <div class="lg-row"><span class="role-pill" style="--rc:var(--r-rate)">RATE</span>prices and rules with validity periods</div>
+        <div class="lg-row"><span class="role-pill" style="--rc:var(--r-staging)">STAGING</span>cleaned source rows (silver)</div>
+        <div class="lg-row"><span class="role-pill" style="--rc:var(--r-raw)">RAW</span>source rows as received (bronze)</div>
+        <div class="lg-row"><span class="role-pill" style="--rc:var(--r-log)">LOG</span>runs, loads, events</div>
+        <h5>Mouse and keys</h5>
+        <div>Wheel: zoom · drag background: move · drag a table header: move the table · click a line, table or column: highlight its joins · Esc: clear · / : search</div>
+      </div>
+    </div>
+  </div>
+  <aside id="panel">
+    <div class="tabs" role="tablist">
+      <button id="tabDetails" class="on" role="tab">Details</button>
+      <button id="tabPath" role="tab">Join path</button>
+    </div>
+    <div class="pane" id="paneDetails"></div>
+    <div class="pane" id="panePath" hidden></div>
+  </aside>
+</main>
+<script id="erd-data" type="application/json">"__ERD_DATA__"</script>
+<script>
+(() => {
+"use strict";
+const DATA = JSON.parse(document.getElementById("erd-data").textContent);
+const NS = "http://www.w3.org/2000/svg";
+const HEAD = 42, ROW = 19, FOOT = 20, PAD_B = 6;
+const LANE_PAD = 36, LANE_HEAD = 96, GROUP_HEAD = 30, GROUP_GAP = 46, COL_GAP = 36, TABLE_GAP = 26, LANE_GAP = 210;
+// file:// pages share one local storage: keep each diagram's moved tables and filters apart
+const SCOPE = DATA.meta.scope || "all";
+const STORE_POS = `freight-erd-positions-v1-${SCOPE}`, STORE_UI = `freight-erd-ui-v1-${SCOPE}`;
+const CH_NAME = 7.3, CH_TYPE = 6.7;
+
+const KIND_TEXT = {
+  fk: "Foreign key, enforced by PostgreSQL",
+  tested: "dbt relationships test: checked on every dbt build, not enforced",
+  logical: "Documented join (docs/erd/joins.yaml), not enforced",
+  range: "Range join: the value lies between two columns",
+};
+const KIND_SHORT = { fk: "FK", tested: "dbt test", logical: "documented", range: "range" };
+const CARD_TEXT = {
+  "N:1": "many to one: each row finds at most one partner",
+  "1:1": "one to one",
+  "N:M": "many to many: the join can return several partner rows",
+};
+
+// ---------- storage (best effort) ----------
+function load(key) { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch { return null; } }
+function save(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch { /* ignore */ } }
+
+// ---------- model ----------
+const tables = DATA.tables;
+const T = new Map(tables.map(t => [t.id, t]));
+const links = DATA.links;
+const L = new Map(links.map(l => [l.id, l]));
+const schemaColor = s => `var(--s-${s})`;
+const roleColor = r => `var(--r-${r})`;
+
+tables.forEach(t => {
+  t.colIndex = new Map(t.cols.map((c, i) => [c.n, i]));
+  t.pkSet = new Set(t.pk.length ? t.pk : t.grain);
+  t.ukSet = new Set(t.uks.flat());
+  t.fkCols = new Set(); t.jkCols = new Set(); t.auditCols = new Set();
+  t.links = [];
+});
+links.forEach(l => {
+  const a = T.get(l.from), b = T.get(l.to);
+  a.links.push(l); if (b !== a) b.links.push(l);
+  const own = l.audit ? a.auditCols : (l.kind === "fk" ? a.fkCols : a.jkCols);
+  l.fromCols.forEach(c => own.add(c));
+  l.toCols.forEach(c => {
+    if (!b.pkSet.has(c) && !b.ukSet.has(c)) (l.audit ? b.auditCols : b.jkCols).add(c);
+  });
+});
+
+// ---------- ui state ----------
+const ui = Object.assign({
+  hidden: [], kinds: { fk: true, tested: true, logical: true, range: true }, audit: false,
+  keysOnly: false, dim: true, legend: false, panel: true, theme: "",
+}, load(STORE_UI) || {});
+let saved = load(STORE_POS) || {};
+let view = { mode: "all", ids: null, label: "" };
+let pos = new Map();
+let laneBoxes = [], groupBoxes = [];
+let sel = null;
+let tx = 0, ty = 0, k = 1;
+const persistUi = () => save(STORE_UI, ui);
+if (ui.theme) document.documentElement.dataset.theme = ui.theme;
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+function el(name, attrs, parent) {
+  const n = document.createElementNS(NS, name);
+  for (const a in attrs) n.setAttribute(a, attrs[a]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+const isVisibleTable = id => {
+  const t = T.get(id);
+  if (!t || ui.hidden.includes(t.schema)) return false;
+  return view.mode === "all" || view.ids.has(id);
+};
+function visibleCols(t) {
+  if (!ui.keysOnly) return t.cols;
+  return t.cols.filter(c => t.pkSet.has(c.n) || t.ukSet.has(c.n) || t.fkCols.has(c.n) || t.jkCols.has(c.n)
+    || (ui.audit && t.auditCols.has(c.n)));
+}
+function naturalWidth(t) {
+  let name = 0, type = 0;
+  t.cols.forEach(c => { name = Math.max(name, c.n.length); type = Math.max(type, c.t.length + (c.nn ? 0 : 1)); });
+  return Math.max(250, Math.min(430, 44 + name * CH_NAME + 18 + type * CH_TYPE + 12, 9999),
+    t.name.length * 8.3 + 110);
+}
+function tableHeight(t) {
+  const n = visibleCols(t).length;
+  return HEAD + n * ROW + (n < t.cols.length ? FOOT : 0) + PAD_B;
+}
+
+// ---------- layout ----------
+function layout() {
+  pos = new Map(); laneBoxes = []; groupBoxes = [];
+  const focus = view.mode !== "all";
+  let x = 0, maxBottom = 0;
+  DATA.lanes.forEach(lane => {
+    if (lane.schemas.every(s => ui.hidden.includes(s))) return;
+    const members = tables.filter(t => lane.schemas.includes(t.schema) && isVisibleTable(t.id)
+      && (!lane.groups || lane.groups.includes(t.group)));
+    if (focus && !members.length) return;
+    const groups = [];
+    lane.schemas.forEach(s => {
+      if (ui.hidden.includes(s)) return;
+      const inSchema = members.filter(t => t.schema === s);
+      const names = [...new Set([...(DATA.groupOrder[s] || []), ...inSchema.map(t => t.group)])];
+      names.forEach(g => {
+        const ts = inSchema.filter(t => t.group === g)
+          .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
+        if (ts.length) groups.push({ title: g, ts });
+      });
+    });
+    const colW = members.length ? Math.max(...members.map(naturalWidth)) : 380;
+    const maxCols = focus ? Math.min(lane.columns, Math.max(1, Math.ceil(members.length / 4))) : lane.columns;
+    let y = LANE_HEAD, used = 1;
+    groups.forEach(g => {
+      const nc = Math.min(maxCols, g.ts.length);
+      used = Math.max(used, nc);
+      const hs = new Array(nc).fill(0);
+      const gy = y + GROUP_HEAD;
+      g.ts.forEach(t => {
+        const ci = hs.indexOf(Math.min(...hs));
+        const h = tableHeight(t);
+        pos.set(t.id, { x: x + LANE_PAD + ci * (colW + COL_GAP), y: gy + hs[ci], w: colW, h });
+        hs[ci] += h + TABLE_GAP;
+      });
+      if (!lane.groups) groupBoxes.push({ title: g.title, x: x + LANE_PAD, y: y + 18 });
+      y = gy + Math.max(...hs) - TABLE_GAP + GROUP_GAP;
+    });
+    const w = LANE_PAD * 2 + (members.length ? used * (colW + COL_GAP) - COL_GAP : colW);
+    const bottom = members.length ? y : LANE_HEAD + 260;
+    laneBoxes.push({ lane, x, w, empty: !members.length, count: members.length });
+    maxBottom = Math.max(maxBottom, bottom);
+    x += w + LANE_GAP;
+  });
+  laneBoxes.forEach(b => { b.h = maxBottom; });
+  if (!focus) {
+    for (const [id, p] of pos) {
+      const s = saved[id];
+      if (s) { p.x = s[0]; p.y = s[1]; }
+    }
+  }
+}
+
+// ---------- rendering ----------
+function renderLanes() {
+  const g = $("lanes");
+  g.textContent = "";
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  laneBoxes.forEach(b => {
+    const lg = el("g", { style: `--sc:${schemaColor(b.lane.color || b.lane.id)}` }, g);
+    el("rect", { class: "lane-bg", x: b.x, y: 0, width: b.w, height: b.h, rx: 18 }, lg);
+    const inner = b.w - 2 * LANE_PAD;
+    const size = Math.min(30, Math.floor(inner / (b.lane.label.length * 0.62)));
+    el("text", { class: "lane-title", x: b.x + LANE_PAD, y: 44, style: `font-size:${size}px` }, lg).textContent = b.lane.label;
+    const text = `${b.count} ${b.count === 1 ? "table" : "tables"}${b.lane.text ? " · " + b.lane.text : ""}`;
+    const lines = wrap(text, Math.floor(inner / 7));
+    lines.slice(0, 2).forEach((line, i) => {
+      el("text", { class: "lane-text", x: b.x + LANE_PAD, y: 66 + i * 17 }, lg)
+        .textContent = i === 1 && lines.length > 2 ? line + " …" : line;
+    });
+    if (b.empty && b.lane.empty_text) {
+      el("rect", { class: "lane-empty", x: b.x + LANE_PAD, y: LANE_HEAD + 10, width: b.w - LANE_PAD * 2, height: 200, rx: 10 }, lg);
+      wrap(b.lane.empty_text, Math.floor((b.w - LANE_PAD * 2 - 40) / 7.4)).forEach((line, i) => {
+        el("text", { class: "lane-empty-text", x: b.x + LANE_PAD + 20, y: LANE_HEAD + 50 + i * 22 }, lg).textContent = line;
+      });
+    }
+    minX = Math.min(minX, b.x); maxX = Math.max(maxX, b.x + b.w); minY = 0; maxY = Math.max(maxY, b.h);
+  });
+  groupBoxes.forEach(b => { el("text", { class: "group-title", x: b.x, y: b.y }, g).textContent = b.title; });
+  const gr = $("gridRect");
+  const m = 4000;
+  gr.setAttribute("x", (isFinite(minX) ? minX : 0) - m); gr.setAttribute("y", minY - m);
+  gr.setAttribute("width", (isFinite(maxX) ? maxX - minX : 1000) + 2 * m); gr.setAttribute("height", (maxY - minY) + 2 * m);
+}
+function wrap(text, width) {
+  const out = []; let line = "";
+  text.split(/\s+/).forEach(w => {
+    if ((line + " " + w).trim().length > width && line) { out.push(line); line = w; } else line = (line + " " + w).trim();
+  });
+  if (line) out.push(line);
+  return out;
+}
+
+const tableNodes = new Map();
+function renderTables() {
+  const g = $("tables");
+  g.textContent = ""; tableNodes.clear();
+  tables.forEach(t => {
+    const p = pos.get(t.id);
+    if (!p || !isVisibleTable(t.id)) return;
+    const node = el("g", { class: "tbl", "data-id": t.id, transform: `translate(${p.x},${p.y})`, style: `--sc:${schemaColor(t.schema)}` }, g);
+    el("rect", { class: "body", width: p.w, height: p.h, rx: 7 }, node);
+    el("path", { class: "head", d: `M0,7 a7,7 0 0 1 7,-7 h${p.w - 14} a7,7 0 0 1 7,7 v${HEAD - 7} h${-p.w} z` }, node);
+    el("path", { class: "stripe", d: `M0,7 a7,7 0 0 1 7,-7 h${p.w - 14} a7,7 0 0 1 7,7 v-3.5 h${-p.w} z` }, node);
+    el("text", { class: "t-schema", x: 12, y: 17 }, node).textContent = t.schema + (t.kind !== "table" ? `  ·  ${t.kind}` : "");
+    el("text", { class: "t-name mono", x: 12, y: 34 }, node).textContent = t.name;
+    const rw = t.role.length * 6.4 + 14;
+    const rg = el("g", { class: "role", style: `--rc:${roleColor(t.role)}`, transform: `translate(${p.w - rw - 10},12)` }, node);
+    el("rect", { width: rw, height: 17, rx: 4 }, rg);
+    el("text", { x: rw / 2, y: 12, "text-anchor": "middle" }, rg).textContent = t.role.toUpperCase();
+    const ttl = el("title", {}, node);
+    ttl.textContent = `${t.id}${t.desc ? "\n" + t.desc : ""}`;
+    const cols = visibleCols(t);
+    const rowsG = el("g", { class: "rows" }, node);
+    cols.forEach((c, i) => {
+      const r = el("g", { class: "row", "data-col": c.n, transform: `translate(0,${HEAD + i * ROW})` }, rowsG);
+      el("rect", { class: "row-bg", x: 1, width: p.w - 2, height: ROW }, r);
+      const badges = [];
+      if (t.pkSet.has(c.n)) badges.push(["PK", "b-pk"]); else if (t.ukSet.has(c.n)) badges.push(["UK", "b-uk"]);
+      if (t.fkCols.has(c.n)) badges.push(["FK", "b-fk"]); else if (t.jkCols.has(c.n)) badges.push(["JK", "b-jk"]);
+      else if (t.auditCols.has(c.n) && !badges.length) badges.push(["LD", "b-au"]);
+      badges.slice(0, 2).forEach(([txt, cls], bi) => {
+        el("text", { class: `bdg ${cls}`, x: 8 + bi * 17, y: 13.5 }, r).textContent = txt;
+      });
+      el("text", { class: "c-name mono", x: 44, y: 13.5 }, r).textContent = c.n;
+      const ty = el("text", { class: "c-type mono", x: p.w - 10, y: 13.5, "text-anchor": "end" }, r);
+      ty.textContent = c.t + (c.nn ? "" : "?");
+      const ct = el("title", {}, r);
+      ct.textContent = `${t.id}.${c.n}  ${c.t}${c.nn ? " NOT NULL" : " (nullable)"}${c.d ? "\n" + c.d : ""}`;
+    });
+    if (cols.length < t.cols.length) {
+      el("text", { class: "more", x: 12, y: HEAD + cols.length * ROW + 14 }, node)
+        .textContent = `+ ${t.cols.length - cols.length} more columns`;
+    }
+    tableNodes.set(t.id, node);
+  });
+}
+
+function rowY(t, cols) {
+  const vis = visibleCols(t);
+  for (const c of cols) {
+    const i = vis.findIndex(v => v.n === c);
+    if (i >= 0) return HEAD + i * ROW + ROW / 2;
+  }
+  return HEAD / 2;
+}
+function linkPath(l) {
+  const a = pos.get(l.from), b = pos.get(l.to);
+  const ya = a.y + rowY(T.get(l.from), l.fromCols), yb = b.y + rowY(T.get(l.to), l.toCols);
+  let x1, x2, d1, d2;
+  if (l.from === l.to) { x1 = a.x + a.w; x2 = a.x + a.w; d1 = 1; d2 = 1; }
+  else if (b.x >= a.x + a.w - 4) { x1 = a.x + a.w; d1 = 1; x2 = b.x; d2 = -1; }
+  else if (b.x + b.w <= a.x + 4) { x1 = a.x; d1 = -1; x2 = b.x + b.w; d2 = 1; }
+  else { x1 = a.x + a.w; x2 = b.x + b.w; d1 = 1; d2 = 1; }
+  if (d1 === d2) {
+    const m = Math.max(x1, x2) + 46 + Math.min(140, Math.abs(yb - ya) * 0.12);
+    return `M${x1},${ya} C${m},${ya} ${m},${yb} ${x2},${yb}`;
+  }
+  const c = Math.max(50, Math.abs(x2 - x1) * 0.42);
+  return `M${x1},${ya} C${x1 + d1 * c},${ya} ${x2 + d2 * c},${yb} ${x2},${yb}`;
+}
+function markers(l, active) {
+  const s = active ? "-a" : "";
+  const start = l.card === "1:1" ? "m-one" : "m-many";
+  const end = l.card === "N:M" ? "m-many" : l.optional ? "m-zone" : "m-one";
+  return [`url(#${start}${s})`, `url(#${end}${s})`];
+}
+
+let active = new Set();
+function linkShown(l) {
+  if (!isVisibleTable(l.from) || !isVisibleTable(l.to)) return false;
+  if (active.has(l.id)) return true;
+  if (!ui.kinds[l.kind]) return false;
+  return !l.audit || ui.audit || view.audit;
+}
+const linkNodes = new Map();
+function renderLinks() {
+  const g = $("links");
+  g.textContent = ""; linkNodes.clear();
+  links.forEach(l => {
+    if (!linkShown(l)) return;
+    const d = linkPath(l);
+    const lg = el("g", { "data-id": l.id }, g);
+    const [ms, me] = markers(l, false);
+    const line = el("path", { class: `lk ${l.kind}${l.audit ? " audit" : ""}`, d, "marker-start": ms, "marker-end": me, id: `p-${l.id}` }, lg);
+    const hit = el("path", { class: "hitline", d }, lg);
+    hit.dataset.link = l.id;
+    linkNodes.set(l.id, { line, hit });
+  });
+  applySelection();
+}
+function updateLinkGeometry(onlyTable) {
+  for (const [id, n] of linkNodes) {
+    const l = L.get(id);
+    if (onlyTable && l.from !== onlyTable && l.to !== onlyTable) continue;
+    const d = linkPath(l);
+    n.line.setAttribute("d", d); n.hit.setAttribute("d", d);
+  }
+  $("flows").querySelectorAll("path.flow").forEach(p => {
+    const id = p.dataset.link;
+    if (!onlyTable || L.get(id).from === onlyTable || L.get(id).to === onlyTable) p.setAttribute("d", linkPath(L.get(id)));
+  });
+}
+function renderAll() {
+  layout(); renderLanes(); renderTables(); renderLinks();
+}
+
+// ---------- selection ----------
+function selectionLinks() {
+  if (!sel) return { links: [], cols: new Map(), tables: new Set(), main: new Set() };
+  let ls = [];
+  if (sel.type === "table") ls = T.get(sel.id).links;
+  else if (sel.type === "col") ls = T.get(sel.id).links.filter(l =>
+    (l.from === sel.id && l.fromCols.includes(sel.col)) || (l.to === sel.id && l.toCols.includes(sel.col)));
+  else if (sel.type === "link") ls = [L.get(sel.id)];
+  else if (sel.type === "path") ls = sel.steps.map(s => s.l);
+  const cols = new Map(), tbls = new Set(), main = new Set();
+  const addCol = (t, c) => { if (!cols.has(t)) cols.set(t, new Set()); cols.get(t).add(c); };
+  ls.forEach(l => {
+    l.fromCols.forEach(c => addCol(l.from, c)); l.toCols.forEach(c => addCol(l.to, c));
+    tbls.add(l.from); tbls.add(l.to);
+  });
+  if (sel.type === "table" || sel.type === "col") { tbls.add(sel.id); main.add(sel.id); }
+  if (sel.type === "col") addCol(sel.id, sel.col);
+  if (sel.type === "path") { main.add(sel.start); main.add(sel.end); tbls.add(sel.start); }
+  return { links: ls, cols, tables: tbls, main };
+}
+function applySelection() {
+  const s = selectionLinks();
+  const prev = active;
+  active = new Set(s.links.map(l => l.id));
+  // a selected audit or switched-off link must be drawn: re-render when the set of drawn links changes
+  const needRender = [...active, ...prev].some(id => !linkNodes.has(id) !== !linkShown(L.get(id)));
+  if (needRender) { renderLinks(); return; }
+  const any = !!sel;
+  for (const [id, node] of tableNodes) {
+    node.classList.toggle("sel", s.main.has(id));
+    node.classList.toggle("near", any && s.tables.has(id) && !s.main.has(id));
+    node.classList.toggle("dim", any && ui.dim && !s.tables.has(id));
+    const hl = s.cols.get(id);
+    node.querySelectorAll(".row").forEach(r => r.classList.toggle("hl", !!hl && hl.has(r.dataset.col)));
+  }
+  for (const [id, n] of linkNodes) {
+    const on = active.has(id), l = L.get(id);
+    n.line.classList.toggle("active", on);
+    n.line.classList.toggle("dim", any && !on);
+    const [ms, me] = markers(l, on);
+    n.line.setAttribute("marker-start", ms); n.line.setAttribute("marker-end", me);
+    if (on) n.line.parentNode.parentNode.appendChild(n.line.parentNode); // draw on top
+  }
+  renderFlows();
+}
+function renderFlows() {
+  const g = $("flows");
+  g.textContent = "";
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let n = 0;
+  active.forEach(id => {
+    if (!linkNodes.has(id)) return;
+    const l = L.get(id);
+    const d = linkPath(l);
+    const p = el("path", { class: "flow", d }, g);
+    p.dataset.link = id;
+    if (!reduce && n < 60) {
+      const dot = el("circle", { class: "dot", r: 4.2 }, g);
+      const am = el("animateMotion", { dur: "2.4s", repeatCount: "indefinite", begin: `${(n % 6) * -0.4}s` }, dot);
+      el("mpath", { href: `#p-${id}` }, am);
+    }
+    n++;
+  });
+}
+function select(s, opts = {}) {
+  sel = s;
+  applySelection();
+  showDetails();
+  if (opts.center && s && (s.type === "table" || s.type === "col")) centerOn(s.id);
+  if (opts.center && s && s.type === "link") centerOnLink(L.get(s.id));
+}
+
+// ---------- pan and zoom ----------
+const svg = $("svg"), vp = $("viewport");
+function applyTransform() {
+  vp.setAttribute("transform", `translate(${tx},${ty}) scale(${k})`);
+  $("zoomVal").textContent = Math.round(k * 100) + "%";
+}
+function zoomAt(f, cx, cy) {
+  const nk = Math.min(3, Math.max(0.04, k * f));
+  tx = cx - (cx - tx) * (nk / k); ty = cy - (cy - ty) * (nk / k); k = nk;
+  applyTransform();
+}
+function bbox(ids) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const take = (x, y, w, h) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + w); y1 = Math.max(y1, y + h); };
+  if (ids) ids.forEach(id => { const p = pos.get(id); if (p && isVisibleTable(id)) take(p.x, p.y, p.w, p.h); });
+  else {
+    laneBoxes.forEach(b => take(b.x, 0, b.w, b.h));
+    for (const [id, p] of pos) if (isVisibleTable(id)) take(p.x, p.y, p.w, p.h);
+  }
+  return isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+}
+function animateTo(ntx, nty, nk) {
+  const s = { tx, ty, k }, t0 = performance.now(), dur = 320;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { tx = ntx; ty = nty; k = nk; applyTransform(); return; }
+  const step = now => {
+    const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    tx = s.tx + (ntx - s.tx) * e; ty = s.ty + (nty - s.ty) * e; k = s.k + (nk - s.k) * e;
+    applyTransform();
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function fit(ids, animate = true) {
+  const b = bbox(ids);
+  if (!b) return;
+  const r = svg.getBoundingClientRect(), m = 40;
+  const nk = Math.min(1.4, Math.max(0.04, Math.min((r.width - 2 * m) / b.w, (r.height - 2 * m) / b.h)));
+  const ntx = (r.width - b.w * nk) / 2 - b.x * nk, nty = (r.height - b.h * nk) / 2 - b.y * nk;
+  animate ? animateTo(ntx, nty, nk) : (tx = ntx, ty = nty, k = nk, applyTransform());
+}
+function centerOn(id) {
+  const p = pos.get(id);
+  if (!p) return;
+  const r = svg.getBoundingClientRect();
+  const nk = Math.max(k, 0.75);
+  animateTo(r.width / 2 - (p.x + p.w / 2) * nk, r.height / 2 - (p.y + Math.min(p.h, r.height / nk * 0.8) / 2) * nk, nk);
+}
+function centerOnLink(l) {
+  const ids = new Set([l.from, l.to]);
+  const b = bbox(ids);
+  if (!b) return;
+  const r = svg.getBoundingClientRect();
+  if (b.w * k < r.width - 80 && b.h * k < r.height - 80) {
+    animateTo(r.width / 2 - (b.x + b.w / 2) * k, r.height / 2 - (b.y + b.h / 2) * k, k);
+  } else fit(ids);
+}
+
+svg.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = svg.getBoundingClientRect();
+  const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+  zoomAt(Math.exp(-dy * 0.0016), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+
+const pointers = new Map();
+let drag = null, pinch = null;
+svg.addEventListener("pointerdown", e => {
+  if (e.button !== 0 && e.pointerType === "mouse") return;
+  svg.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; drag = null; return;
+  }
+  const tblNode = e.target.closest(".tbl");
+  const hit = e.target.closest(".hitline");
+  if (hit) { drag = { type: "click-link", id: hit.dataset.link, x: e.clientX, y: e.clientY, moved: false }; return; }
+  if (tblNode) {
+    const id = tblNode.dataset.id, p = pos.get(id);
+    const row = e.target.closest(".row");
+    const inHead = !row;
+    drag = { type: inHead ? "table" : "click-row", id, col: row && row.dataset.col, x: e.clientX, y: e.clientY, ox: p.x, oy: p.y, moved: false };
+    return;
+  }
+  drag = { type: "pan", x: e.clientX, y: e.clientY, otx: tx, oty: ty, moved: false };
+});
+svg.addEventListener("pointermove", e => {
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pointers.size === 2) {
+    const [a, b] = [...pointers.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y), r = svg.getBoundingClientRect();
+    zoomAt(d / pinch.d, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+    pinch.d = d; return;
+  }
+  if (!drag) { hover(e); return; }
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+  if (drag.type === "pan" && drag.moved) {
+    svg.classList.add("panning"); tx = drag.otx + dx; ty = drag.oty + dy; applyTransform();
+  } else if (drag.type === "table" && drag.moved) {
+    const p = pos.get(drag.id);
+    p.x = Math.round(drag.ox + dx / k); p.y = Math.round(drag.oy + dy / k);
+    tableNodes.get(drag.id).setAttribute("transform", `translate(${p.x},${p.y})`);
+    updateLinkGeometry(drag.id);
+  }
+});
+function endPointer(e) {
+  pointers.delete(e.pointerId);
+  if (pinch) { if (pointers.size < 2) pinch = null; return; }
+  if (!drag) return;
+  const d = drag; drag = null;
+  svg.classList.remove("panning");
+  if (d.type === "table" && d.moved) {
+    if (view.mode === "all") { const p = pos.get(d.id); saved[d.id] = [p.x, p.y]; save(STORE_POS, saved); }
+    return;
+  }
+  if (d.moved) return;
+  if (d.type === "click-link") select({ type: "link", id: d.id });
+  else if (d.type === "table") select({ type: "table", id: d.id });
+  else if (d.type === "click-row") {
+    const same = sel && sel.type === "col" && sel.id === d.id && sel.col === d.col;
+    select(same ? { type: "table", id: d.id } : { type: "col", id: d.id, col: d.col });
+  } else if (d.type === "pan") select(null);
+}
+svg.addEventListener("pointerup", endPointer);
+svg.addEventListener("pointercancel", endPointer);
+
+// hover tooltip on lines
+const tip = $("tip");
+let hoverId = null;
+function hover(e) {
+  const hit = e.target.closest && e.target.closest(".hitline");
+  const id = hit ? hit.dataset.link : null;
+  if (id !== hoverId) {
+    if (hoverId && linkNodes.has(hoverId)) linkNodes.get(hoverId).line.classList.remove("hover");
+    hoverId = id;
+    if (id && linkNodes.has(id) && !active.has(id)) linkNodes.get(id).line.classList.add("hover");
+  }
+  if (!id) { tip.style.display = "none"; return; }
+  const l = L.get(id);
+  tip.innerHTML = `<div class="mono">${esc(l.from)}.<b>${esc(l.fromCols.join(", "))}</b></div>`
+    + `<div class="mono">&rarr; ${esc(l.to)}.<b>${esc(l.toCols.join(", "))}</b></div>`
+    + `<div style="color:var(--muted)">${esc(KIND_SHORT[l.kind])}${l.audit ? " · load audit" : ""} · ${esc(l.card)} · click for SQL</div>`;
+  const r = $("canvas").getBoundingClientRect();
+  tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX - r.left + 14, r.width - tip.offsetWidth - 8) + "px";
+  tip.style.top = Math.min(e.clientY - r.top + 14, r.height - tip.offsetHeight - 8) + "px";
+}
+svg.addEventListener("pointerleave", () => { tip.style.display = "none"; });
+
+// ---------- SQL ----------
+function aliasMaker() {
+  const used = new Set();
+  return id => {
+    const name = T.get(id).name.replace(/^v_/, "");
+    let base = name.split("_").filter(Boolean).map(w => w[0]).join("").slice(0, 4) || "t";
+    if (["as", "on", "or", "in", "is", "to", "do", "by", "if"].includes(base)) base += "x";
+    let a = base, i = 2;
+    while (used.has(a)) a = base + i++;
+    used.add(a);
+    return a;
+  };
+}
+function condition(l, c, p) {
+  if (l.kind === "range") return l.condition.replaceAll("{c}", c).replaceAll("{p}", p);
+  const parts = l.fromCols.map((fc, i) => {
+    const op = l.note && /IS NOT DISTINCT FROM/.test(l.note) && fc === "customer_no" ? "IS NOT DISTINCT FROM" : "=";
+    return `${p}.${l.toCols[i]} ${op} ${c}.${fc}`;
+  });
+  if (l.extra) parts.push(l.extra.replaceAll("{c}", c).replaceAll("{p}", p));
+  return parts.join("\n AND ");
+}
+function linkSql(l) {
+  const alias = aliasMaker();
+  const c = alias(l.from), p = l.from === l.to ? alias(l.to + "#") : alias(l.to);
+  const join = l.optional || l.card === "N:M" ? "LEFT JOIN" : "JOIN";
+  return [
+    `-- ${l.from} -> ${l.to} (${l.card}, ${KIND_SHORT[l.kind]})`,
+    `SELECT ${c}.*, ${p}.*`,
+    `FROM ${l.from} AS ${c}`,
+    `${join} ${l.to} AS ${p}`,
+    `  ON ${condition(l, c, p).replaceAll("\n", "\n ")}`,
+    "LIMIT 100;",
+  ].join("\n");
+}
+function tableSql(t) {
+  const a = aliasMaker()(t.id);
+  const names = t.cols.map(c => c.n);
+  const lines = [`SELECT ${names.map((n, i) => (i ? "     , " : "") + `${a}.${n}`).join("\n")}`, `FROM ${t.id} AS ${a}`];
+  if (names.includes("is_current")) lines.push(`WHERE ${a}.is_current`);
+  else if (names.includes("valid_from") && names.includes("valid_to"))
+    lines.push(`WHERE ${a}.valid_from <= CURRENT_DATE`, `  AND (${a}.valid_to IS NULL OR CURRENT_DATE < ${a}.valid_to)`);
+  if (t.grain.length) lines.push(`ORDER BY ${t.grain.map(g => `${a}.${g}`).join(", ")}`);
+  lines.push("LIMIT 100;");
+  return lines.join("\n");
+}
+function pathSql(start, steps) {
+  const alias = aliasMaker();
+  const al = new Map([[start, alias(start)]]);
+  const out = [`-- join path: ${[start, ...steps.map(s => s.forward ? s.l.to : s.l.from)].join(" -> ")}`,
+    `SELECT ${al.get(start)}.*`, `FROM ${start} AS ${al.get(start)}`];
+  steps.forEach(({ l, forward }) => {
+    const next = forward ? l.to : l.from;
+    const an = alias(next); al.set(next, an);
+    const c = forward ? al.get(l.from) : an, p = forward ? an : al.get(l.to);
+    const many = !forward || l.card === "N:M";
+    if (many) out.push(`-- ${next}: several rows per ${forward ? l.from : l.to} row are possible`);
+    const join = forward && !l.optional && l.card !== "N:M" ? "JOIN" : "LEFT JOIN";
+    out.push(`${join} ${next} AS ${an}`, `  ON ${condition(l, c, p).replaceAll("\n", "\n ")}`);
+  });
+  out.push("LIMIT 100;");
+  return out.join("\n");
+}
+async function copy(text, btn) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    ta.remove();
+  }
+  if (btn) { const o = btn.textContent; btn.textContent = ok ? "Copied" : "Copy failed"; setTimeout(() => { btn.textContent = o; }, 1200); }
+}
+
+// ---------- join path search ----------
+function findPath(from, to, withAudit) {
+  const dist = new Map([[from, 0]]), prev = new Map(), done = new Set();
+  while (true) {
+    let u = null, best = Infinity;
+    for (const [id, d] of dist) if (!done.has(id) && d < best) { best = d; u = id; }
+    if (u === null) return null;
+    if (u === to) break;
+    done.add(u);
+    T.get(u).links.forEach(l => {
+      if (l.from === l.to || (l.audit && !withAudit)) return;
+      const v = l.from === u ? l.to : l.from;
+      const w = 1 + (l.card === "N:M" ? 2 : 0) + (l.kind === "range" ? 2 : 0) + (l.audit ? 6 : 0) + (l.from === u ? 0 : 0.3);
+      if (best + w < (dist.get(v) ?? Infinity)) { dist.set(v, best + w); prev.set(v, { l, forward: l.from === u, u }); }
+    });
+  }
+  const steps = [];
+  for (let v = to; v !== from; v = prev.get(v).u) steps.unshift(prev.get(v));
+  return steps;
+}
+
+// ---------- side panel ----------
+const paneD = $("paneDetails"), paneP = $("panePath");
+function tlink(id) {
+  return T.has(id) ? `<a class="lnk mono" data-goto="${esc(id)}">${esc(id)}</a>`
+    : `<span class="mono" title="Not in this diagram: see database_erd.html">${esc(id)}</span>`;
+}
+function extItem(x) {
+  const pair = x.out ? `${x.cols.join(", ")} &rarr; ${esc(x.other)}.${x.otherCols.join(", ")}`
+    : `${esc(x.other)}.${x.otherCols.join(", ")} &rarr; ${x.cols.join(", ")}`;
+  return `<span class="jl ext"><span class="mono">${pair}</span><br>`
+    + `<small>${x.out ? "references" : "referenced by"} · ${esc(KIND_SHORT[x.kind])}${x.audit ? " · load audit" : ""} · ${esc(x.card)}</small></span>`;
+}
+function keyBadges(t, c) {
+  const b = [];
+  if (t.pkSet.has(c)) b.push('<span class="pk">PK</span>'); else if (t.ukSet.has(c)) b.push('<span class="uk">UK</span>');
+  if (t.fkCols.has(c)) b.push('<span class="fk">FK</span>'); else if (t.jkCols.has(c)) b.push('<span class="jk">JK</span>');
+  else if (t.auditCols.has(c)) b.push('<span class="au">LD</span>');
+  return b.join(" ");
+}
+function joinItem(l, fromTable) {
+  const out = l.from === fromTable;
+  const other = out ? l.to : l.from;
+  const pair = out ? `${l.fromCols.join(", ")} &rarr; ${esc(other)}.${l.toCols.join(", ")}`
+    : `${esc(other)}.${l.fromCols.join(", ")} &rarr; ${l.toCols.join(", ")}`;
+  return `<span class="jl" data-link="${l.id}"><span class="mono">${pair}</span><br>`
+    + `<small>${out ? "references" : "referenced by"} · ${esc(KIND_SHORT[l.kind])}${l.audit ? " · load audit" : ""} · ${esc(l.card)}</small></span>`;
+}
+function bridgeText(t) {
+  if (t.role !== "bridge") return "";
+  const parents = [...new Set(t.links.filter(l => l.from === t.id && !l.audit).map(l => l.to))];
+  return parents.length >= 2 ? `<div class="note">Bridge between ${parents.map(tlink).join(" and ")}.</div>` : "";
+}
+function showDetails() {
+  switchTab("details");
+  if (!sel) { paneD.innerHTML = overviewHtml(); return; }
+  if (sel.type === "link") { paneD.innerHTML = linkHtml(L.get(sel.id)); return; }
+  if (sel.type === "path") { paneD.innerHTML = `<h2>Join path</h2><p>${sel.steps.length} joins from ${tlink(sel.start)} to ${tlink(sel.end)}. See the Join path tab.</p>`; return; }
+  const t = T.get(sel.id);
+  paneD.innerHTML = tableHtml(t);
+  if (sel.type === "col") {
+    const tr = paneD.querySelector(`tr[data-col="${CSS.escape(sel.col)}"]`);
+    if (tr) { tr.classList.add("on"); tr.scrollIntoView({ block: "nearest" }); }
+  }
+}
+function tableHtml(t) {
+  const out = t.links.filter(l => l.from === t.id), inc = t.links.filter(l => l.to === t.id && l.from !== t.id);
+  const order = (a, b) => (a.audit - b.audit) || a.kind.localeCompare(b.kind);
+  return `<h2 class="mono">${esc(t.id)}</h2>
+  <div class="meta"><span><i class="sw" style="--sc:${schemaColor(t.schema)}"></i> ${esc(t.schema)}</span>
+    <span class="role-pill" style="--rc:${roleColor(t.role)}">${esc(t.role.toUpperCase())}</span>
+    <span>${esc(t.kind)}</span><span>${esc(t.owner)}</span><span>${t.cols.length} columns</span></div>
+  ${t.desc ? `<p class="desc">${esc(t.desc)}</p>` : ""}
+  ${bridgeText(t)}
+  <div class="kv" style="margin-top:8px"><span>Grain / key</span><span class="mono">${t.grain.length ? esc(t.grain.join(", ")) : "not defined"}${t.grainSource ? ` <small style="color:var(--muted)">(${esc(t.grainSource)})</small>` : ""}</span>
+  ${t.group !== "Other" ? `<span>Subject</span><span>${esc(t.group)}</span>` : ""}</div>
+  <div class="row-btns">
+    <button class="btn" data-act="focus">Show with neighbours</button>
+    <button class="btn" data-act="center">Center</button>
+    <button class="btn" data-act="pathfrom">Join path from here</button>
+  </div>
+  <h3>SELECT starter</h3>
+  <pre class="sql mono">${esc(tableSql(t))}</pre>
+  <div class="row-btns"><button class="btn" data-copy="table">Copy SQL</button></div>
+  <h3>References (${out.length})</h3>${out.sort(order).map(l => joinItem(l, t.id)).join("") || "<p>none</p>"}
+  <h3>Referenced by (${inc.length})</h3>${inc.sort(order).map(l => joinItem(l, t.id)).join("") || "<p>none</p>"}
+  ${t.external && t.external.length ? `<h3>Joins outside ${esc(t.schema)} (${t.external.length})</h3>
+    <p class="meta">Not drawn here; the full diagram database_erd.html shows them.</p>
+    ${[...t.external].sort((a, b) => a.audit - b.audit).map(extItem).join("")}` : ""}
+  ${t.builtFrom.length ? `<h3>Built from (dbt)</h3><div class="taglist">${t.builtFrom.map(tlink).join("")}</div>` : ""}
+  ${t.usedBy.length ? `<h3>Used by (dbt)</h3><div class="taglist">${t.usedBy.map(tlink).join("")}</div>` : ""}
+  <h3>Columns</h3>
+  <table class="cols"><tbody>${t.cols.map(c => `<tr data-col="${esc(c.n)}"><td class="k">${keyBadges(t, c.n)}</td>
+    <td><span class="mono">${esc(c.n)}</span><div class="ds">${esc(c.d)}</div></td>
+    <td class="ty mono">${esc(c.t)}${c.nn ? "" : "?"}</td></tr>`).join("")}</tbody></table>`;
+}
+function linkHtml(l) {
+  return `<h2>Join</h2>
+  <div class="mono" style="margin:6px 0">${tlink(l.from)}.<b>${esc(l.fromCols.join(", "))}</b><br>&rarr; ${tlink(l.to)}.<b>${esc(l.toCols.join(", "))}</b></div>
+  <div class="kv"><span>Type</span><span>${esc(KIND_TEXT[l.kind])}${l.audit ? " (load audit)" : ""}</span>
+  <span>Cardinality</span><span>${esc(l.card)}: ${esc(CARD_TEXT[l.card])}</span>
+  <span>FK side</span><span>${l.optional ? "can be empty: use LEFT JOIN to keep all rows" : "always filled"}</span>
+  ${l.name ? `<span>Constraint</span><span class="mono">${esc(l.name)}</span>` : ""}</div>
+  ${l.note ? `<div class="note">${esc(l.note)}</div>` : ""}
+  <h3>SQL</h3><pre class="sql mono">${esc(linkSql(l))}</pre>
+  <div class="row-btns"><button class="btn" data-copy="link">Copy SQL</button>
+  <button class="btn" data-goto="${esc(l.from)}">Go to ${esc(T.get(l.from).name)}</button>
+  <button class="btn" data-goto="${esc(l.to)}">Go to ${esc(T.get(l.to).name)}</button></div>`;
+}
+function overviewHtml() {
+  const m = DATA.meta;
+  return `<h2>Overview</h2>
+  <p>${m.scope ? `All tables and views of the schema <span class="mono">${esc(m.scope)}</span>, one lane per
+  subject. Joins to tables of other schemas (${m.external}) are not drawn; each table lists them in this panel.`
+  : `All tables and views of the database <span class="mono">freight</span> with their keys and joins.`}
+  Click a table, a column or a line to see its joins flow from the foreign key column to the key column,
+  with SQL you can copy.</p>
+  <div class="kv"><span>Tables and views</span><span>${m.tables}</span><span>Columns</span><span>${m.columns}</span>
+  <span>Joins</span><span>${m.links}</span><span>Built</span><span>${esc(m.builtAt)}${m.commit ? ` (commit ${esc(m.commit)})` : ""}</span>
+  ${m.manifestAt ? `<span>dbt manifest</span><span>${esc(m.manifestAt)} UTC</span>` : ""}</div>
+  <h3>${m.scope ? "Lanes" : "Layers"}, left to right</h3>
+  <div class="lanes-list">${DATA.lanes.map(l => `<div><b style="color:${schemaColor(l.color || l.id)}">${esc(l.label)}</b><span>${l.count}${l.text ? " · " + esc(l.text) : ""}</span></div>`).join("")}</div>
+  <h3>Analysis views</h3>
+  <div class="taglist">${DATA.presets.map(p => `<a class="lnk" data-preset="${esc(p.id)}">${esc(p.label)}</a>`).join("")}</div>
+  <div class="note">Lines without a foreign key come from dbt tests and from <span class="mono">docs/erd/joins.yaml</span>.
+  Every documented join was checked against the live database when this file was built.</div>
+  ${DATA.warnings.length ? `<div class="note warn">${DATA.warnings.map(esc).join("<br>")}</div>` : ""}`;
+}
+function pathHtml(from = "", to = "") {
+  return `<h2>Join path</h2>
+  <p>Find the shortest chain of joins between two tables and get the SQL.</p>
+  <div class="pathform">
+    <label>From table<input type="text" id="pFrom" class="mono" list="tableList" value="${esc(from)}"></label>
+    <label>To table<input type="text" id="pTo" class="mono" list="tableList" value="${esc(to)}"></label>
+    <label><input type="checkbox" id="pAudit"> also use load audit joins (load_id)</label>
+    <div class="row-btns"><button class="btn" id="pGo">Find path</button><button class="btn" id="pSwap">Swap</button></div>
+  </div>
+  <div id="pOut"></div>
+  <datalist id="tableList">${tables.map(t => `<option value="${esc(t.id)}">`).join("")}</datalist>`;
+}
+function runPath() {
+  const f = $("pFrom").value.trim(), t = $("pTo").value.trim(), out = $("pOut");
+  if (!T.has(f) || !T.has(t)) { out.innerHTML = '<div class="note warn">Choose two existing tables, e.g. quote.quote_line and ref.customer.</div>'; return; }
+  if (f === t) { out.innerHTML = '<div class="note">Same table: nothing to join.</div>'; return; }
+  const steps = findPath(f, t, $("pAudit").checked);
+  if (!steps) { out.innerHTML = '<div class="note warn">No join path between these tables.</div>'; return; }
+  const sql = pathSql(f, steps);
+  out.innerHTML = `<h3>${steps.length} ${steps.length === 1 ? "join" : "joins"}</h3>
+    ${steps.map(s => joinItem(s.l, s.forward ? s.l.from : s.l.to)).join("")}
+    ${steps.some(s => s.l.note) ? steps.filter(s => s.l.note).map(s => `<div class="note">${esc(s.l.note)}</div>`).join("") : ""}
+    <h3>SQL</h3><pre class="sql mono">${esc(sql)}</pre>
+    <div class="row-btns"><button class="btn" id="pCopy">Copy SQL</button><button class="btn" id="pShow">Show only these tables</button></div>`;
+  $("pCopy").onclick = e => copy(sql, e.target);
+  const ids = new Set([f, ...steps.map(s => s.l.from), ...steps.map(s => s.l.to)]);
+  $("pShow").onclick = () => {
+    const keep = sel;
+    setView({ mode: "focus", ids, label: `Path ${T.get(f).name} to ${T.get(t).name}` });
+    sel = keep; applySelection();
+  };
+  sel = { type: "path", steps, start: f, end: t };
+  applySelection();
+  const missing = [...ids].some(id => !pos.has(id) || !isVisibleTable(id));
+  if (!missing) fit(ids);
+}
+function switchTab(name) {
+  $("tabDetails").classList.toggle("on", name === "details");
+  $("tabPath").classList.toggle("on", name === "path");
+  paneD.hidden = name !== "details"; paneP.hidden = name !== "path";
+  if (name === "path" && !paneP.dataset.ready) openPath();
+}
+function openPath(from, to) {
+  paneP.innerHTML = pathHtml(from, to); paneP.dataset.ready = "1";
+  $("pGo").onclick = runPath;
+  $("pSwap").onclick = () => { const a = $("pFrom").value; $("pFrom").value = $("pTo").value; $("pTo").value = a; };
+  paneP.querySelectorAll("input[type=text]").forEach(i => i.addEventListener("keydown", e => { if (e.key === "Enter") runPath(); }));
+}
+$("tabDetails").onclick = () => switchTab("details");
+$("tabPath").onclick = () => switchTab("path");
+$("panel").addEventListener("click", e => {
+  const g = e.target.closest("[data-goto]");
+  if (g) { const id = g.dataset.goto; ensureVisible(id); select({ type: "table", id }, { center: true }); return; }
+  const jl = e.target.closest("[data-link]");
+  if (jl) { const l = L.get(jl.dataset.link); ensureVisible(l.from); ensureVisible(l.to); select({ type: "link", id: l.id }, { center: true }); return; }
+  const pr = e.target.closest("[data-preset]");
+  if (pr) { $("view").value = pr.dataset.preset; applyViewSelect(); return; }
+  const tr = e.target.closest("tr[data-col]");
+  if (tr && sel && (sel.type === "table" || sel.type === "col")) {
+    const id = sel.id; select({ type: "col", id, col: tr.dataset.col }); centerOn(id); return;
+  }
+  const cp = e.target.closest("[data-copy]");
+  if (cp) {
+    const text = cp.dataset.copy === "table" ? tableSql(T.get(sel.id)) : linkSql(L.get(sel.id));
+    copy(text, cp); return;
+  }
+  const act = e.target.closest("[data-act]");
+  if (act && sel) {
+    const id = sel.id, t = T.get(id);
+    if (act.dataset.act === "center") centerOn(id);
+    if (act.dataset.act === "focus") {
+      const ids = new Set([id, ...t.links.filter(l => !l.audit || ui.audit).flatMap(l => [l.from, l.to])]);
+      setView({ mode: "focus", ids, label: `Neighbours of ${t.name}` });
+      select({ type: "table", id });
+    }
+    if (act.dataset.act === "pathfrom") { openPath(id, ""); switchTab("path"); $("pTo").focus(); }
+  }
+});
+function ensureVisible(id) {
+  const t = T.get(id);
+  let changed = false;
+  if (ui.hidden.includes(t.schema)) { ui.hidden = ui.hidden.filter(s => s !== t.schema); changed = true; buildChips(); }
+  if (view.mode !== "all" && !view.ids.has(id)) { view.ids.add(id); changed = true; }
+  if (changed) { persistUi(); renderAll(); }
+}
+
+// ---------- views ----------
+function buildViewSelect() {
+  const s = $("view");
+  s.innerHTML = `<option value="all">All tables</option>` + DATA.presets.map(p => `<option value="${esc(p.id)}">${esc(p.label)}</option>`).join("")
+    + (view.mode === "focus" && view.label ? `<option value="custom">${esc(view.label)}</option>` : "");
+  s.value = view.mode === "all" ? "all" : view.preset || "custom";
+}
+function setView(v) {
+  view = v;
+  sel = null;
+  if (!paneD.hidden) paneD.innerHTML = overviewHtml();
+  buildViewSelect();
+  renderAll();
+  fit(v.mode === "all" ? null : v.ids);
+}
+function applyViewSelect() {
+  const val = $("view").value;
+  if (val === "all") setView({ mode: "all", ids: null, label: "" });
+  else if (val !== "custom") {
+    const p = DATA.presets.find(x => x.id === val);
+    setView({ mode: "focus", ids: new Set(p.tables), label: p.label, preset: p.id, audit: !!p.audit });
+  }
+}
+$("view").onchange = applyViewSelect;
+
+// ---------- toolbar ----------
+function buildChips() {
+  const sc = $("schemaChips");
+  sc.querySelectorAll(".chip").forEach(c => c.remove());
+  ["ops", "bronze", "silver", "ref", "app", "quote", "gold"].filter(s => !DATA.meta.scope || s === DATA.meta.scope).forEach(s => {
+    const n = tables.filter(t => t.schema === s).length;
+    const b = document.createElement("button");
+    b.className = "chip" + (ui.hidden.includes(s) ? " off" : "");
+    b.style.setProperty("--c", schemaColor(s));
+    b.innerHTML = `<i></i>${s}<small style="color:var(--muted)">${n}</small>`;
+    b.title = `Show or hide schema ${s}`;
+    b.onclick = () => {
+      ui.hidden = ui.hidden.includes(s) ? ui.hidden.filter(x => x !== s) : [...ui.hidden, s];
+      persistUi(); buildChips(); renderAll();
+    };
+    sc.appendChild(b);
+  });
+  const kc = $("kindChips");
+  kc.querySelectorAll(".chip").forEach(c => c.remove());
+  [["fk", "FK"], ["tested", "dbt test"], ["logical", "documented"], ["range", "range"]].forEach(([kd, label]) => {
+    const n = links.filter(l => l.kind === kd && !l.audit).length;
+    const b = document.createElement("button");
+    b.className = "chip" + (ui.kinds[kd] ? "" : " off");
+    b.innerHTML = `${label}<small style="color:var(--muted)">${n}</small>`;
+    b.onclick = () => { ui.kinds[kd] = !ui.kinds[kd]; persistUi(); buildChips(); renderLinks(); };
+    kc.appendChild(b);
+  });
+  const au = document.createElement("button");
+  au.className = "chip" + (ui.audit ? " on" : " off");
+  au.innerHTML = `load audit<small style="color:var(--muted)">${links.filter(l => l.audit).length}</small>`;
+  au.title = "Joins on load_id / extraction_id to the ops load logs";
+  au.onclick = () => { ui.audit = !ui.audit; persistUi(); buildChips(); renderAll(); };
+  kc.appendChild(au);
+  $("keysOnly").classList.toggle("on", ui.keysOnly);
+  $("dimToggle").classList.toggle("on", ui.dim);
+}
+$("keysOnly").onclick = () => { ui.keysOnly = !ui.keysOnly; persistUi(); buildChips(); renderAll(); };
+$("dimToggle").onclick = () => { ui.dim = !ui.dim; persistUi(); buildChips(); applySelection(); };
+$("zoomIn").onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(1.25, r.width / 2, r.height / 2); };
+$("zoomOut").onclick = () => { const r = svg.getBoundingClientRect(); zoomAt(0.8, r.width / 2, r.height / 2); };
+$("fit").onclick = () => fit(view.mode === "all" ? null : view.ids);
+$("resetLayout").onclick = () => { saved = {}; save(STORE_POS, saved); renderAll(); fit(view.mode === "all" ? null : view.ids); };
+$("themeBtn").onclick = () => {
+  const dark = getComputedStyle(document.documentElement).colorScheme.includes("dark");
+  ui.theme = dark ? "light" : "dark"; document.documentElement.dataset.theme = ui.theme; persistUi();
+};
+$("panelBtn").onclick = () => { ui.panel = !ui.panel; $("panel").classList.toggle("closed", !ui.panel); persistUi(); };
+function setLegend() {
+  $("legend").classList.toggle("closed", !ui.legend);
+  $("legendToggle").textContent = ui.legend ? "hide" : "show";
+}
+$("legendHead").onclick = () => { ui.legend = !ui.legend; setLegend(); persistUi(); };
+
+// ---------- search ----------
+const q = $("q"), res = $("results");
+const index = [];
+tables.forEach(t => {
+  index.push({ text: t.id, label: t.id, sub: `${t.role} · ${t.cols.length} cols`, id: t.id });
+  t.cols.forEach(c => index.push({ text: `${t.id}.${c.n}`, label: `${t.name}.${c.n}`, sub: `${t.schema} · ${c.t}`, id: t.id, col: c.n }));
+});
+let hits = [], hitIdx = 0;
+function runSearch() {
+  const s = q.value.trim().toLowerCase();
+  if (!s) { res.classList.remove("open"); return; }
+  const scored = [];
+  index.forEach(e => {
+    const txt = e.text.toLowerCase(), i = txt.indexOf(s);
+    if (i < 0) return;
+    const last = txt.split(".").pop();
+    const score = (e.col ? 10 : 0) + (last.startsWith(s) ? 0 : 5) + (last === s ? -4 : 0) + i / 100;
+    scored.push([score, e]);
+  });
+  hits = scored.sort((a, b) => a[0] - b[0]).slice(0, 40).map(x => x[1]);
+  hitIdx = 0;
+  res.innerHTML = hits.length ? hits.map((h, i) => `<div data-i="${i}" class="${i === 0 ? "on" : ""}"><span class="mono">${esc(h.label)}</span><small>${esc(h.sub)}</small></div>`).join("")
+    : '<div style="color:var(--muted)">No match</div>';
+  res.classList.add("open");
+}
+function pick(i) {
+  const h = hits[i];
+  if (!h) return;
+  res.classList.remove("open"); q.blur();
+  ensureVisible(h.id);
+  select(h.col ? { type: "col", id: h.id, col: h.col } : { type: "table", id: h.id }, { center: true });
+}
+q.addEventListener("input", runSearch);
+q.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    hitIdx = Math.max(0, Math.min(hits.length - 1, hitIdx + (e.key === "ArrowDown" ? 1 : -1)));
+    res.querySelectorAll("[data-i]").forEach(d => d.classList.toggle("on", +d.dataset.i === hitIdx));
+    const on = res.querySelector(".on"); if (on) on.scrollIntoView({ block: "nearest" });
+  } else if (e.key === "Enter") pick(hitIdx);
+  else if (e.key === "Escape") { res.classList.remove("open"); q.blur(); }
+});
+res.addEventListener("pointerdown", e => { const d = e.target.closest("[data-i]"); if (d) { e.preventDefault(); pick(+d.dataset.i); } });
+q.addEventListener("blur", () => setTimeout(() => res.classList.remove("open"), 150));
+
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input, textarea, select")) return;
+  const r = svg.getBoundingClientRect();
+  if (e.key === "/") { e.preventDefault(); q.focus(); q.select(); }
+  else if (e.key === "Escape") select(null);
+  else if (e.key === "+" || e.key === "=") zoomAt(1.25, r.width / 2, r.height / 2);
+  else if (e.key === "-") zoomAt(0.8, r.width / 2, r.height / 2);
+  else if (e.key === "0") fit(view.mode === "all" ? null : view.ids);
+});
+window.addEventListener("resize", () => { /* keep the current view; Fit re-centres */ });
+
+// ---------- start ----------
+const m = DATA.meta;
+if (m.title) { document.querySelector(".brand b").textContent = m.title; document.title = m.title; }
+$("meta").textContent = `${m.tables} tables · ${m.columns} columns · ${m.links} joins · built ${m.builtAt}${m.commit ? " · commit " + m.commit : ""}`;
+$("panel").classList.toggle("closed", !ui.panel);
+setLegend();
+buildChips();
+buildViewSelect();
+renderAll();
+showDetails();
+fit(null, false);
+})();
+</script>
+</body>
+</html>

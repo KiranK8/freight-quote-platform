@@ -1,0 +1,312 @@
+# Input of scripts/generate_erd.py: everything the database catalog does not know.
+#
+# The catalog provides tables, columns, types, comments and the enforced foreign keys.
+# dbt provides model descriptions, unique keys and relationship tests (manifest).
+# This file adds:
+#   - lanes:   how the schemas are placed left to right in the diagram
+#   - groups:  subject areas inside a lane (table order = drawing order)
+#   - roles:   what kind of table it is (fact, dimension, bridge, ...)
+#   - keys:    the grain of dbt tables that have no unique test
+#   - joins:   documented joins between tables that have no foreign key
+#              (dbt tables are rebuilt on every run, so they carry no foreign keys;
+#              see decision 11)
+#   - presets: table sets for the "View" menu of the diagram
+#
+# Join notation: "schema.table.column" or "schema.table(col_a, col_b)" for composite
+# joins. "from" is the referencing side (many), "to" the referenced side (one).
+# card: N:1 (default), 1:1, N:M. kind: logical (equality, default) or range.
+# extra: an additional condition, written with {c} = from-side alias, {p} = to-side alias.
+# condition (kind range): the full ON condition with {c} and {p}.
+# Every entry is checked against the live catalog: an unknown table or column stops
+# the generator.
+
+lanes:
+  - {id: ops, schemas: [ops], label: "ops", columns: 1,
+     text: "Operations: load and run logs, review queue, e-mail outbox"}
+  - {id: bronze, schemas: [bronze], label: "bronze", columns: 2,
+     text: "Raw data exactly as received (one row per file row or extracted item)"}
+  - {id: silver, schemas: [silver], label: "silver", columns: 3,
+     text: "Cleaned and typed source data (dbt models)"}
+  - {id: ref, schemas: [ref], label: "ref", columns: 4,
+     text: "Reference data the pricing engine reads: customers, price lists, rules, geography"}
+  - {id: quote, schemas: [app, quote], label: "app + quote", columns: 2,
+     text: "Transactional data of the website and the quote API"}
+  - {id: gold, schemas: [gold], label: "gold", columns: 3,
+     text: "Reporting facts and dimensions for Power BI (phase 12)",
+     empty_text: "No gold tables yet: they are built in phase 12. Run scripts/generate_erd.py again afterwards and they appear here."}
+
+groups:
+  ops:
+    "Loads and runs": [load_log, extraction_log, v_file_version, watermark, run_summary, schema_migration]
+    "Work queues": [review_queue, email_outbox]
+  bronze:
+    "Raw files": [raw_customer, raw_shipment_history, raw_invoice, raw_postal_code, raw_diesel_index,
+                  raw_diesel_floater_band, raw_excel_cell, raw_document_block, raw_rfq_request]
+    "Extracted from documents": [extracted_tariff, extracted_tariff_line, extracted_surcharge,
+                                 extracted_ftl_rate, extracted_part_load_rate, extracted_toll_rate,
+                                 extracted_contract_term, extracted_subcontractor, extracted_cost_rate,
+                                 extracted_ftl_cost, extracted_cost_extra]
+  silver:
+    "Shipments and invoices": [shipment, shipment_priced, shipment_extra, invoice_line, invoice_check]
+    "Customers": [customer_master, customer_source, customer_known_name, customer_match,
+                  customer_match_decision, customer_snapshot]
+    "Contracts and price lists": [contract, tariff, tariff_line, surcharge, ftl_rate, part_load_rate,
+                                  toll_rate, diesel_index, diesel_floater_band]
+    "Costs": [subcontractor, cost_rate, cost_extra]
+    "Geography": [postal_code_place, postal_code_located]
+    "Files and review": [file_version, extraction_latest, extraction_versions, review_candidate]
+  ref:
+    "Customers": [customer, customer_contract, customer_contact, customer_alias, customer_alias_manual]
+    "Price lists": [tariff, tariff_line, zone_band, tariff_zone_map, ftl_rate, part_load_rate]
+    "Surcharges, diesel, toll": [surcharge_rule, diesel_index, diesel_floater_band, toll_rate, vehicle_toll_class]
+    "Lane price history": [lane_price_history, lane_price_history_detail, history_rule, history_weight_band]
+    "Geography": [postal_code, plz_area_centroid, depot, depot_catchment, depot_coverage,
+                  island_postcode, postcode_exception, distance_cache, postal_code_source]
+    "Codes": [charge_type, charge_alias, service_level, packaging_type, packaging_alias, code_alias]
+    "Costs": [subcontractor, cost_rate, cost_extra]
+    "Rules and settings": [conversion_rule, service_type_rule, margin_policy, vat_rate, quote_settings,
+                           quote_terms, company_profile, v_rules_current, build_info]
+  app:
+    "Users": [web_user, customer_domain, saved_address]
+  quote:
+    "Requests": [rfq, rfq_line]
+    "Quotes": [quote, quote_line, quote_event, quote_outcome, quote_document]
+
+# Default role by schema; tables listed under "roles" override it.
+# gold tables get their role from the name prefix (fct_/fact_, dim_, bridge_/brg_).
+default_roles: {ops: log, bronze: raw, silver: staging, ref: dimension, app: dimension, quote: fact, gold: fact}
+
+roles:
+  fact:
+    - silver.shipment
+    - silver.shipment_priced
+    - silver.shipment_extra
+    - silver.invoice_line
+    - silver.invoice_check
+    - ref.lane_price_history
+  dimension:
+    - silver.customer_master
+    - silver.customer_snapshot
+    - silver.postal_code_located
+    - silver.subcontractor
+  bridge:
+    - ref.depot_catchment
+    - ref.depot_coverage
+    - ref.tariff_zone_map
+    - ref.vehicle_toll_class
+    - ref.customer_alias
+    - ref.lane_price_history_detail
+    - app.customer_domain
+    - silver.customer_match
+  rate:
+    - ref.tariff_line
+    - ref.zone_band
+    - ref.ftl_rate
+    - ref.part_load_rate
+    - ref.surcharge_rule
+    - ref.diesel_index
+    - ref.diesel_floater_band
+    - ref.toll_rate
+    - ref.cost_rate
+    - ref.cost_extra
+    - ref.conversion_rule
+    - ref.service_type_rule
+    - ref.margin_policy
+    - ref.vat_rate
+    - ref.history_rule
+    - ref.history_weight_band
+    - ref.quote_settings
+    - ref.v_rules_current
+  log:
+    - quote.quote_event
+    - quote.quote_document
+
+# Grain of tables without a primary key or dbt unique test.
+keys:
+  ref.customer: [customer_no, valid_from]
+  ref.customer_contact: [customer_no, contact_name]
+  ref.lane_price_history: [scope, customer_no, from_plz2, to_plz2, service_type, band_code]
+  ref.plz_area_centroid: [level, area]
+  ref.tariff_zone_map: [tariff_id, plz2_from]
+  ref.ftl_rate: [vehicle, km_from, valid_from]
+  ref.part_load_rate: [km_from, valid_from]
+  ref.toll_rate: [weight_class, axles, emission_class, co2_class, valid_from]
+  ref.cost_extra: [charge_code, valid_from]
+  ref.code_alias: [domain, raw_name]
+  ref.charge_type: [charge_code]
+  silver.shipment_extra: [shipment_no, position]
+  silver.invoice_line: [invoice_no, shipment_no]
+  silver.invoice_check: [invoice_no, shipment_no]
+  silver.postal_code_place: [plz, place]
+  silver.customer_snapshot: [dbt_scd_id]
+
+# Every column with this name refers to the given key (audit trail of a load).
+audit_columns:
+  load_id: ops.load_log.load_id
+  extraction_id: ops.extraction_log.extraction_id
+
+joins:
+  # --- customers --------------------------------------------------------------------
+  - {from: quote.rfq.customer_id, to: ref.customer.customer_no, extra: "{p}.is_current",
+     note: "ref.customer keeps one row per customer version: filter is_current (or the version valid on the date)."}
+  - {from: quote.quote.customer_id, to: ref.customer.customer_no, extra: "{p}.is_current",
+     note: "Customer the quote was priced for."}
+  - {from: app.web_user.customer_id, to: ref.customer.customer_no, extra: "{p}.is_current",
+     note: "Empty for guests and prospects."}
+  - {from: app.web_user.suggested_customer_id, to: ref.customer.customer_no, extra: "{p}.is_current",
+     note: "Customer found by the e-mail domain at the first login, waiting for an administrator."}
+  - {from: app.customer_domain.customer_id, to: ref.customer.customer_no, extra: "{p}.is_current"}
+  - {from: ref.customer_alias_manual.customer_no, to: ref.customer.customer_no, extra: "{p}.is_current"}
+  - {from: ref.lane_price_history.customer_no, to: ref.customer.customer_no, extra: "{p}.is_current",
+     note: "Only rows with scope CUSTOMER have a customer; scope ALL rows have none (use LEFT JOIN)."}
+  - {from: silver.shipment.customer_no, to: silver.customer_master.customer_no,
+     note: "Empty when the customer name could not be matched (match_method UNMATCHED / AMBIGUOUS)."}
+  - {from: silver.shipment_priced.customer_no, to: silver.customer_master.customer_no}
+  - {from: silver.contract.customer_no, to: silver.customer_master.customer_no}
+  - {from: silver.invoice_line.customer_no, to: silver.customer_master.customer_no}
+  - {from: silver.invoice_check.customer_no, to: silver.customer_master.customer_no}
+  - {from: silver.customer_source.customer_no, to: silver.customer_master.customer_no,
+     note: "Several source rows (ERP file, old system, duplicates) per customer number."}
+  - {from: silver.customer_known_name.customer_no, to: silver.customer_master.customer_no}
+  - {from: silver.customer_match.customer_no, to: silver.customer_master.customer_no}
+  - {from: silver.customer_snapshot.customer_no, to: silver.customer_master.customer_no,
+     note: "SCD2 history: one row per version, current version has dbt_valid_to IS NULL."}
+
+  # --- contracts, price lists, rates ------------------------------------------------
+  - {from: quote.quote.contract_id, to: ref.customer_contract.contract_id, note: "Contract used for pricing (empty = none)."}
+  - {from: quote.quote.tariff_id, to: ref.tariff.tariff_id, note: "Price list version used for pricing."}
+  - {from: quote.quote_line.source_tariff_line_id, to: ref.tariff_line.tariff_line_id,
+     note: "Only lines priced from a groupage price list match; PART_LOAD-... and FTL-... ids point to rate rows, not tariff lines (use LEFT JOIN)."}
+  - {from: ref.customer_contract.tariff_ref, to: ref.tariff.tariff_ref, card: "N:M",
+     extra: "{p}.valid_from <= CURRENT_DATE AND ({p}.valid_to IS NULL OR CURRENT_DATE < {p}.valid_to)",
+     note: "tariff_ref names the price list; ref.tariff has one row per version. Pick the version valid on the price date."}
+  - {from: "ref.tariff_zone_map(tariff_id, zone)", to: "ref.zone_band(tariff_id, zone)", card: "N:M",
+     extra: "{p}.valid_from <= CURRENT_DATE AND ({p}.valid_to IS NULL OR CURRENT_DATE < {p}.valid_to)",
+     note: "Both use the zone scheme id STANDARD, which is not a ref.tariff id. zone_band has one row per zone and validity period."}
+  - {from: "ref.vehicle_toll_class(toll_weight_class, toll_axles, toll_emission_class)",
+     to: "ref.toll_rate(weight_class, axles, emission_class)", card: "N:M",
+     extra: "{p}.valid_from <= CURRENT_DATE AND ({p}.valid_to IS NULL OR CURRENT_DATE < {p}.valid_to)",
+     note: "The pricing engine also filters co2_class with the rule TOLL_CO2_CLASS (ref.conversion_rule)."}
+  - {from: ref.ftl_rate.vehicle, to: ref.vehicle_toll_class.vehicle, note: "Toll class of the vehicle type."}
+  - {from: ref.cost_rate.sub_id, to: ref.subcontractor.sub_id}
+  - {from: silver.tariff_line.tariff_id, to: silver.tariff.tariff_id}
+  - {from: silver.shipment_priced.contract_id, to: silver.contract.contract_id}
+  - {from: silver.shipment_priced.tariff_id, to: silver.tariff.tariff_id}
+  - {from: silver.cost_rate.sub_id, to: silver.subcontractor.sub_id}
+  - kind: range
+    from: ref.diesel_index.price_eur_per_l
+    to: "ref.diesel_floater_band(price_from, price_to)"
+    condition: "{p}.price_from <= {c}.price_eur_per_l AND {c}.price_eur_per_l < {p}.price_to"
+    note: "Floater band of a monthly diesel price (start included, end excluded). The engine uses the month before the price date."
+
+  # --- codes ------------------------------------------------------------------------
+  - {from: quote.quote_line.charge_code, to: ref.charge_type.charge_code}
+  - {from: silver.shipment_extra.charge_code, to: ref.charge_type.charge_code,
+     note: "Empty when an extras text could not be mapped to a charge."}
+  - {from: silver.surcharge.charge_code, to: ref.charge_type.charge_code}
+  - {from: silver.cost_extra.charge_code, to: ref.charge_type.charge_code}
+  - {from: quote.rfq_line.packaging_code, to: ref.packaging_type.code}
+  - {from: quote.rfq.service_level, to: ref.service_level.code}
+  - {from: quote.quote.service_level, to: ref.service_level.code}
+  - {from: quote.quote.service_type, to: ref.margin_policy.service_type, card: "N:M",
+     extra: "{p}.valid_from <= {c}.price_date AND ({p}.valid_to IS NULL OR {c}.price_date < {p}.valid_to)",
+     note: "Margin rule valid on the quote's price date."}
+  - {from: quote.quote.service_type, to: ref.service_type_rule.service_type, card: "N:M",
+     extra: "{p}.valid_from <= {c}.price_date AND ({p}.valid_to IS NULL OR {c}.price_date < {p}.valid_to)",
+     note: "Service type limits valid on the quote's price date."}
+
+  # --- shipments, invoices, lane history -----------------------------------------------
+  - {from: silver.shipment_priced.shipment_no, to: silver.shipment.shipment_no, card: "1:1",
+     extra: "{p}.is_counted",
+     note: "shipment keeps duplicates; the counted row is the one that was priced."}
+  - {from: silver.shipment_extra.shipment_no, to: silver.shipment.shipment_no, extra: "{p}.is_counted"}
+  - {from: silver.invoice_line.shipment_no, to: silver.shipment.shipment_no, extra: "{p}.is_counted"}
+  - {from: "silver.invoice_check(invoice_no, shipment_no)", to: "silver.invoice_line(invoice_no, shipment_no)", card: "1:1"}
+  - {from: ref.lane_price_history_detail.shipment_no, to: silver.shipment_priced.shipment_no,
+     note: "Shipment behind one history value."}
+  - {from: "ref.lane_price_history_detail(scope, customer_no, from_plz2, to_plz2, service_type, band_code)",
+     to: "ref.lane_price_history(scope, customer_no, from_plz2, to_plz2, service_type, band_code)",
+     note: "customer_no is empty for scope ALL: compare with IS NOT DISTINCT FROM instead of =."}
+  - {from: ref.lane_price_history.history_rule_id, to: ref.history_rule.rule_id}
+  - {from: ref.lane_price_history_detail.history_rule_id, to: ref.history_rule.rule_id}
+  - {from: "ref.lane_price_history(history_rule_id, service_type, band_code)",
+     to: "ref.history_weight_band(rule_id, service_type, band_code)", note: "Weight or ldm band of the lane value."}
+
+  # --- geography ----------------------------------------------------------------------
+  - {from: quote.rfq.pickup_plz, to: ref.postal_code.plz}
+  - {from: quote.rfq.delivery_plz, to: ref.postal_code.plz}
+  - {from: app.saved_address.plz, to: ref.postal_code.plz}
+  - {from: ref.distance_cache.from_plz, to: ref.postal_code.plz}
+  - {from: ref.distance_cache.to_plz, to: ref.postal_code.plz}
+  - {from: silver.shipment_priced.from_plz, to: ref.postal_code.plz}
+  - {from: silver.shipment_priced.to_plz, to: ref.postal_code.plz}
+  - {from: silver.postal_code_place.plz, to: silver.postal_code_located.plz, note: "Several places can share one postcode."}
+  - {from: ref.postal_code.plz, to: silver.postal_code_located.plz, card: "1:1", note: "Source of the located place and coordinates."}
+  - {from: ref.lane_price_history.from_plz2, to: ref.plz_area_centroid.area, extra: "{p}.level = 'PLZ2'"}
+  - {from: ref.lane_price_history.to_plz2, to: ref.plz_area_centroid.area, extra: "{p}.level = 'PLZ2'"}
+  - {from: ref.depot_coverage.depot_id, to: ref.depot.depot_id}
+  - kind: range
+    from: ref.postal_code.plz2
+    to: "ref.tariff_zone_map(plz2_from, plz2_to)"
+    condition: "{c}.plz2 BETWEEN {p}.plz2_from AND {p}.plz2_to AND {p}.tariff_id = 'STANDARD'"
+    note: "Tariff zone of a postcode area (as in pricing_engine/geo.py)."
+
+  # --- operations ---------------------------------------------------------------------
+  - {from: ops.email_outbox.quote_no, to: quote.quote.quote_id, card: "N:M",
+     note: "quote_no is the quote number; quote.quote has one row per version."}
+  - {from: "silver.review_candidate(entity, entity_id, reason_code)", to: "ops.review_queue(entity, entity_id, reason_code)", card: "1:1",
+     note: "scripts/sync_review_queue.py copies candidates into the queue (unique on these three columns)."}
+
+# Single-schema diagrams (python scripts/generate_erd.py --schema <name>): the subject
+# groups of the schema become the lanes, in this order (neighbours share many joins).
+schema_views:
+  ref:
+    title: "Schema ref: ERD"
+    lane_order: ["Rules and settings", "Codes", "Costs", "Surcharges, diesel, toll", "Price lists",
+                 "Customers", "Lane price history", "Geography"]
+    texts:
+      "Rules and settings": "Business rules from config/*.yaml, with validity periods"
+      "Codes": "Charge, service level and packaging codes with their aliases"
+      "Costs": "Subcontractors and purchase prices"
+      "Surcharges, diesel, toll": "Surcharge catalogue, diesel floater, toll rates"
+      "Price lists": "Price list versions, prices per zone and weight, FTL and part load"
+      "Customers": "Customer master (one row per version), contacts, aliases, contracts"
+      "Lane price history": "Historic prices per lane and band, used as a plausibility check"
+      "Geography": "Postcodes, areas, depots, islands, distances"
+
+presets:
+  - id: quote_star
+    label: "Quote star (quote + dimensions)"
+    tables: [quote.quote, quote.quote_line, quote.quote_event, quote.quote_outcome, quote.quote_document,
+             quote.rfq, quote.rfq_line, app.web_user, ref.customer, ref.customer_contract, ref.tariff,
+             ref.tariff_line, ref.charge_type, ref.service_level, ref.packaging_type, ref.postal_code,
+             ref.margin_policy, ref.service_type_rule]
+  - id: shipment_star
+    label: "Shipment star (history + dimensions)"
+    tables: [silver.shipment_priced, silver.shipment, silver.shipment_extra, silver.invoice_line,
+             silver.invoice_check, silver.customer_master, silver.contract, silver.tariff,
+             ref.charge_type, ref.postal_code, ref.lane_price_history_detail, ref.lane_price_history]
+  - id: customers
+    label: "Customers (silver to ref to quote)"
+    tables: [silver.customer_master, silver.customer_source, silver.customer_known_name, silver.customer_match,
+             silver.customer_snapshot, ref.customer, ref.customer_contact, ref.customer_alias,
+             ref.customer_alias_manual, ref.customer_contract, app.web_user, app.customer_domain,
+             quote.rfq, quote.quote]
+  - id: price_lists
+    label: "Price lists and rates"
+    tables: [ref.tariff, ref.tariff_line, ref.zone_band, ref.tariff_zone_map, ref.customer_contract,
+             ref.ftl_rate, ref.part_load_rate, ref.vehicle_toll_class, ref.toll_rate, ref.surcharge_rule,
+             ref.diesel_index, ref.diesel_floater_band, ref.charge_type, ref.postal_code, quote.quote,
+             quote.quote_line]
+  - id: geography
+    label: "Geography"
+    tables: [ref.postal_code, ref.plz_area_centroid, ref.depot, ref.depot_catchment, ref.depot_coverage,
+             ref.island_postcode, ref.postcode_exception, ref.distance_cache, ref.tariff_zone_map,
+             ref.postal_code_source, silver.postal_code_located, silver.postal_code_place, quote.rfq,
+             app.saved_address]
+  - id: lineage
+    label: "Load audit (files, loads, extraction)"
+    tables: [ops.load_log, ops.extraction_log, ops.v_file_version, silver.file_version,
+             silver.extraction_latest, silver.extraction_versions, bronze.raw_shipment_history,
+             bronze.extracted_tariff, bronze.extracted_tariff_line, silver.shipment, silver.tariff]
+    audit: true
