@@ -26,6 +26,10 @@ test('(2) guest: one link per request, open and copy buttons, Avis, PDF, back', 
   await expect(page.getByTestId('copy-status')).toHaveText('Link kopiert');
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toMatch(/^https:\/\/localhost:8443\/guest\/[A-Za-z0-9_-]{32,}$/);
+  // existing customers are invited to log in, new ones to request an account
+  await expect(page.getByTestId('login-prompt')).toContainText('Schon Kunde?');
+  await expect(page.getByTestId('guest-login')).toBeVisible();
+  await expect(page.getByTestId('guest-register')).toBeVisible();
   await screenshot(page, 'guest-result.png');
   await expectAccessible(page, 'guest result');
 

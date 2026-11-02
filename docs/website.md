@@ -2,7 +2,9 @@
 
 The customer and analyst website in `web/` (React + TypeScript, Vite). It shows what the
 quote API returns ([api.md](api.md)) and never calculates a price, VAT, total or
-chargeable weight. Decisions 105-116 in [decisions.md](decisions.md).
+chargeable weight. Decisions 105-116 in [decisions.md](decisions.md); the design system
+(colours, type, spacing, motion, contrast table) in [design.md](design.md), decisions
+125-131 (phase 11 design round).
 
 ## Sitemap
 
@@ -179,7 +181,27 @@ in the API's German or English text; the website only translates its own labels.
 ## Responsive
 
 From 360 px width: one column, option cards stacked, tables become cards on small
-screens, the stepper shows "Schritt 2 von 5".
+screens, the stepper shows numbers and ticks with "Schritt 2 von 5" and a progress bar,
+the navigation folds into a menu (burger) below 992 px, the request summary folds above
+the form. Checked at 360, 768 and 1280 px (no horizontal scrolling, E2E).
+
+## Design round (phase 11, decisions 125-131)
+
+| Page / part | What it shows |
+|---|---|
+| Header (sticky, navy) | company name from the API with a truck mark, navigation by role, DE/EN, account menu (name, e-mail, customer number, "Abmelden") or "Anmelden"/"Registrieren"; burger menu on phones |
+| Footer (navy) | address, phone, e-mail and register from `GET /reference/company` (no VAT id - it is on the Impressum page and the documents); links Impressum, Datenschutz, AGB only when `show_legal_links` is on (`web/src/siteConfig.ts`, decision 133, off for now) |
+| Website settings | `web/src/siteConfig.ts`: `show_legal_links`, `offered_service_levels` (Standard, Express, Fixed delivery day; Fixed delivery time is priced by the API but not offered on the website) |
+| Home | hero "Frachtpreise für Deutschland in unter einer Minute" with the quick start (pickup and delivery postcode, an allowed pickup day -> the form prefilled); "So funktioniert es" in 3 steps; the 4 service levels with transit times from `transit_days`; "Was Ihren Preis bestimmt" (route and zone, chargeable weight, service level, extras, diesel and toll); true trust points (price list, VAT separate, validity days and review hours from the API, free and non-binding, no online payment); FAQ from the rules (shipment-type limits from the API, quote term no. 2) |
+| Request form | stepper with ticks; sticky summary (route, day, goods, shipment type, chargeable-weight bars, truck floor, route map, chosen service levels - no price); one Euro pallet line prefilled (120 x 80 from the packaging data, not stackable, quantity/height/weight required); packaging picture cards; info box with the shipment-type limits; exact-sizes hint = quote term no. 2; service-level cards; extras as toggle cards with icons (goods value inside the insurance card, UN numbers inside the ADR card); "Kostenlos und unverbindlich" next to submit |
+| "Postcode or city" (decision 132) | one combobox each for pickup and delivery (also in the quick start): suggestions from `GET /locations/search` from 2 characters, 250 ms after the last key; "80335 München" with the state in muted text, "(Munich)" when found by the English name, "Alle 75 Postleitzahlen von München anzeigen" opens the place's full list; arrows, Enter and Esc (ARIA combobox with listbox); choosing fills postcode AND place; text that matches nothing: "Nur Adressen in Deutschland – bitte wählen Sie einen Vorschlag."; no value without a chosen suggestion (field error on "Weiter") |
+| Route map | Germany outline (Natural Earth, bundled 4.6 KB), pickup and delivery from the API's coordinates, teal route line drawn once, road km from the API; loaded on demand |
+| Truck floor | 13.6 m (rule `TRUCK_LDM`) with the loading metres of each line from `POST /preview/measures`, asked 500 ms after the last change |
+| Quote page | quote number, status badge and timeline; option cards with the total, "netto + USt.", folded price lines, honest "Günstigste"/"Schnellste" badges; non-binding note; accept with a confirmation dialog, decline, change request, PDF/Excel, copy link (guests), print; "Warum dieser Preis?" with the five factors, the option's lines, chargeable weight, map and truck floor; the pending view with a drawing and auto-refresh |
+| Guest result | open / copy the one private link, "Schon Kunde? Anmelden", "Konto beantragen" (Keycloak registration) |
+| My quotes | table on desktop, cards on phones, status chips with icons, search, filter, drawing when empty |
+| Analyst | KPI tiles (waiting, oldest waiting, approved today, average margin waiting) from `GET /analyst/summary`; queue with reason chips and waiting age coloured against the target (with text); quote page with margin gauge against the policy minimum, history bar (p10-p90, median, marker), reason chips, approve / reject / reprice dialogs |
+| Admin "Konten" | the same surfaces and badges |
 
 ## How it is built
 
@@ -188,7 +210,7 @@ web/
   index.html, vite.config.ts, tsconfig.json, eslint.config.js, playwright.config.ts
   Dockerfile, Caddyfile          Docker image: Node build -> Caddy (HTTPS 8443, the stack's entry)
   public/                        silent-check-sso.html/.js (hidden login check frame)
-  scripts/                       gen-api (API types), bundle-size, e2e wrapper
+  scripts/                       gen-api (API types), bundle-size, e2e wrapper, lighthouse
   src/
     api/        schema.ts (generated), types.ts, client.ts (fetch wrapper, ApiError),
                 hooks.ts (TanStack Query), errors.ts (texts), status.ts (reachable?)
@@ -200,11 +222,14 @@ web/
                 quote/ (QuoteView, OptionCard, QuoteActions, pages)
                 myquotes/, analyst/ (queue, quote page, history bar, unpriced), legal/
     i18n/       de.ts (default), en.ts, index.ts
+    graphics/   RouteMap (lazy), germanyOutline.ts (generated), TruckFloor, PackagingIcon,
+                Illustrations (own SVG drawings)
     lib/        dates.ts ("YYYY-MM-DD" strings), money.ts (formatting only)
     routes/     router.tsx, lazyPages.tsx (every feature loaded when opened), HomePage
-    styles/     global.css (focus outline, skip link)
+    styles/     tokens.css (design tokens), mantine.css (only the Mantine styles used),
+                global.css (frame, cards, print); theme.ts = the Mantine theme
     test/       setup, MSW server, fixtures, render helper
-  e2e/          Playwright: customer, flows, guest, resilience, mobile, pages
+  e2e/          Playwright: customer, flows, guest, resilience, mobile, pages, auth, design
 ```
 
 ## Login, accounts and downloads (phase 11)
@@ -226,11 +251,13 @@ web/
 | E2E (Playwright, Docker stack on freight_test) | 15 tests: worked example 592,76 / 738,06 / 616,56 € and accept, guest link, case 4 approval with auto-refresh, validation at the fields, decline, change request -> version 2, my quotes filter, reject with message, API down and back, 429 message, 360 px mobile, every page |
 | Accessibility (axe, WCAG 2.1 AA rules) | no serious or critical violation on any page |
 | First page | 180 KB JavaScript gzip (budget 300 KB) + 39 KB CSS; the request form (71 KB) and the analyst screens load when opened |
+| Design round (2026-11-01) | `npm run check`: 349 component tests (incl. a check that every text key exists in DE and EN); E2E 25 (desktop + 360 px) incl. quick start, prefilled Euro pallet, info boxes, map and truck floor, badges, "why this price", KPI tiles, guest login prompt, back links, worked example 592,76 € (4711) and 636,45 € (guest with Avis); axe clean; first page 243 KB JavaScript gzip + 28 KB CSS; Lighthouse desktop performance 98-100 / accessibility 98-100 / best practices 96-100, phone profile performance 74-84 (open question) |
 | Phase 11 (2026-10-28) | `npm run check`: 36 component tests; E2E 19 passed over https://localhost:8443 with Keycloak logins (PDF/Excel totals, logout, guest PDF, pending account -> admin link -> contract prices, session end with draft kept, HTTP -> HTTPS); axe clean on the new pages; first page 185 KB JavaScript gzip |
 
 ## Screenshots
 
-Taken by the E2E tests (`docs/images/website/`, desktop 1280 px unless noted).
+Taken by the E2E tests (`docs/images/website/`): desktop 1280 px, and every page at
+360 px as `mobile-*.png`.
 
 | Page | File |
 |---|---|
@@ -252,4 +279,10 @@ Taken by the E2E tests (`docs/images/website/`, desktop 1280 px unless noted).
 | Account waiting for approval (phase 11) | ![pending account](images/website/account-pending.png) |
 | Admin: accounts, link a customer (phase 11) | ![accounts](images/website/admin-users.png) |
 | Impressum / Datenschutz / AGB | ![impressum](images/website/impressum.png) ![privacy](images/website/datenschutz.png) ![terms](images/website/agb.png) |
-| Mobile 360 px | ![mobile](images/website/mobile-quote.png) |
+| Goods step with truck floor and summary | ![goods](images/website/request-goods-truck.png) |
+| "Postcode or city" with suggestions open ("munich") | ![location](images/website/location-suggestions.png) |
+| Quote: "Warum dieser Preis?" | ![why](images/website/quote-why-price.png) |
+| Mobile 360 px: start, menu, legal pages | ![home](images/website/mobile-home.png) ![menu](images/website/mobile-menu.png) ![impressum](images/website/mobile-impressum.png) ![privacy](images/website/mobile-datenschutz.png) ![terms](images/website/mobile-agb.png) |
+| Mobile 360 px: request steps | ![who](images/website/mobile-request-who.png) ![route](images/website/mobile-request-route.png) ![goods](images/website/mobile-request-goods.png) ![service](images/website/mobile-request-service.png) ![review](images/website/mobile-request-review.png) |
+| Mobile 360 px: quote, guest result and guest quote | ![quote](images/website/mobile-quote.png) ![guest result](images/website/mobile-guest-result.png) ![guest quote](images/website/mobile-guest-quote.png) |
+| Mobile 360 px: my quotes, analyst, admin | ![my quotes](images/website/mobile-my-quotes.png) ![queue](images/website/mobile-analyst-queue.png) ![analyst quote](images/website/mobile-analyst-quote.png) ![accounts](images/website/mobile-admin-users.png) |

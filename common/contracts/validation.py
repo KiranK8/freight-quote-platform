@@ -16,7 +16,7 @@ The clock ("today") is part of the ValidationContext, so tests use a fixed day.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
@@ -25,7 +25,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from common.contracts.errors import texts
-from common.contracts.messages import AuthContext, ErrorItem, QuoteRequestBody
+from common.contracts.messages import AuthContext, ErrorItem, GoodsLine, QuoteRequestBody
 from pricing_engine.reference import Packaging, ReferenceSnapshot
 from pricing_engine.validation import holiday_name
 
@@ -196,7 +196,24 @@ def validate_body(
             errors.append(error("SERVICE_LEVEL_UNKNOWN", f"service_levels[{i}]", level))
 
     # goods
-    if not body.lines:
+    errors.extend(validate_lines(body.lines, ctx))
+
+    # dangerous goods and insurance
+    if body.adr is not None:
+        if not body.adr.un_numbers:
+            errors.append(error("ADR_NEEDS_UN_NUMBERS", "adr.un_numbers"))
+        for k, n in enumerate(body.adr.un_numbers):
+            if not UN_RE.match(n):
+                errors.append(error("ADR_NEEDS_UN_NUMBERS", f"adr.un_numbers[{k}]"))
+    if body.insurance_requested and (body.goods_value_eur is None or body.goods_value_eur <= 0):
+        errors.append(error("INSURANCE_NEEDS_GOODS_VALUE", "goods_value_eur"))
+    return errors
+
+
+def validate_lines(lines: Sequence[GoodsLine], ctx: ValidationContext) -> list[ErrorItem]:
+    """The goods checks of a request; also used by the measures preview (contract 1.6)."""
+    errors: list[ErrorItem] = []
+    if not lines:
         errors.append(error("LINES_MISSING", "lines"))
     limits = {
         "length_cm": ctx.rule("MAX_LENGTH_CM"),
@@ -204,7 +221,7 @@ def validate_body(
         "height_cm": ctx.rule("MAX_HEIGHT_CM"),
     }
     total = Decimal(0)
-    for i, line in enumerate(body.lines):
+    for i, line in enumerate(lines):
         p = f"lines[{i}]"
         if line.quantity < 1:
             errors.append(error("QUANTITY_INVALID", f"{p}.quantity"))
@@ -237,14 +254,4 @@ def validate_body(
             total += line.weight_per_unit_kg * max(line.quantity, 1)  # type: ignore[operator]
     if total > ctx.rule("TRUCK_MAX_KG"):
         errors.append(error("WEIGHT_TOO_HIGH", "lines", ctx.rule("TRUCK_MAX_KG")))
-
-    # dangerous goods and insurance
-    if body.adr is not None:
-        if not body.adr.un_numbers:
-            errors.append(error("ADR_NEEDS_UN_NUMBERS", "adr.un_numbers"))
-        for k, n in enumerate(body.adr.un_numbers):
-            if not UN_RE.match(n):
-                errors.append(error("ADR_NEEDS_UN_NUMBERS", f"adr.un_numbers[{k}]"))
-    if body.insurance_requested and (body.goods_value_eur is None or body.goods_value_eur <= 0):
-        errors.append(error("INSURANCE_NEEDS_GOODS_VALUE", "goods_value_eur"))
     return errors

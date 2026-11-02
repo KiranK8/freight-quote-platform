@@ -43,7 +43,7 @@ def keys(node) -> set[str]:
 def assert_error(r, status: int, code: str, field=None) -> dict:
     assert r.status_code == status, r.text
     data = r.json()
-    assert data["schema_version"] == "1.5"
+    assert data["schema_version"] == "1.7"
     item = next(e for e in data["errors"] if e["code"] == code)
     assert item["message_de"] and item["message_en"]
     if field is not None:

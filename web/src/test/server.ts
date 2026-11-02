@@ -9,7 +9,7 @@ export const api = (path: string) => `${window.location.origin}/api${path}`;
 export const handlers = [
   http.get(api('/v1/reference/company'), () =>
     HttpResponse.json({
-      schema_version: '1.5',
+      schema_version: '1.7',
       name: 'Testfirma Spedition',
       street: 'Teststraße 1',
       plz: '10115',
@@ -28,7 +28,7 @@ export const handlers = [
   http.get(api('/v1/reference/pickup-dates'), () => HttpResponse.json(pickupDates)),
   http.get(api('/v1/reference/terms'), () =>
     HttpResponse.json({
-      schema_version: '1.5',
+      schema_version: '1.7',
       language: 'de',
       terms: [{ no: 1, text: 'Alle Preise netto.' }],
     }),
@@ -37,7 +37,7 @@ export const handlers = [
     params.plz === '00001'
       ? HttpResponse.json(
           {
-            schema_version: '1.5',
+            schema_version: '1.7',
             request_id: null,
             error_id: null,
             errors: [

@@ -93,7 +93,12 @@ export function StepReview({ goTo }: { goTo: (step: StepKey) => void }) {
         <Text fw={600} mb={4}>
           {t('request.review.terms')}
         </Text>
-        <ScrollArea.Autosize mah={180} type="auto">
+        <ScrollArea.Autosize
+          mah={180}
+          type="auto"
+          // keyboard users can scroll the terms too (WCAG 2.1.1)
+          viewportProps={{ tabIndex: 0, 'aria-label': t('request.review.terms') }}
+        >
           <List size="sm" type="ordered" data-testid="terms">
             {(terms.data?.terms ?? []).map((term) => (
               <List.Item key={term.no}>{term.text}</List.Item>

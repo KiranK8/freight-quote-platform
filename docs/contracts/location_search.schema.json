@@ -1,0 +1,131 @@
+{
+  "$defs": {
+    "LocationOption": {
+      "additionalProperties": false,
+      "description": "1.7: one suggestion of the \"Postcode or city\" field (located GeoNames places only).",
+      "properties": {
+        "city": {
+          "description": "Main place of the postcode",
+          "title": "City",
+          "type": "string"
+        },
+        "exonym": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The English name typed (\"Munich\")",
+          "title": "Exonym"
+        },
+        "label": {
+          "description": "\"80335 München\": postcode and the place that fills the form",
+          "title": "Label",
+          "type": "string"
+        },
+        "matched_by": {
+          "enum": [
+            "PLZ",
+            "PLZ_PREFIX",
+            "NAME",
+            "EXONYM",
+            "SIMILAR"
+          ],
+          "title": "Matched By",
+          "type": "string"
+        },
+        "place": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The matched place when it is not the main place (a district)",
+          "title": "Place"
+        },
+        "plz": {
+          "title": "Plz",
+          "type": "string"
+        },
+        "postcode_count": {
+          "default": 1,
+          "description": "Postcodes of this place in this state (show all when > 1)",
+          "title": "Postcode Count",
+          "type": "integer"
+        },
+        "state": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "State"
+        }
+      },
+      "required": [
+        "plz",
+        "city",
+        "place",
+        "state",
+        "label",
+        "matched_by",
+        "exonym",
+        "postcode_count"
+      ],
+      "title": "LocationOption",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "1.7: answer of GET /locations/search and GET /locations/postcodes.",
+  "properties": {
+    "outside_germany": {
+      "default": false,
+      "description": "The text is a known place outside Germany (no suggestion)",
+      "title": "Outside Germany",
+      "type": "boolean"
+    },
+    "query": {
+      "title": "Query",
+      "type": "string"
+    },
+    "results": {
+      "items": {
+        "$ref": "#/$defs/LocationOption"
+      },
+      "title": "Results",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1.7",
+      "default": "1.7",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "total": {
+      "description": "All matches; results holds at most `limit` of them",
+      "title": "Total",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "query",
+    "results",
+    "total",
+    "outside_germany"
+  ],
+  "title": "LocationSearch",
+  "type": "object"
+}

@@ -45,7 +45,9 @@ describe('request form', () => {
     const plz = screen.getAllByLabelText(/Postleitzahl/)[0]!;
     await waitFor(() => expect(plz).toHaveFocus());
     expect(
-      screen.getAllByText('Bitte eine fünfstellige Postleitzahl eingeben.').length,
+      screen.getAllByText(
+        'Bitte wählen Sie einen Vorschlag (Postleitzahl oder Ort in Deutschland).',
+      ).length,
     ).toBeGreaterThan(0);
     expect(screen.getByTestId('step-route')).toBeInTheDocument();
   });
@@ -58,7 +60,7 @@ describe('request form', () => {
         sent = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json(
           {
-            schema_version: '1.5',
+            schema_version: '1.7',
             request_id: sent.request_id,
             error_id: null,
             errors: [

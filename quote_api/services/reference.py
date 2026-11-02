@@ -8,6 +8,7 @@ except the four extras the request body knows.
 from __future__ import annotations
 
 from datetime import date, timedelta
+from decimal import Decimal
 
 import psycopg
 
@@ -20,6 +21,8 @@ from common.contracts.messages import (
     PickupDates,
     PostcodeInfo,
     QuoteTerms,
+    ServiceLevelOption,
+    ServiceTypeLimit,
     TermItem,
 )
 from common.contracts.validation import add_working_days, is_working_day
@@ -53,13 +56,16 @@ def postcode(conn: psycopg.Connection, plz: str) -> PostcodeInfo:
 
 
 def form_options(
-    conn: psycopg.Connection, today: date, cache: BuildAwareSnapshotCache
+    conn: psycopg.Connection,
+    today: date,
+    cache: BuildAwareSnapshotCache,
+    review_target_hours: Decimal | None = None,
 ) -> FormOptions:
     snap = cache.get(conn, today, today)
     lead = int(snap.rule("PICKUP_LEAD_WORKING_DAYS"))
     ahead = int(snap.rule("PICKUP_MAX_DAYS_AHEAD"))
     levels = conn.execute(
-        "SELECT code, name_de, name_en FROM ref.service_level "
+        "SELECT code, name_de, name_en, transit_days FROM ref.service_level "
         "ORDER BY array_position(%s::text[], code), code",
         (list(LEVEL_ORDER),),
     ).fetchall()
@@ -77,7 +83,10 @@ def form_options(
         # national holidays only: the pickup state is not known before the postcode
         earliest_pickup_date=add_working_days(today, lead, None),
         latest_pickup_date=today + timedelta(days=ahead),
-        service_levels=[CodeName(code=c, name_de=d, name_en=e) for c, d, e in levels],
+        service_levels=[
+            ServiceLevelOption(code=c, name_de=d, name_en=e, transit_days=n)
+            for c, d, e, n in levels
+        ],
         packaging=[
             PackagingOption(
                 code=c,
@@ -95,6 +104,17 @@ def form_options(
         decline_reasons=[
             CodeName(code=c, name_de=d, name_en=e) for c, (d, e) in DECLINE_REASONS.items()
         ],
+        service_types=[
+            ServiceTypeLimit(
+                service_type=r.service_type,
+                max_chargeable_kg=r.max_chargeable_kg,
+                max_ldm=r.max_ldm,
+                priority=r.priority,
+            )
+            for r in sorted(snap.service_type_rules, key=lambda r: r.priority)
+        ],
+        quote_validity_days=int(snap.setting("validity_days")),
+        review_target_hours=review_target_hours,
     )
 
 

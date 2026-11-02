@@ -1,8 +1,9 @@
 // The request form's values, its rules and the translation to and from the API body.
 // No price is calculated here: the form only collects what the API needs.
 import { z } from 'zod';
-import type { QuoteRequestBody } from '../../api/types';
+import type { GoodsLine, QuoteRequestBody } from '../../api/types';
 import { isIsoDay } from '../../lib/dates';
+import { offeredLevels } from '../../siteConfig';
 
 export const STEPS = ['who', 'route', 'goods', 'service', 'review'] as const;
 
@@ -27,7 +28,8 @@ export const lineSchema = z.object({
   packaging: z.string().min(1, 'errors.required'),
   length: optionalNumber.refine(positive, 'errors.positive'),
   width: optionalNumber.refine(positive, 'errors.positive'),
-  height: optionalNumber.refine(positive, 'errors.positive'),
+  // the height decides the volume weight: always asked for (phase 11 design round)
+  height: optionalNumber.refine((v) => v !== '' && v > 0, 'errors.positive'),
   weightMode: z.enum(['TOTAL', 'PER_UNIT']),
   weight: optionalNumber.refine((v) => v !== '' && v > 0, 'errors.weight'),
   stackable: z.boolean(),
@@ -45,7 +47,7 @@ export const formSchema = z
       phone: z.string().max(50),
     }),
     pickup: z.object({
-      plz: z.string().regex(/^\d{5}$/, 'errors.plz'),
+      plz: z.string().regex(/^\d{5}$/, 'errors.location'),
       city: z.string().max(100),
       company: z.string().max(200),
       street: z.string().max(200),
@@ -58,7 +60,7 @@ export const formSchema = z
         ),
     }),
     delivery: z.object({
-      plz: z.string().regex(/^\d{5}$/, 'errors.plz'),
+      plz: z.string().regex(/^\d{5}$/, 'errors.location'),
       city: z.string().max(100),
       company: z.string().max(200),
       street: z.string().max(200),
@@ -115,8 +117,10 @@ export const STEP_FIELDS: Record<StepKey, string[]> = {
   review: ['termsAccepted'],
 };
 
+/** A new line: one Euro pallet, not stackable. Length and width are filled from the
+ *  packaging type the API lists; quantity, height and weight are left for the customer. */
 export const emptyLine = (): LineValues => ({
-  quantity: 1,
+  quantity: '',
   packaging: 'EUP',
   length: '',
   width: '',
@@ -157,7 +161,7 @@ export const defaultValues = (isGuest: boolean): FormValues => ({
 const text = (v: string) => (v.trim() === '' ? undefined : v.trim());
 const num = (v: number | '') => (v === '' ? undefined : v);
 
-/** Form values -> request body (contract 1.5). Empty sizes are left out: the API fills
+/** Form values -> request body (contract 1.7). Empty sizes are left out: the API fills
  *  them from the packaging type and lists them as defaults_applied. */
 export function toBody(
   v: FormValues,
@@ -167,7 +171,7 @@ export function toBody(
   const levels = v.serviceLevels.length ? v.serviceLevels : ['STANDARD'];
   const fixed = levels.includes('FIXED_DAY') || levels.includes('FIXED_TIME');
   const body: QuoteRequestBody = {
-    schema_version: '1.5',
+    schema_version: '1.7',
     request_id: requestId,
     customer_reference: text(v.customerReference) ?? null,
     pickup: {
@@ -206,17 +210,7 @@ export function toBody(
     insurance_requested: v.insurance,
     notes: text(v.notes) ?? null,
     terms_accepted: v.termsAccepted,
-    lines: v.lines.map((l) => ({
-      quantity: Number(l.quantity),
-      packaging: l.packaging,
-      description: text(l.description) ?? null,
-      length_cm: num(l.length) === undefined ? null : String(l.length),
-      width_cm: num(l.width) === undefined ? null : String(l.width),
-      height_cm: num(l.height) === undefined ? null : String(l.height),
-      weight_per_unit_kg: l.weightMode === 'PER_UNIT' && l.weight !== '' ? String(l.weight) : null,
-      total_weight_kg: l.weightMode === 'TOTAL' && l.weight !== '' ? String(l.weight) : null,
-      stackable: l.stackable,
-    })),
+    lines: v.lines.map(toLine),
   };
   if (v.isGuest) {
     body.guest = {
@@ -228,6 +222,47 @@ export function toBody(
   }
   if (replacesQuoteNo) body.replaces_quote_no = replacesQuoteNo;
   return body;
+}
+
+/** One goods line of the form -> the API's goods line (request body and measures preview). */
+export function toLine(l: LineValues): GoodsLine {
+  return {
+    quantity: Number(l.quantity),
+    packaging: l.packaging,
+    description: text(l.description) ?? null,
+    length_cm: num(l.length) === undefined ? null : String(l.length),
+    width_cm: num(l.width) === undefined ? null : String(l.width),
+    height_cm: num(l.height) === undefined ? null : String(l.height),
+    weight_per_unit_kg: l.weightMode === 'PER_UNIT' && l.weight !== '' ? String(l.weight) : null,
+    total_weight_kg: l.weightMode === 'TOTAL' && l.weight !== '' ? String(l.weight) : null,
+    stackable: l.stackable,
+  };
+}
+
+/** Postcodes, places and day from the home page's quick start
+ *  (?pickup=&pickupCity=&delivery=&deliveryCity=&date=; a missing place is looked up). */
+export function withQuickStart(values: FormValues, params: URLSearchParams): FormValues {
+  const plz = (v: string | null) => (v && /^\d{5}$/.test(v) ? v : null);
+  const pickup = plz(params.get('pickup'));
+  const delivery = plz(params.get('delivery'));
+  const date = params.get('date');
+  if (!pickup && !delivery && !date) return values;
+  return {
+    ...values,
+    pickup: {
+      ...values.pickup,
+      ...(pickup && pickup !== values.pickup.plz
+        ? { plz: pickup, city: params.get('pickupCity') ?? '' }
+        : {}),
+      ...(date && isIsoDay(date) ? { date } : {}),
+    },
+    delivery: {
+      ...values.delivery,
+      ...(delivery && delivery !== values.delivery.plz
+        ? { plz: delivery, city: params.get('deliveryCity') ?? '' }
+        : {}),
+    },
+  };
 }
 
 const toNum = (v: string | number | null | undefined): number | '' =>
@@ -266,7 +301,7 @@ export function fromBody(b: QuoteRequestBody): FormValues {
       stackable: !!l.stackable,
       description: l.description ?? '',
     })),
-    serviceLevels: [...(b.service_levels ?? ['STANDARD'])],
+    serviceLevels: offeredLevels(b.service_levels ?? ['STANDARD'], (c) => c),
     fixedDate: b.fixed_date ?? '',
     fixedTime: b.fixed_time ?? '',
     extras: { ...base.extras, ...(b.extras ?? {}) },

@@ -104,6 +104,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/preview/measures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 1.6: volume, loading metres, chargeable weight and route of the goods (no price) */
+        post: operations["post_preview_measures_api_v1_preview_measures_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reference/pickup-dates": {
         parameters: {
             query?: never;
@@ -113,6 +130,40 @@ export interface paths {
         };
         /** Days a pickup may be requested on (holidays of the pickup's state) */
         get: operations["get_pickup_dates_api_v1_reference_pickup_dates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locations/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 1.7: postcodes and places in Germany for the 'Postcode or city' field */
+        get: operations["get_location_search_api_v1_locations_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/locations/postcodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 1.7: all postcodes of one place ('show all N postcodes') */
+        get: operations["get_location_postcodes_api_v1_locations_postcodes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -377,6 +428,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analyst/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 1.6: key figures of the approval queue */
+        get: operations["get_summary_api_v1_analyst_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/analyst/queue": {
         parameters: {
             query?: never;
@@ -598,10 +666,10 @@ export interface components {
         ActionResult: {
             /**
              * Schema Version
-             * @default 1.5
+             * @default 1.7
              * @constant
              */
-            schema_version: "1.5";
+            schema_version: "1.7";
             /** Quote Number */
             quote_number: string;
             /** Version */
@@ -699,10 +767,10 @@ export interface components {
         AdminUserList: {
             /**
              * Schema Version
-             * @default 1.5
+             * @default 1.7
              * @constant
              */
-            schema_version: "1.5";
+            schema_version: "1.7";
             /** Items */
             items: components["schemas"]["AdminUser"][];
             /** Total */
@@ -788,10 +856,10 @@ export interface components {
         AnalystQueue: {
             /**
              * Schema Version
-             * @default 1.5
+             * @default 1.7
              * @constant
              */
-            schema_version: "1.5";
+            schema_version: "1.7";
             /**
              * Review Target Hours
              * @description 1.2: approval target in working hours (highlight above)
@@ -857,10 +925,10 @@ export interface components {
         AnalystQuoteDetail: {
             /**
              * Schema Version
-             * @default 1.5
+             * @default 1.7
              * @constant
              */
-            schema_version: "1.5";
+            schema_version: "1.7";
             /** Quote Number */
             quote_number: string;
             /** Version */
@@ -966,6 +1034,11 @@ export interface components {
             cost_eur: string | null;
             /** Margin Pct */
             margin_pct: string | null;
+            /**
+             * Min Margin Pct
+             * @description 1.6: minimum margin of ref.margin_policy on the price date
+             */
+            min_margin_pct: string | null;
             history: components["schemas"]["AnalystHistory"];
             /** Decision Reasons */
             decision_reasons: components["schemas"]["Text"][];
@@ -985,10 +1058,10 @@ export interface components {
         AnalystQuoteView: {
             /**
              * Schema Version
-             * @default 1.5
+             * @default 1.7
              * @constant
              */
-            schema_version: "1.5";
+            schema_version: "1.7";
             /** Request Id */
             request_id: string;
             /**
@@ -1013,6 +1086,28 @@ export interface components {
             warnings: components["schemas"]["Text"][];
             /** Trace Summary */
             trace_summary: string[];
+        };
+        /** AnalystSummary */
+        AnalystSummary: {
+            /**
+             * Schema Version
+             * @default 1.7
+             * @constant
+             */
+            schema_version: "1.7";
+            /**
+             * Waiting
+             * @description Quotes waiting for approval
+             */
+            waiting: number;
+            /** Oldest Waiting Working Hours */
+            oldest_waiting_working_hours: string | null;
+            /** Review Target Hours */
+            review_target_hours: string | null;
+            /** Approved Today */
+            approved_today: number;
+            /** Average Margin Pct Waiting */
+            average_margin_pct_waiting: string | null;
         };
         /** ApproveBody */
         ApproveBody: {
@@ -1069,10 +1164,10 @@ export interface components {
         CompanyProfile: {
             /**
              * Schema Version
-             * @default 1.5
+             * @default 1.7
              * @constant
              */
-            schema_version: "1.5";
+            schema_version: "1.7";
             /** Name */
             name: string;
             /** Street */
@@ -1132,10 +1227,10 @@ export interface components {
         ErrorResponse: {
             /**
              * Schema Version
-             * @default 1.5
+             * @default 1.7
              * @constant
              */
-            schema_version: "1.5";
+            schema_version: "1.7";
             /** Request Id */
             request_id: string | null;
             /** Errors */
@@ -1150,10 +1245,10 @@ export interface components {
         FormOptions: {
             /**
              * Schema Version
-             * @default 1.5
+             * @default 1.7
              * @constant
              */
-            schema_version: "1.5";
+            schema_version: "1.7";
             /**
              * Today
              * Format: date
@@ -1170,13 +1265,61 @@ export interface components {
              */
             latest_pickup_date: string;
             /** Service Levels */
-            service_levels: components["schemas"]["CodeName"][];
+            service_levels: components["schemas"]["ServiceLevelOption"][];
             /** Packaging */
             packaging: components["schemas"]["PackagingOption"][];
             /** Extras */
             extras: components["schemas"]["CodeName"][];
             /** Decline Reasons */
             decline_reasons: components["schemas"]["CodeName"][];
+            /**
+             * Service Types
+             * @description 1.6: how the shipment type is chosen (ref.service_type_rule valid today)
+             */
+            service_types: components["schemas"]["ServiceTypeLimit"][];
+            /**
+             * Quote Validity Days
+             * @description 1.6: days a quote stays valid (rule setting validity_days)
+             */
+            quote_validity_days: number | null;
+            /**
+             * Review Target Hours
+             * @description 1.6: working hours in which a checked quote is answered
+             */
+            review_target_hours: string | null;
+        };
+        /** GoodsLine */
+        GoodsLine: {
+            /** Quantity */
+            quantity: number;
+            /**
+             * Packaging
+             * @description Packaging code of ref.packaging_type, e.g. EUP
+             */
+            packaging: string;
+            /** Description */
+            description?: string | null;
+            /**
+             * Length Cm
+             * @description Empty: packaging default
+             */
+            length_cm?: number | string | null;
+            /** Width Cm */
+            width_cm?: number | string | null;
+            /**
+             * Height Cm
+             * @description Empty: packaging maximum height
+             */
+            height_cm?: number | string | null;
+            /** Weight Per Unit Kg */
+            weight_per_unit_kg?: number | string | null;
+            /** Total Weight Kg */
+            total_weight_kg?: number | string | null;
+            /**
+             * Stackable
+             * @description Empty: packaging default
+             */
+            stackable?: boolean | null;
         };
         /**
          * GoodsSummary
@@ -1207,10 +1350,10 @@ export interface components {
         GuestRequest: {
             /**
              * Schema Version
-             * @default 1.5
+             * @default 1.7
              * @constant
              */
-            schema_version: "1.5";
+            schema_version: "1.7";
             /** Guest Link */
             guest_link: string;
             /** Options */
@@ -1254,16 +1397,84 @@ export interface components {
             customer_id: string;
         };
         /**
+         * LocationOption
+         * @description 1.7: one suggestion of the "Postcode or city" field (located GeoNames places only).
+         */
+        LocationOption: {
+            /** Plz */
+            plz: string;
+            /**
+             * City
+             * @description Main place of the postcode
+             */
+            city: string;
+            /**
+             * Place
+             * @description The matched place when it is not the main place (a district)
+             */
+            place: string | null;
+            /** State */
+            state: string | null;
+            /**
+             * Label
+             * @description "80335 M�nchen": postcode and the place that fills the form
+             */
+            label: string;
+            /**
+             * Matched By
+             * @enum {string}
+             */
+            matched_by: "PLZ" | "PLZ_PREFIX" | "NAME" | "EXONYM" | "SIMILAR";
+            /**
+             * Exonym
+             * @description The English name typed ("Munich")
+             */
+            exonym: string | null;
+            /**
+             * Postcode Count
+             * @description Postcodes of this place in this state (show all when > 1)
+             * @default 1
+             */
+            postcode_count: number;
+        };
+        /**
+         * LocationSearch
+         * @description 1.7: answer of GET /locations/search and GET /locations/postcodes.
+         */
+        LocationSearch: {
+            /**
+             * Schema Version
+             * @default 1.7
+             * @constant
+             */
+            schema_version: "1.7";
+            /** Query */
+            query: string;
+            /** Results */
+            results: components["schemas"]["LocationOption"][];
+            /**
+             * Total
+             * @description All matches; results holds at most `limit` of them
+             */
+            total: number;
+            /**
+             * Outside Germany
+             * @description The text is a known place outside Germany (no suggestion)
+             * @default false
+             */
+            outside_germany: boolean;
+        };
+        /**
          * Me
          * @description Who is logged in (shown in the header and step 1 of the form).
          */
         Me: {
             /**
              * Schema Version
-             * @default 1.5
+             * @default 1.7
              * @constant
              */
-            schema_version: "1.5";
+            schema_version: "1.7";
             /** User Id */
             user_id: string;
             /** Name */
@@ -1367,10 +1578,10 @@ export interface components {
         PickupDates: {
             /**
              * Schema Version
-             * @default 1.5
+             * @default 1.7
              * @constant
              */
-            schema_version: "1.5";
+            schema_version: "1.7";
             /**
              * Today
              * Format: date
@@ -1421,6 +1632,76 @@ export interface components {
              */
             places: string[];
         };
+        /** PreviewLine */
+        PreviewLine: {
+            /** Quantity */
+            quantity: number;
+            /** Packaging */
+            packaging: string;
+            /** Length Cm */
+            length_cm: string;
+            /** Width Cm */
+            width_cm: string;
+            /** Stackable */
+            stackable: boolean;
+            /**
+             * Ldm
+             * @description Loading metres of this line (stackable factor applied)
+             */
+            ldm: string;
+        };
+        /** PreviewMeasures */
+        PreviewMeasures: {
+            /**
+             * Schema Version
+             * @default 1.7
+             * @constant
+             */
+            schema_version: "1.7";
+            /** Lines */
+            lines: components["schemas"]["PreviewLine"][];
+            /** @description Empty when no goods lines were sent (route only) */
+            chargeable_weight: components["schemas"]["ChargeableWeight"] | null;
+            /**
+             * Service Type
+             * @description Empty: no goods lines, or more than one full truck
+             */
+            service_type: ("GROUPAGE" | "PART_LOAD" | "FTL") | null;
+            /**
+             * Truck Ldm
+             * @description Loading metres of a full truck (rule TRUCK_LDM)
+             */
+            truck_ldm: string;
+            /** @description Only when both postcodes are known */
+            route: components["schemas"]["PreviewRoute"] | null;
+        };
+        /**
+         * PreviewMeasuresBody
+         * @description 1.6: the goods (and optionally the route) of a request being filled in; no prices.
+         */
+        PreviewMeasuresBody: {
+            /** Lines */
+            lines: components["schemas"]["GoodsLine"][];
+            /** Pickup Plz */
+            pickup_plz?: string | null;
+            /** Delivery Plz */
+            delivery_plz?: string | null;
+            /**
+             * Dedicated Truck
+             * @default false
+             */
+            dedicated_truck?: boolean;
+        };
+        /** PreviewRoute */
+        PreviewRoute: {
+            pickup: components["schemas"]["RoutePoint"];
+            delivery: components["schemas"]["RoutePoint"];
+            /**
+             * Road Km
+             * @description Road km as the pricing engine uses it
+             */
+            road_km: number;
+        };
         /**
          * QuoteDetail
          * @description One stored quote (latest version) as its customer or guest sees it: amounts only once
@@ -1430,10 +1711,10 @@ export interface components {
         QuoteDetail: {
             /**
              * Schema Version
-             * @default 1.5
+             * @default 1.7
              * @constant
              */
-            schema_version: "1.5";
+            schema_version: "1.7";
             /** Quote Number */
             quote_number: string;
             /** Version */
@@ -1542,10 +1823,10 @@ export interface components {
         QuoteList: {
             /**
              * Schema Version
-             * @default 1.5
+             * @default 1.7
              * @constant
              */
-            schema_version: "1.5";
+            schema_version: "1.7";
             /** Items */
             items: components["schemas"]["QuoteSummary"][];
             /** Total */
@@ -1562,10 +1843,10 @@ export interface components {
         QuoteResponse: {
             /**
              * Schema Version
-             * @default 1.5
+             * @default 1.7
              * @constant
              */
-            schema_version: "1.5";
+            schema_version: "1.7";
             /** Request Id */
             request_id: string;
             /**
@@ -1631,10 +1912,10 @@ export interface components {
         QuoteTerms: {
             /**
              * Schema Version
-             * @default 1.5
+             * @default 1.7
              * @constant
              */
-            schema_version: "1.5";
+            schema_version: "1.7";
             /**
              * Language
              * @enum {string}
@@ -1666,6 +1947,50 @@ export interface components {
              * @description Shown to the customer and sent by e-mail
              */
             customer_message: string;
+        };
+        /** RoutePoint */
+        RoutePoint: {
+            /** Plz */
+            plz: string;
+            /** City */
+            city: string;
+            /** Lat */
+            lat: string;
+            /** Lon */
+            lon: string;
+            /** Location Accuracy */
+            location_accuracy: string;
+        };
+        /** ServiceLevelOption */
+        ServiceLevelOption: {
+            /** Code */
+            code: string;
+            /** Name De */
+            name_de: string;
+            /** Name En */
+            name_en: string;
+            /**
+             * Transit Days
+             * @description 1.6: planned transit time in working days (ref.service_level)
+             */
+            transit_days: number | null;
+        };
+        /**
+         * ServiceTypeLimit
+         * @description 1.6: the first service type (by priority) whose limits the shipment fits is used.
+         */
+        ServiceTypeLimit: {
+            /**
+             * Service Type
+             * @enum {string}
+             */
+            service_type: "GROUPAGE" | "PART_LOAD" | "FTL";
+            /** Max Chargeable Kg */
+            max_chargeable_kg: string;
+            /** Max Ldm */
+            max_ldm: string;
+            /** Priority */
+            priority: number;
         };
         /** SetRoleBody */
         SetRoleBody: {
@@ -1772,54 +2097,6 @@ export interface components {
              */
             pallet_exchange?: boolean;
         };
-        /** GoodsLine */
-        GoodsLine: {
-            /** Quantity */
-            quantity: number;
-            /**
-             * Packaging
-             * @description Packaging code of ref.packaging_type, e.g. EUP
-             */
-            packaging: string;
-            /**
-             * Description
-             * @default null
-             */
-            description?: string | null;
-            /**
-             * Length Cm
-             * @description Empty: packaging default
-             * @default null
-             */
-            length_cm?: number | string | null;
-            /**
-             * Width Cm
-             * @default null
-             */
-            width_cm?: number | string | null;
-            /**
-             * Height Cm
-             * @description Empty: packaging maximum height
-             * @default null
-             */
-            height_cm?: number | string | null;
-            /**
-             * Weight Per Unit Kg
-             * @default null
-             */
-            weight_per_unit_kg?: number | string | null;
-            /**
-             * Total Weight Kg
-             * @default null
-             */
-            total_weight_kg?: number | string | null;
-            /**
-             * Stackable
-             * @description Empty: packaging default
-             * @default null
-             */
-            stackable?: boolean | null;
-        };
         /**
          * Guest
          * @description Contact of a visitor without customer account (only for guests).
@@ -1891,10 +2168,10 @@ export interface components {
         QuoteRequestBody: {
             /**
              * Schema Version
-             * @default 1.5
+             * @default 1.7
              * @enum {string}
              */
-            schema_version?: "1.0" | "1.1" | "1.2" | "1.3" | "1.4" | "1.5";
+            schema_version?: "1.0" | "1.1" | "1.2" | "1.3" | "1.4" | "1.5" | "1.6" | "1.7";
             /**
              * Request Id
              * Format: uuid
@@ -2223,6 +2500,84 @@ export interface operations {
             };
         };
     };
+    post_preview_measures_api_v1_preview_measures_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewMeasuresBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewMeasures"];
+                };
+            };
+            /** @description No login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not possible in the quote's state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit reached (Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_pickup_dates_api_v1_reference_pickup_dates_get: {
         parameters: {
             query?: {
@@ -2296,6 +2651,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_location_search_api_v1_locations_search_get: {
+        parameters: {
+            query: {
+                /** @description Postcode (2-5 digits) or place */
+                q: string;
+                /** @description Language of the page (state names stay German) */
+                lang?: "de" | "en";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationSearch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_location_postcodes_api_v1_locations_postcodes_get: {
+        parameters: {
+            query: {
+                place: string;
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationSearch"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3590,6 +4012,83 @@ export interface operations {
                 content: {
                     "application/pdf": unknown;
                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": unknown;
+                };
+            };
+            /** @description No login */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not found (or not yours) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not possible in the quote's state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid input */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Rate limit reached (Retry-After) */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_summary_api_v1_analyst_summary_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Bearer access token from Keycloak; none = guest */
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalystSummary"];
                 };
             };
             /** @description No login */

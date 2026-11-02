@@ -257,9 +257,22 @@ def chargeable_weight(row: dict) -> ChargeableWeight | None:
     m = next((s for s in steps if s.get("step") == 3), None)
     if m is None:
         return None
-    actual, volume_kg = Decimal(str(m["actual_kg"])), Decimal(str(m["volume_kg"]))
-    ldm_kg, chargeable = Decimal(str(m["ldm_kg"])), Decimal(str(m["chargeable_kg"]))
-    volume, ldm = Decimal(str(m["volume_m3"])), Decimal(str(m["ldm"]))
+    return explain_chargeable(
+        *(Decimal(str(m[k])) for k in ("actual_kg", "volume_m3", "volume_kg", "ldm", "ldm_kg")),
+        Decimal(str(m["chargeable_kg"])),
+    )
+
+
+def explain_chargeable(
+    actual: Decimal,
+    volume: Decimal,
+    volume_kg: Decimal,
+    ldm: Decimal,
+    ldm_kg: Decimal,
+    chargeable: Decimal,
+) -> ChargeableWeight:
+    """The three weights, the highest one and a sentence in German and English (also used
+    by the measures preview, contract 1.6)."""
     basis = max((("ACTUAL", actual), ("VOLUME", volume_kg), ("LDM", ldm_kg)), key=lambda x: x[1])[0]
     de = (
         f"Frachtpflichtiges Gewicht {_de(chargeable, 0)} kg: das höchste aus Ist-Gewicht "
@@ -308,7 +321,7 @@ def request_body(conn: psycopg.Connection, row: dict) -> dict:
     if r["delivery_date"]:
         delivery["date"] = r["delivery_date"].isoformat()
     body = {
-        "schema_version": "1.5",
+        "schema_version": "1.7",
         "request_id": r["request_id"],
         "customer_reference": r["customer_reference"],
         "pickup": pickup,
@@ -388,6 +401,25 @@ def customer_quotes(
     return [summary(r) for r in rows], total
 
 
+def analyst_summary(conn: psycopg.Connection, today: date, time_zone: str) -> dict:
+    """Key figures of the queue (contract 1.6): quotes waiting (latest version
+    PENDING_APPROVAL), the oldest one's creation time, the average margin of the waiting
+    quotes and the number of quotes approved today (local date)."""
+    row = conn.execute(
+        "WITH latest AS (SELECT DISTINCT ON (quote_id) status, created_at, margin_pct "
+        "FROM quote.quote ORDER BY quote_id, version DESC) "
+        "SELECT count(*), min(created_at), avg(margin_pct) FROM latest "
+        "WHERE status = 'PENDING_APPROVAL'"
+    ).fetchone()
+    approved = conn.execute(
+        "SELECT count(*) FROM quote.quote "
+        "WHERE approved_at IS NOT NULL AND (approved_at AT TIME ZONE %s)::date = %s",
+        (time_zone, today),
+    ).fetchone()[0]
+    avg = row[2].quantize(Decimal("0.1")) if row[2] is not None else None
+    return {"waiting": row[0], "oldest": row[1], "approved_today": approved, "avg_margin": avg}
+
+
 def queue(
     conn: psycopg.Connection, limit: int, offset: int, waited=None
 ) -> tuple[list[AnalystQueueItem], int]:
@@ -450,6 +482,11 @@ def analyst_detail(
         "ORDER BY version",
         (row["quote_id"],),
     )
+    policy = conn.execute(
+        "SELECT min_margin_pct FROM ref.margin_policy WHERE service_type = %s "
+        "AND valid_from <= %s ORDER BY valid_from DESC LIMIT 1",
+        (row["service_type"], row["price_date"]),
+    ).fetchone()
     return AnalystQuoteDetail(
         **base,
         customer_id=row["customer_id"],
@@ -461,6 +498,7 @@ def analyst_detail(
         price_source=row["price_source"],
         cost_eur=row["cost_estimate_eur"],
         margin_pct=row["margin_pct"],
+        min_margin_pct=policy[0] if policy else None,
         history=AnalystHistory(
             verdict=row["hist_check"],
             scope=history.get("scope"),

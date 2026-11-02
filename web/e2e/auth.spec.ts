@@ -61,7 +61,7 @@ test('session ends: log in again and the form draft is still there', async ({ pa
   await withDraft(page, exampleDraft());
   await page.goto('/request');
   await page.getByTestId('next').click();
-  await expect(page.getByTestId('pickup-plz')).toHaveValue('20457');
+  await expect(page.getByTestId('pickup-location')).toHaveValue('20457 Hamburg');
 
   await endSessions(request, 'dev-customer-4711');
   await page.clock.fastForward('06:00'); // the 5-minute token expires, refreshing fails
@@ -69,8 +69,8 @@ test('session ends: log in again and the form draft is still there', async ({ pa
   await keycloakLogin(page, 'kunde4711');
   await expect(page).toHaveURL(/\/request$/);
   await page.getByTestId('next').click();
-  await expect(page.getByTestId('pickup-plz')).toHaveValue('20457');
-  await expect(page.getByTestId('logout')).toBeVisible();
+  await expect(page.getByTestId('pickup-location')).toHaveValue('20457 Hamburg');
+  await expect(page.getByTestId('account-menu')).toBeVisible();
 });
 
 test('plain HTTP is redirected to HTTPS', async ({ request }) => {

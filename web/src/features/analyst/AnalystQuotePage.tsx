@@ -1,9 +1,10 @@
 import {
   Alert,
   Badge,
+  Box,
   Button,
-  Card,
   Code,
+  Grid,
   Group,
   List,
   Modal,
@@ -33,6 +34,7 @@ import { formatDay, formatTimestamp } from '../../lib/dates';
 import { formatMoney, formatNumber } from '../../lib/money';
 import { OptionCard } from '../quote/OptionCard';
 import { HistoryBar } from './HistoryBar';
+import { MarginGauge } from './MarginGauge';
 
 /** One option as the analyst sees it: the customer's card plus cost, margin, history. */
 export function AnalystOptionCard({ option }: { option: AnalystOption }) {
@@ -41,39 +43,60 @@ export function AnalystOptionCard({ option }: { option: AnalystOption }) {
   return (
     <Stack gap="xs">
       <OptionCard option={option} stretch={false} />
-      <Card withBorder>
-        <Group gap="lg" wrap="wrap">
-          <Text size="sm">
-            {t('analyst.cost')}: <b>{formatMoney(option.cost_eur, lang)}</b>
-          </Text>
-          <Text size="sm" data-testid="margin">
-            {t('analyst.margin')}:{' '}
-            <b>
+      <Box className="surface" p="md">
+        <SimpleGrid cols={3} spacing="xs" mb="sm">
+          <Stack gap={0}>
+            <Text size="xs" c="dimmed">
+              {t('analyst.cost')}
+            </Text>
+            <Text fw={600}>{formatMoney(option.cost_eur, lang)}</Text>
+          </Stack>
+          <Stack gap={0}>
+            <Text size="xs" c="dimmed">
+              {t('analyst.margin')}
+            </Text>
+            <Text fw={600}>
               {option.margin_pct === null ? '-' : `${formatNumber(option.margin_pct, lang, 2)} %`}
-            </b>
-          </Text>
-          <Text size="sm">
-            {option.service_type} · {option.zone ? `Zone ${option.zone}` : ''} ·{' '}
-            {formatNumber(option.road_km, lang)} km
-          </Text>
-        </Group>
-        {option.decision_reasons.length > 0 && (
-          <List size="sm" mt="xs" data-testid="decision-reasons">
-            {option.decision_reasons.map((r) => (
-              <List.Item key={r.code}>
-                <Badge size="xs" mr={4}>
-                  {r.code}
-                </Badge>
-                {r.message_en}
-              </List.Item>
-            ))}
-          </List>
-        )}
-        <Text size="sm" fw={600} mt="xs">
+            </Text>
+          </Stack>
+          <Stack gap={0}>
+            <Text size="xs" c="dimmed">
+              {option.service_type}
+            </Text>
+            <Text fw={600}>
+              {option.zone ? `Zone ${option.zone} · ` : ''}
+              {formatNumber(option.road_km, lang)} km
+            </Text>
+          </Stack>
+        </SimpleGrid>
+        {option.decision_reasons.length > 0 && <ReasonChips reasons={option.decision_reasons} />}
+        <Text size="sm" fw={600} mt="sm">
           {t('analyst.history')}
         </Text>
-        <HistoryBar history={option.history} />
-      </Card>
+        <HistoryBar history={option.history} testId="option-history" />
+      </Box>
+    </Stack>
+  );
+}
+
+/** The engine's review reasons as chips with their explanation. */
+function ReasonChips({
+  reasons,
+  testId,
+}: {
+  reasons: { code: string; message_en: string }[];
+  testId?: string;
+}) {
+  return (
+    <Stack gap={4} data-testid={testId}>
+      {reasons.map((r) => (
+        <Group key={r.code} gap="xs" wrap="nowrap" align="flex-start">
+          <Badge size="sm" variant="light" color="orange" radius="sm" style={{ flex: 'none' }}>
+            {r.code}
+          </Badge>
+          <Text size="xs">{r.message_en}</Text>
+        </Group>
+      ))}
     </Stack>
   );
 }
@@ -87,6 +110,7 @@ export default function AnalystQuotePage() {
   const request = useAnalystRequest(quote.data?.request_id);
   const actions = useAnalystActions(quoteNo);
   const [approving, setApproving] = useState(false);
+  const [repricing, setRepricing] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState('');
   const [reason, setReason] = useState('');
@@ -113,52 +137,64 @@ export default function AnalystQuotePage() {
   };
   const options = request.data?.options.filter((o) => o.version === q.version) ?? [];
   return (
-    <Stack>
+    <Stack gap="lg">
       <BackLink to="/analyst" label={t('back.queue')} />
-      <Group justify="space-between" wrap="wrap">
-        <Stack gap={2}>
-          <Title order={1} size="h2">
-            {t('quote.title', { no: q.quote_number })} · {t('quote.version', { v: q.version })}
-          </Title>
-          <Text c="dimmed">
-            {t('analyst.customer')} {q.customer_id ?? '-'} · {q.service_type} · {q.pickup_plz} →{' '}
-            {q.delivery_plz} · {t('quote.pickupOn', { date: formatDay(q.pickup_date, lang) })}
-          </Text>
-        </Stack>
-        <StatusBadge status={q.status} />
-      </Group>
-      <Group>
-        {pending && (
-          <Button onClick={() => setApproving(true)} data-testid="approve">
-            {t('analyst.approve')}
-          </Button>
-        )}
-        {pending && (
-          <Button
-            color="red"
-            variant="light"
-            onClick={() => setRejecting(true)}
-            data-testid="reject"
-          >
-            {t('analyst.reject')}
-          </Button>
-        )}
-        {open && (
-          <Button
-            variant="default"
-            loading={actions.reprice.isPending}
-            onClick={() =>
-              actions.reprice.mutate(undefined, {
-                onSuccess: (r) => done(t('analyst.repriceDone', { v: r.data.version })),
-                onError: failed,
-              })
-            }
-            data-testid="reprice"
-          >
-            {t('analyst.reprice')}
-          </Button>
-        )}
-      </Group>
+      <Grid gap="lg" align="stretch">
+        <Grid.Col span={{ base: 12, md: 8 }}>
+          <Box className="surface" p="lg" h="100%">
+            <Group justify="space-between" wrap="wrap" align="flex-start">
+              <Stack gap={2}>
+                <Text className="eyebrow">{t('analyst.review')}</Text>
+                <Title order={1} size="h2">
+                  {t('quote.title', { no: q.quote_number })} ·{' '}
+                  {t('quote.version', { v: q.version })}
+                </Title>
+                <Text c="dimmed">
+                  {t('analyst.customer')} {q.customer_id ?? '-'} · {q.service_type} · {q.pickup_plz}{' '}
+                  → {q.delivery_plz} ·{' '}
+                  {t('quote.pickupOn', { date: formatDay(q.pickup_date, lang) })}
+                </Text>
+              </Stack>
+              <StatusBadge status={q.status} />
+            </Group>
+            {q.decision_reasons.length > 0 && (
+              <Box mt="md">
+                <ReasonChips reasons={q.decision_reasons} testId="decision-reasons" />
+              </Box>
+            )}
+            <Group mt="md">
+              {pending && (
+                <Button onClick={() => setApproving(true)} data-testid="approve">
+                  {t('analyst.approve')}
+                </Button>
+              )}
+              {pending && (
+                <Button
+                  color="red"
+                  variant="light"
+                  onClick={() => setRejecting(true)}
+                  data-testid="reject"
+                >
+                  {t('analyst.reject')}
+                </Button>
+              )}
+              {open && (
+                <Button variant="default" onClick={() => setRepricing(true)} data-testid="reprice">
+                  {t('analyst.reprice')}
+                </Button>
+              )}
+            </Group>
+          </Box>
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, md: 4 }}>
+          <Stack className="surface" p="lg" h="100%" gap="sm" align="center" justify="center">
+            <MarginGauge margin={q.margin_pct} minimum={q.min_margin_pct} />
+            <Box w="100%">
+              <HistoryBar history={q.history} />
+            </Box>
+          </Stack>
+        </Grid.Col>
+      </Grid>
       <Title order={2} size="h4">
         {t('analyst.options')}
       </Title>
@@ -171,15 +207,21 @@ export default function AnalystQuotePage() {
           : null}
       </SimpleGrid>
       {request.data && (
-        <Card withBorder>
+        <Box className="surface" p="md">
           <Text fw={600}>{t('analyst.trace')}</Text>
-          <Code block data-testid="trace">
+          <Code
+            block
+            data-testid="trace"
+            // a wide trace scrolls: reachable by keyboard (WCAG 2.1.1)
+            tabIndex={0}
+            aria-label={t('analyst.trace')}
+          >
             {request.data.trace_summary.join('\n')}
           </Code>
-        </Card>
+        </Box>
       )}
       <SimpleGrid cols={{ base: 1, md: 2 }}>
-        <Card withBorder>
+        <Box className="surface" p="md">
           <Text fw={600}>{t('analyst.events')}</Text>
           <Table fz="sm">
             <Table.Tbody>
@@ -192,8 +234,8 @@ export default function AnalystQuotePage() {
               ))}
             </Table.Tbody>
           </Table>
-        </Card>
-        <Card withBorder>
+        </Box>
+        <Box className="surface" p="md">
           <Text fw={600}>{t('analyst.versions')}</Text>
           <List size="sm">
             {q.versions.map((v) => (
@@ -202,14 +244,42 @@ export default function AnalystQuotePage() {
               </List.Item>
             ))}
           </List>
-        </Card>
+        </Box>
       </SimpleGrid>
       {q.messages.map((m) => (
-        <Alert key={m.code} color="blue">
+        <Alert key={m.code} color="brand">
           {lang.startsWith('en') ? m.message_en : m.message_de}
         </Alert>
       ))}
 
+      <Modal
+        opened={repricing}
+        onClose={() => setRepricing(false)}
+        title={t('analyst.reprice')}
+        centered
+      >
+        <Stack>
+          <Text size="sm">{t('analyst.repriceText')}</Text>
+          <Group justify="flex-end">
+            <Button variant="default" onClick={() => setRepricing(false)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              loading={actions.reprice.isPending}
+              data-testid="confirm-reprice"
+              onClick={() =>
+                actions.reprice.mutate(undefined, {
+                  onSuccess: (r) => done(t('analyst.repriceDone', { v: r.data.version })),
+                  onError: failed,
+                  onSettled: () => setRepricing(false),
+                })
+              }
+            >
+              {t('analyst.reprice')}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
       <Modal
         opened={approving}
         onClose={() => setApproving(false)}

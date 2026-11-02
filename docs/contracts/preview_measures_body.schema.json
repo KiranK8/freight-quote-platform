@@ -1,0 +1,175 @@
+{
+  "$defs": {
+    "GoodsLine": {
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "height_cm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Empty: packaging maximum height",
+          "title": "Height Cm"
+        },
+        "length_cm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Empty: packaging default",
+          "title": "Length Cm"
+        },
+        "packaging": {
+          "description": "Packaging code of ref.packaging_type, e.g. EUP",
+          "title": "Packaging",
+          "type": "string"
+        },
+        "quantity": {
+          "title": "Quantity",
+          "type": "integer"
+        },
+        "stackable": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Empty: packaging default",
+          "title": "Stackable"
+        },
+        "total_weight_kg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total Weight Kg"
+        },
+        "weight_per_unit_kg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Weight Per Unit Kg"
+        },
+        "width_cm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Width Cm"
+        }
+      },
+      "required": [
+        "quantity",
+        "packaging"
+      ],
+      "title": "GoodsLine",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "1.6: the goods (and optionally the route) of a request being filled in; no prices.",
+  "properties": {
+    "dedicated_truck": {
+      "default": false,
+      "title": "Dedicated Truck",
+      "type": "boolean"
+    },
+    "delivery_plz": {
+      "anyOf": [
+        {
+          "maxLength": 10,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Delivery Plz"
+    },
+    "lines": {
+      "items": {
+        "$ref": "#/$defs/GoodsLine"
+      },
+      "maxItems": 50,
+      "title": "Lines",
+      "type": "array"
+    },
+    "pickup_plz": {
+      "anyOf": [
+        {
+          "maxLength": 10,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pickup Plz"
+    }
+  },
+  "required": [
+    "lines"
+  ],
+  "title": "PreviewMeasuresBody",
+  "type": "object"
+}

@@ -1,19 +1,23 @@
 // Server state with TanStack Query: one hook per API call. Data is cached per key and
 // shared by all components; switching the user clears the cache (src/auth).
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiGet, apiPost } from './client';
+import { apiGet, apiPost, apiRequest } from './client';
 import type {
   ActionResult,
   AnalystQueue,
   AnalystQuoteDetail,
   AnalystQuoteView,
+  AnalystSummary,
   CompanyProfile,
   DeclineReason,
   GuestRequest,
+  LocationSearch,
   FormOptions,
   Me,
   PickupDates,
   PostcodeInfo,
+  PreviewMeasures,
+  PreviewMeasuresBody,
   QuoteDetail,
   QuoteList,
   QuoteRequestBody,
@@ -24,12 +28,13 @@ import type {
 
 const PENDING_REFRESH_MS = 60_000;
 
-export const useCompany = () =>
-  useQuery({
-    queryKey: ['company'],
-    queryFn: ({ signal }) => apiGet<CompanyProfile>('/v1/reference/company', signal),
-    staleTime: 60 * 60_000,
-  });
+export const companyQuery = {
+  queryKey: ['company'],
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    apiGet<CompanyProfile>('/v1/reference/company', signal),
+  staleTime: 60 * 60_000,
+};
+export const useCompany = () => useQuery(companyQuery);
 
 export const useMe = (enabled: boolean) =>
   useQuery({
@@ -40,12 +45,13 @@ export const useMe = (enabled: boolean) =>
     staleTime: 5 * 60_000,
   });
 
-export const useFormOptions = () =>
-  useQuery({
-    queryKey: ['form-options'],
-    queryFn: ({ signal }) => apiGet<FormOptions>('/v1/reference/form-options', signal),
-    staleTime: 10 * 60_000,
-  });
+export const formOptionsQuery = {
+  queryKey: ['form-options'],
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    apiGet<FormOptions>('/v1/reference/form-options', signal),
+  staleTime: 10 * 60_000,
+};
+export const useFormOptions = () => useQuery(formOptionsQuery);
 
 export const useTerms = (language: string) =>
   useQuery({
@@ -61,6 +67,37 @@ export const usePostcode = (plz: string) =>
     queryFn: ({ signal }) => apiGet<PostcodeInfo>(`/v1/postcodes/${plz}`, signal),
     enabled: /^\d{5}$/.test(plz),
     retry: false,
+    staleTime: 60 * 60_000,
+  });
+
+/** Suggestions of the "Postcode or city" field (contract 1.7); the caller debounces. */
+export const useLocationSearch = (q: string, language: string) =>
+  useQuery({
+    queryKey: ['locations', q, language],
+    queryFn: ({ signal }) =>
+      apiGet<LocationSearch>(
+        `/v1/locations/search?${new URLSearchParams({ q, lang: language.startsWith('en') ? 'en' : 'de' })}`,
+        signal,
+      ),
+    enabled: q.trim().length >= 2,
+    retry: false,
+    staleTime: 60 * 60_000,
+    placeholderData: keepPreviousData,
+  });
+
+/** Every postcode of one place ("show all N postcodes"). */
+export const useLocationPostcodes = (place: { city: string; state: string | null } | null) =>
+  useQuery({
+    queryKey: ['location-postcodes', place],
+    queryFn: ({ signal }) =>
+      apiGet<LocationSearch>(
+        `/v1/locations/postcodes?${new URLSearchParams({
+          place: place?.city ?? '',
+          ...(place?.state ? { state: place.state } : {}),
+        })}`,
+        signal,
+      ),
+    enabled: place !== null,
     staleTime: 60 * 60_000,
   });
 
@@ -123,6 +160,32 @@ export const useQueue = () =>
     queryKey: ['queue'],
     queryFn: ({ signal }) => apiGet<AnalystQueue>('/v1/analyst/queue?limit=200', signal),
     refetchInterval: PENDING_REFRESH_MS,
+  });
+
+export const useAnalystSummary = () =>
+  useQuery({
+    queryKey: ['analyst-summary'],
+    queryFn: ({ signal }) => apiGet<AnalystSummary>('/v1/analyst/summary', signal),
+    refetchInterval: PENDING_REFRESH_MS,
+  });
+
+/** Measures of the goods being entered (contract 1.6, no prices). The caller debounces the
+ *  body (500 ms); null = nothing complete to measure yet. */
+export const usePreviewMeasures = (body: PreviewMeasuresBody | null) =>
+  useQuery({
+    queryKey: ['preview-measures', body],
+    queryFn: async ({ signal }) =>
+      (
+        await apiRequest<PreviewMeasures>('/v1/preview/measures', {
+          method: 'POST',
+          body,
+          signal,
+        })
+      ).data,
+    enabled: body !== null,
+    retry: false,
+    staleTime: 5 * 60_000,
+    placeholderData: keepPreviousData,
   });
 
 export const useAnalystQuote = (quoteNo: string) =>

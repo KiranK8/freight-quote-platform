@@ -161,6 +161,12 @@ consistent; each needs confirmation before phase 7 relies on it.
 | Company data on documents | register court/number, managing director and bank are empty in config/company.yaml (placeholders) | Real values before the first document is sent | Management |
 | Production certificate and host name | local CA (`tls internal`) on localhost | Public host name and a real certificate before going live; restrict Keycloak's admin console | IT |
 | Document layout | own design (yellow header band, blocks) | Logo (config/assets/logo.png is a placeholder), wording of the terms | Sales, marketing |
+| Lighthouse performance on phones | desktop profile 98-100; Lighthouse's default phone profile (slow 4G, 4x slower CPU) 74-84 on home, form and quote page; accessibility 98-100, best practices 96-100 (decision 130) | Is >= 90 required in the phone profile? Then: a prerendered start page or server-side rendering, or splitting Mantine/React so the first page loads less than ~150 KB JS | IT, management |
+| English city names and foreign places | `ref.city_exonym` (10 English names) and `ref.foreign_place` (21 places abroad that give "only addresses in Germany") written by us (decision 132) | Which other names do customers type? Review the list after the first months (search terms are not stored yet) | Sales |
+| Legal links in the footer | hidden (website setting `show_legal_links` false, decision 133); the pages /impressum, /datenschutz, /agb still exist | Impressum and Datenschutz links must be visible before go-live (legal requirement) | Legal, management |
+| Fixed delivery time on the website | not offered (setting `offered_service_levels`: Standard, Express, Fixed delivery day); the API and engine still price FIXED_TIME | Offer it again? Then add FIXED_TIME to the setting | Sales |
+| Website wording | design round texts (hero, FAQ, "how it works", service-level descriptions) written by us from the rules | Review by sales/marketing; FAQ answers must stay in line with the rules | Sales, marketing |
+| Who answers "Request an account" | Keycloak self-registration; the account waits as PENDING until an administrator links it | Is self-registration wanted, or a contact form / e-mail instead? | Sales, IT |
 
 ## Decided (kept for reference)
 

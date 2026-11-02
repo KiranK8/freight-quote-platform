@@ -622,6 +622,19 @@
       "title": "Messages",
       "type": "array"
     },
+    "min_margin_pct": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "1.6: minimum margin of ref.margin_policy on the price date",
+      "title": "Min Margin Pct"
+    },
     "net_eur": {
       "anyOf": [
         {
@@ -681,8 +694,8 @@
       "type": "string"
     },
     "schema_version": {
-      "const": "1.5",
-      "default": "1.5",
+      "const": "1.7",
+      "default": "1.7",
       "title": "Schema Version",
       "type": "string"
     },
@@ -805,6 +818,7 @@
     "price_source",
     "cost_eur",
     "margin_pct",
+    "min_margin_pct",
     "history",
     "decision_reasons",
     "approved_by",

@@ -1,0 +1,63 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "approved_today": {
+      "title": "Approved Today",
+      "type": "integer"
+    },
+    "average_margin_pct_waiting": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Average Margin Pct Waiting"
+    },
+    "oldest_waiting_working_hours": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Oldest Waiting Working Hours"
+    },
+    "review_target_hours": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Review Target Hours"
+    },
+    "schema_version": {
+      "const": "1.7",
+      "default": "1.7",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "waiting": {
+      "description": "Quotes waiting for approval",
+      "title": "Waiting",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema_version",
+    "waiting",
+    "oldest_waiting_working_hours",
+    "review_target_hours",
+    "approved_today",
+    "average_margin_pct_waiting"
+  ],
+  "title": "AnalystSummary",
+  "type": "object"
+}

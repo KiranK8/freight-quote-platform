@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ApiError, apiGet } from '../api/client';
 import type { Me } from '../api/types';
-import { Loading } from '../components/Loading';
 import { clearDraft } from '../features/request/draft';
 import { AuthContext, type AuthState } from './context';
 import { loginAdapter, type Role, startLogin } from './session';
@@ -14,7 +13,9 @@ function tokenRole(roles: string[]): Role {
 }
 
 /** Checks the login once at start (no login page unless the user clicks "Anmelden"), then
- *  asks the API who this is: role and status come from the API's account, not the token. */
+ *  asks the API who this is: role and status come from the API's account, not the token.
+ *  Public pages render at once (as GUEST, `ready` false); everything that depends on the
+ *  role waits for `ready` (route guards, the request form, the header's account area). */
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [state, setState] = useState<{ ready: boolean; me: Me | null; fallback: Role }>({
@@ -50,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const adapter = loginAdapter();
     const me = state.me;
     return {
+      ready: state.ready,
       role: me ? me.role : state.fallback,
       me,
       pending: me?.status === 'PENDING',
@@ -62,8 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         adapter.logout();
       },
     };
-  }, [state.me, state.fallback, queryClient]);
+  }, [state.ready, state.me, state.fallback, queryClient]);
 
-  if (!state.ready) return <Loading />;
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

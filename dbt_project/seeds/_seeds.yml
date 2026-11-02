@@ -459,3 +459,60 @@ seeds:
                 values: [ASSUMPTION, CONFIRMED]
       - name: note
         description: Why this class
+
+  - name: city_exonym
+    description: >
+      English names of German cities for the location search (Munich -> München); the
+      search shows the match as "80335 München (Munich)" (decision 132).
+    config:
+      column_types:
+        exonym: text
+        city: text
+        state: text
+        value_status: text
+        note: text
+    columns:
+      - name: exonym
+        description: Name in English as typed by users
+        data_tests: [unique, not_null]
+      - name: city
+        description: German name exactly as in ref.location_search.place
+        data_tests: [not_null]
+      - name: state
+        description: Federal state exactly as in ref.location_search.state
+        data_tests: [not_null]
+      - name: value_status
+        description: ASSUMPTION or CONFIRMED
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ASSUMPTION, CONFIRMED]
+      - name: note
+        description: Why the entry exists
+
+  - name: foreign_place
+    description: >
+      Well-known places outside Germany: typed exactly, the location search answers with no
+      suggestion and outside_germany = true ("Only addresses in Germany", decision 132).
+      A name may start German place names (Wien - Wiendorf) but never equal one (test).
+    config:
+      column_types:
+        name: text
+        country: text
+        value_status: text
+        note: text
+    columns:
+      - name: name
+        description: Place name as typed (German or English)
+        data_tests: [unique, not_null]
+      - name: country
+        description: ISO country code
+        data_tests: [not_null]
+      - name: value_status
+        description: ASSUMPTION or CONFIRMED
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ASSUMPTION, CONFIRMED]
+      - name: note
+        description: English name or remark

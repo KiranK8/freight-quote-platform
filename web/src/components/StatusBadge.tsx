@@ -1,24 +1,40 @@
 import { Badge } from '@mantine/core';
+import { Ban, Check, CheckCheck, Clock, Eye, FilePen, Hourglass, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { QuoteStatus } from '../api/types';
 
-// Light backgrounds with dark text: about 15:1 contrast (WCAG AA needs 4.5:1).
-const COLORS: Record<QuoteStatus, string> = {
-  DRAFT: 'gray.2',
-  SHOWN: 'blue.2',
-  PENDING_APPROVAL: 'yellow.3',
-  APPROVED: 'teal.2',
-  ACCEPTED: 'green.3',
-  DECLINED: 'gray.3',
-  EXPIRED: 'orange.3',
-  WITHDRAWN: 'gray.3',
+// Light token backgrounds with their text colour, every pair at least 4.5:1 (docs/design.md).
+const STYLE: Record<QuoteStatus, { color: string; icon: React.ReactNode }> = {
+  DRAFT: { color: 'gray', icon: <FilePen size={12} aria-hidden /> },
+  SHOWN: { color: 'brand', icon: <Eye size={12} aria-hidden /> },
+  PENDING_APPROVAL: { color: 'orange', icon: <Hourglass size={12} aria-hidden /> },
+  APPROVED: { color: 'teal', icon: <Check size={12} aria-hidden /> },
+  ACCEPTED: { color: 'green', icon: <CheckCheck size={12} aria-hidden /> },
+  DECLINED: { color: 'red', icon: <X size={12} aria-hidden /> },
+  EXPIRED: { color: 'gray', icon: <Clock size={12} aria-hidden /> },
+  WITHDRAWN: { color: 'gray', icon: <Ban size={12} aria-hidden /> },
 };
 
-/** Colour plus text: the colour is never the only signal (accessibility). */
-export function StatusBadge({ status }: { status: QuoteStatus }) {
+/** Icon plus text: the colour is never the only signal (accessibility). */
+export function StatusBadge({
+  status,
+  testId = 'status',
+}: {
+  status: QuoteStatus;
+  testId?: string;
+}) {
   const { t } = useTranslation();
+  const style = STYLE[status];
   return (
-    <Badge color={COLORS[status]} c="dark.9" variant="filled" size="lg" data-testid="status">
+    <Badge
+      color={style.color}
+      variant="light"
+      size="lg"
+      radius="sm"
+      leftSection={style.icon}
+      styles={{ label: { textTransform: 'none', fontWeight: 600 } }}
+      data-testid={testId}
+    >
       {t(`status.${status}`)}
     </Badge>
   );

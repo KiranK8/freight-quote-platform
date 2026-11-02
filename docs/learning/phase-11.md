@@ -227,3 +227,134 @@ freight_test.
 - **"← Zurück"** on every quote page is a real link (works after a reload, decision 124).
 - **Two flaky tests fixed**: the date picker helper now waits until the calendar shows its
   days; the "API down" test accepts that the site may recover before the button is used.
+
+## Design upgrade
+
+The website got one design system and a professional look. Everything a reader needs to
+redo or change it is in [design.md](../design.md) (the rules) and decisions 125-131.
+
+### New terms
+
+- **Design token**: a named value (a colour, a radius, a shadow) used everywhere instead of
+  the raw value. Change it once in `web/src/styles/tokens.css` and `web/src/theme.ts`.
+- **Contrast ratio**: how different two colours are in brightness, from 1:1 (same) to 21:1
+  (black on white). WCAG AA asks 4.5:1 for normal text and 3:1 for large text, form borders
+  and graphics that carry meaning. The ratio comes from the "relative luminance" of each
+  colour: each channel is linearised (`c/12.92` for dark values, else
+  `((c+0.055)/1.055)^2.4`), weighted `0.2126 R + 0.7152 G + 0.0722 B`, and the ratio is
+  `(lighter + 0.05) / (darker + 0.05)`. The table in design.md was computed with this
+  formula in a short Python snippet; three colours failed as text (teal, success, warning)
+  and got darker text variants, two badge backgrounds were lightened.
+- **Self-hosted font**: the font files are part of our build (`@fontsource/inter`) and come
+  from our own server. Loading fonts from Google sends the visitor's IP address to Google
+  before any consent; a German court counted that as a GDPR breach (LG München I,
+  20.01.2022, 3 O 17493/20).
+- **Skeleton loader**: grey blocks in the shape of the coming content instead of a spinner;
+  the page does not jump when the content arrives.
+- **Layout shift (CLS)**: content moving after it was painted, e.g. the footer pushed down
+  by a late answer. Fixed by starting the footer below the first screen.
+- **Debounce**: wait until the user stopped typing (here 500 ms) before asking the API.
+- **Lighthouse**: Google's open-source page audit (npm CLI). It loads a page in a real
+  Chromium and scores performance, accessibility and best practices from 0 to 100. Its
+  default profile pretends to be a mid-range phone on slow 4G with a 4x slower CPU.
+
+### Steps and why
+
+1. **API first (contract 1.6)**: the website must never calculate, also not loading metres
+   or the shipment type. So the API got `POST /preview/measures` (the engine's own steps,
+   never an amount), `GET /analyst/summary` for the KPI tiles, and the form options now
+   carry every number the pages show (limits, validity days, review hours, transit days).
+   Verify: `pytest tests/api/test_preview_and_summary.py` (9 tests). What could go wrong:
+   the preview is rate-limited like the postcode lookup - the website therefore waits
+   500 ms after the last change and shares one answer between the summary and the goods step.
+2. **design.md before code**: tokens, ratios, type scale, spacing, motion. Writing it first
+   made the contrast problems visible before any page used the colours.
+3. **Theme and frame**: Mantine theme with our palettes (main colour at index 6, light
+   variants pinned to the checked pairs), sticky navy header with an account menu, footer
+   with address, register and VAT id from the API, favicon, titles "<page> · <company>".
+4. **Pages**: home (hero, quick start, steps, service levels, price factors, trust points,
+   FAQ), request form (stepper, summary, prefilled Euro pallet, packaging cards, info box,
+   exact-sizes hint, toggle cards), quote page (badges, timeline, "why this price?", print),
+   guest result (login prompt, account request), my quotes, analyst (KPI tiles, gauge),
+   admin. Our own SVG drawings; the Germany outline from Natural Earth via
+   `scripts/make_germany_outline.py` (4.6 KB).
+5. **Tests**: 349 component tests (a new one checks that every text key used in the code
+   exists in German and English - a script had accidentally removed the `common` texts and
+   pages showed "common.next"; the check makes that impossible to miss), E2E for every new
+   part, screenshots of every page at 1280 and 360 px.
+
+### Errors on the way, in plain words
+
+- **A switch that never switched on**: the extras card was a `<label>` around a switch that
+  has its own label, so one click toggled twice (on, then off). Now only the card's head
+  reacts to clicks and the switch keeps its own label. The E2E helper clicks the visible
+  track like a user (the real input is covered by it).
+- **Buttons without a name on phones**: hiding the step names with `display: none` also
+  hid them from screen readers; they are now hidden only visually.
+- **Long German words**: "Datenschutzerklärung" at 32 px is wider than a 360 px phone; titles
+  are smaller on phones and may hyphenate.
+- **Performance on phones**: Lighthouse's phone profile gave 59-80 at first. Two attempts:
+  only the Mantine CSS we use (CSS 42 -> 28 KB gzip) and rendering public pages before the
+  login check finished, plus loading company and form options in parallel. Result: phone
+  74-84, desktop 98-100. The rest is the size of React + Mantine (about 250 KB) on a
+  simulated slow connection; going further needs a prerendered start page or server-side
+  rendering - listed as an open question, not done on our own.
+
+### Verify
+
+```powershell
+cd web; npm run check                      # types, lint, format, 349 tests, build, size
+npm run e2e                                # stack in test mode (runbook)
+npm run lighthouse; npm run lighthouse -- --desktop
+```
+
+### What to remember
+
+- Every colour pair on the page has a checked ratio; new colours go into design.md first.
+- The website shows numbers, it does not know them: limits, days and hours come from the API.
+- Badges must be true: "Cheapest" only for one unique lowest price among two or more.
+
+## Location field ("Postcode or city")
+
+### New terms
+
+- **Combobox**: a text field with a list of suggestions. Screen readers know it as
+  `role="combobox"` with `aria-expanded` and a `listbox` of options; the arrow keys move
+  through the options, Enter chooses, Esc closes.
+- **Normalisation**: writing names in one comparable form. "München", "Muenchen" and
+  "Munchen" become `muenchen` (ae variant) and `munchen` (a variant); the database stores
+  both forms, the API turns the typed text into both and compares.
+- **pg_trgm / trigram similarity**: PostgreSQL extension that cuts words into 3-letter
+  pieces ("dre", "res", "esd", ...) and counts how many two words share. "Dresdn" and
+  "Dresden" share enough (0.45) to be "similar"; a GIN index makes this fast.
+- **Exonym**: the name another language uses for a place (Munich for München).
+
+### Steps and why
+
+1. **dbt model `ref.location_search`** from located places only (the same rule as phase 4:
+   organisation names never have a coordinate accuracy). Two seeds: English names and
+   well-known places abroad. Data tests: unique postcode/place, only located places, every
+   English name points to a real place, no foreign name equals a German place. That last
+   test failed at once - Salzburg is also a village in Rhineland-Palatinate (56479) - so it
+   was removed from the list. Verify: `.\scripts\dbt.ps1 build --select ref_location_search+`.
+2. **API** `GET /locations/search` and `/locations/postcodes` (contract 1.7) with the
+   matching order exact postcode -> prefix -> name -> English name -> similar. Why "Wien"
+   needs a list: German places start with "Wien" (Wiendorf, Wienhausen), so without
+   knowing that Wien is Vienna the search would suggest them. Verify:
+   `pytest tests/api/test_locations.py` (19 tests).
+3. **Website** `LocationField` (Mantine Combobox) in the route step and the quick start.
+   Choosing fills postcode and place; typing again clears the choice, so a stale postcode
+   can never be sent with a different town.
+4. **Tests**: component tests (keyboard, "only Germany"), E2E: "munich" -> show all ->
+   80331 München -> the worked example still 592,76 € (also the guest: 636,45 €), "01219"
+   -> Dresden, "Wien" -> hint and field error, "Dresdn" -> Dresden; screenshot of the open
+   list `docs/images/website/location-suggestions.png`.
+
+### Errors on the way, in plain words
+
+- An index on a `char(5)` column cannot use `text_pattern_ops`: the postcode is cast to text.
+- Typing after a choice erased the text: the field copied every outside value change back
+  into the text, also the "cleared" one. Now only real values are copied.
+- The suggestion list opened upwards over the label; it now always opens below.
+- The highlighted option was dark with grey text (contrast 1.1:1); it is light primary now
+  (5.0:1).

@@ -38,7 +38,13 @@ export async function loginAs(page: Page, userId: string) {
   if (userId === 'guest') return;
   await page.goto('/');
   await keycloakLogin(page, USERNAMES[userId] ?? userId);
-  await expect(page.getByTestId('logout')).toBeVisible();
+  await expect(page.getByTestId('account-menu')).toBeVisible();
+}
+
+/** Log out through the account menu in the header. */
+export async function logout(page: Page) {
+  await page.getByTestId('account-menu').click();
+  await page.getByTestId('logout').click();
 }
 
 /** Fill Keycloak's login form (the page the "Anmelden" button leads to). */
@@ -156,6 +162,23 @@ export async function pickDay(page: Page, testId: string, day: string) {
   await button.click();
 }
 
+/** Type into a "Postcode or city" field and choose a suggestion like a user; with
+ *  `showAll` the city's full postcode list is opened first. */
+export async function chooseLocation(
+  page: Page,
+  field: string,
+  typed: string,
+  label: string,
+  showAll = false,
+) {
+  const input = page.getByTestId(`${field}-location`);
+  await input.fill(typed);
+  if (showAll) await page.getByTestId(`${field}-show-all`).first().click();
+  await page.getByTestId(`${field}-option`).filter({ hasText: label }).first().click();
+  // the field shows postcode and place, e.g. "01219 Dresden"
+  await expect.poll(async () => (await input.inputValue()).endsWith(label)).toBe(true);
+}
+
 /** Steps 1-4 with the values already there, then accept the terms and submit. */
 export async function nextToReviewAndSubmit(page: Page) {
   for (const step of ['who', 'route', 'goods', 'service']) {
@@ -187,11 +210,10 @@ export async function enterWorkedExample(
   if (who === 'guest') await screenshot(page, 'request-step1-guest.png');
   await page.getByTestId('next').click();
 
-  await page.getByTestId('pickup-plz').fill('20457');
-  await expect(page.getByTestId('pickup-city')).toHaveValue('Hamburg');
+  await chooseLocation(page, 'pickup', '20457', '20457 Hamburg');
   await pickDay(page, 'pickup-date', '10.11.2026');
-  await page.getByTestId('delivery-plz').fill('80331');
-  await expect(page.getByTestId('delivery-city')).toHaveValue('München');
+  // the English name, then "show all postcodes" of München and 80331 from that list
+  await chooseLocation(page, 'delivery', 'munich', '80331 München', true);
   await page.getByTestId('next').click();
 
   await expect(page.getByTestId('step-goods')).toBeVisible();
@@ -206,16 +228,25 @@ export async function enterWorkedExample(
   await expect(page.getByTestId('step-service')).toBeVisible();
   await pickDay(page, 'fixed-date', '12.11.2026');
   // every extra through its visible checkbox (the label names the Avis explicitly)
-  await page.getByLabel('Avisierung (telefonische Anmeldung)', { exact: true }).check();
-  await page.getByLabel('Hebebühne Zustellung').check();
-  await page.getByLabel('Palettentausch').check();
+  await switchOn(page, 'Avisierung (telefonische Anmeldung)');
+  await switchOn(page, 'Hebebühne Zustellung');
+  await switchOn(page, 'Palettentausch');
+  // the goods value field belongs to the insurance card: it opens with the switch
+  await switchOn(page, 'Transportversicherung');
   await page.getByLabel('Warenwert (EUR)').fill('18000');
-  await page.getByLabel('Transportversicherung').check();
   await page.getByTestId('next').click();
 
   await expect(page.getByTestId('step-review')).toBeVisible();
   await page.getByTestId('terms-accept').click();
   await page.getByTestId('submit').click();
+}
+
+/** Switch an extra on like a user: a click on the switch's visible track (its input is
+ *  covered by the track), then the switch must be on. */
+export async function switchOn(page: Page, name: string) {
+  const input = page.getByRole('switch', { name, exact: true });
+  await input.locator('..').click();
+  await expect(input).toBeChecked();
 }
 
 /** No serious or critical accessibility problems on the page (WCAG 2.1 AA rules). */
@@ -246,8 +277,15 @@ export async function grossOf(page: Page, level: string) {
   return text.replace(/\s/g, ' ');
 }
 
+/** Unfold the price lines of an option card (folded by default). */
+export async function openLines(page: Page, level: string) {
+  const toggle = page.getByTestId(`lines-toggle-${level}`);
+  if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+}
+
 /** The price line of a charge in an option card, e.g. ("Avisierung", "15,00 €"). */
 export async function expectLine(page: Page, level: string, text: string, amount: string) {
+  await openLines(page, level);
   const row = page.getByTestId(`option-${level}`).getByRole('row').filter({ hasText: text });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText(amount);

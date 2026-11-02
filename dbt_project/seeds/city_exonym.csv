@@ -1,0 +1,11 @@
+exonym,city,state,value_status,note
+Munich,München,Bayern,CONFIRMED,English name
+Cologne,Köln,Nordrhein-Westfalen,CONFIRMED,English name
+Nuremberg,Nürnberg,Bayern,CONFIRMED,English name
+Hanover,Hannover,Niedersachsen,CONFIRMED,English name
+Brunswick,Braunschweig,Niedersachsen,CONFIRMED,English name
+Frankfurt,Frankfurt am Main,Hessen,CONFIRMED,Short English name; Frankfurt (Oder) is found by its own name
+Dusseldorf,Düsseldorf,Nordrhein-Westfalen,CONFIRMED,English spelling without umlaut
+Constance,Konstanz,Baden-Württemberg,CONFIRMED,English name
+Hamelin,Hameln,Niedersachsen,CONFIRMED,English name
+Heligoland,Helgoland,Schleswig-Holstein,CONFIRMED,English name

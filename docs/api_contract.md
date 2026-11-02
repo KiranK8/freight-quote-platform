@@ -1,4 +1,4 @@
-# API contract (schema version 1.5)
+# API contract (schema version 1.7)
 
 The agreement between the website (phase 10) and the quote API (phase 9): what the
 browser sends, who is asking, what comes back and what errors look like. The models are in
@@ -59,6 +59,8 @@ REJECTED_INPUT and the error codes.
 | 1.3 | 2026-10-28 | Phase 10 review: price line texts (`Line.description`) in the language of the `Accept-Language` header (`de` default, `en`); German uses `name_de` of `ref.charge_type`. Answers say `"1.3"`; requests may say `"1.0"` to `"1.3"`. No field added or removed |
 | 1.4 | 2026-10-28 | Login and documents (phase 11, decisions 118-120): `Option.allowed_actions` and `QuoteDetail.allowed_actions` may also contain `DOWNLOAD_PDF` and `DOWNLOAD_XLSX` (once the price was shown); `Me` gains `email` and `status` (ACTIVE/PENDING/BLOCKED); new models `AdminUser`, `AdminUserList`, `LinkCustomerBody`, `SetRoleBody`; `AuthContext.captcha_verified` and the code `CAPTCHA_REQUIRED` are removed (no captcha, decision 119). New error codes `TOKEN_INVALID`, `TOKEN_EXPIRED`, `ROLE_MISSING`, `ACCOUNT_PENDING`, `ACCOUNT_EMAIL_MISSING`, `ACCOUNT_EMAIL_TAKEN`, `DOCUMENT_NOT_AVAILABLE`, `CUSTOMER_UNKNOWN_FOR_LINK`. New endpoints: documents `GET /api/v1/quotes/{no}/pdf|xlsx`, `GET /api/v1/guest/quotes/{token}/pdf|xlsx`; accounts `GET /api/v1/admin/users`, `POST /api/v1/admin/users/{id}/link|role|block`. Answers say `"1.4"`; requests may say `"1.0"` to `"1.4"` |
 | 1.5 | 2026-10-28 | Phase 11 review (decisions 123-124): one guest link per request - `QuoteResponse.guest_link` (new) and every `Option.guest_link` are `/guest/<token>`; new model `GuestRequest` and endpoints `GET /api/v1/guest/requests/{token}`, `POST .../quotes/{quote_no}/accept|decline`, `GET .../quotes/{quote_no}/pdf|xlsx`; `QuoteDetail.guest_request_link` (new) when a quote is opened with an older per-option link. Base freight line texts name the bracket as in the price list ("2,001-2,500 kg"). Answers say `"1.5"`; requests may say `"1.0"` to `"1.5"` |
+| 1.6 | 2026-11-01 | Website design round (phase 11, decisions 125-131): only optional fields and new models, no price for the browser. New endpoint `POST /api/v1/preview/measures` (body `PreviewMeasuresBody`: goods lines as in a request, optional pickup/delivery postcode, `dedicated_truck`; answer `PreviewMeasures`: loading metres per line, `ChargeableWeight` (empty without lines), the shipment type the engine would choose, `truck_ldm` from the rule `TRUCK_LDM`, the `route` with coordinates and road km when both postcodes are known) - goods are checked like a request (422 with the same codes), rate limit as the postcode lookup (60/minute per IP). New endpoint `GET /api/v1/analyst/summary` (`AnalystSummary`: waiting, oldest waiting in working hours, review target, approved today, average margin of the waiting quotes; analyst/admin). `FormOptions` gains `service_types` (`ServiceTypeLimit`: limits of `ref.service_type_rule`), `quote_validity_days` (setting `validity_days`), `review_target_hours` (`config/api.yaml`); `service_levels` items gain `transit_days` (`ServiceLevelOption`). `AnalystQuoteDetail` gains `min_margin_pct` (`ref.margin_policy` on the price date). Answers say `"1.6"`; requests may say `"1.0"` to `"1.6"` |
+| 1.7 | 2026-11-02 | Location field (decision 132): new models `LocationSearch` and `LocationOption`; new endpoints `GET /api/v1/locations/search?q=&lang=&limit=` (postcode 2-5 digits or place; at most 8 suggestions plus `total`; `outside_germany` for a known place abroad) and `GET /api/v1/locations/postcodes?place=&state=` (all postcodes of one place), both rate-limited like the postcode lookup. Matching order: exact postcode, postcode prefix, place name prefix (both umlaut spellings), English name, similar names. Answers say `"1.7"`; requests may say `"1.0"` to `"1.7"` |
 
 ### Additions in 1.1
 
@@ -92,7 +94,7 @@ Customer 4711 is logged in, so the body has no customer. Length and width are mi
 
 ```json
 {
-  "schema_version": "1.5",
+  "schema_version": "1.7",
   "request_id": "3f8e2c1a-7b4d-4e59-a6f0-2d1c9b8e7a65",
   "customer_reference": "PO-2026-118",
   "pickup": {
@@ -148,7 +150,7 @@ Two options, each its own quote with number, version and validity; no cost, marg
 
 ```json
 {
-  "schema_version": "1.5",
+  "schema_version": "1.7",
   "request_id": "3f8e2c1a-7b4d-4e59-a6f0-2d1c9b8e7a65",
   "request_status": "PRICED",
   "price_date": "2026-11-10",
@@ -312,7 +314,7 @@ Shortened (lines, trace). Adds service type, price source, cost, margin (4 decim
 
 ```json
 {
-  "schema_version": "1.5",
+  "schema_version": "1.7",
   "request_id": "3f8e2c1a-7b4d-4e59-a6f0-2d1c9b8e7a66",
   "request_status": "PRICED",
   "customer_id": "4711",
@@ -468,7 +470,7 @@ Malformed postcode, Sunday pickup and height 0 in one request: all three errors 
 
 ```json
 {
-  "schema_version": "1.5",
+  "schema_version": "1.7",
   "request_id": "3f8e2c1a-7b4d-4e59-a6f0-2d1c9b8e7a67",
   "errors": [
     {

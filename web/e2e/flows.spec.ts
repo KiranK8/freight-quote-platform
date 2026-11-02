@@ -81,7 +81,7 @@ test('(4) validation: Sunday pickup and unknown postcode at the right fields', a
   await expect(summary).toContainText('Postleitzahl');
   await expect(page.getByTestId('step-route')).toBeVisible();
   await expect(page.getByTestId('pickup-date')).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByTestId('delivery-plz')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page.getByTestId('delivery-location')).toHaveAttribute('aria-invalid', 'true');
   await screenshot(page, 'request-errors.png');
   await expectAccessible(page, 'request form with errors');
 });
@@ -105,7 +105,7 @@ test('(6) change request: the form is pre-filled and the quote gets version 2', 
   await expect(page).toHaveURL(new RegExp(`replaces=${quoteNo}`));
   await expect(page.getByRole('heading', { level: 1 })).toContainText(quoteNo);
   await page.getByTestId('next').click();
-  await expect(page.getByTestId('pickup-plz')).toHaveValue('20457');
+  await expect(page.getByTestId('pickup-location')).toHaveValue('20457 Hamburg');
   await page.getByTestId('next').click();
   await page.getByLabel('Anzahl').fill('5');
   await page.getByLabel('Gewicht (kg)').fill('1800');

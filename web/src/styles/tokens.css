@@ -1,0 +1,49 @@
+/* Design tokens (docs/design.md). Keep equal to src/theme.ts. */
+:root {
+  --fq-navy: #0f2a44;
+  --fq-primary: #1f5fad;
+  --fq-teal: #14a3a3;
+  --fq-amber: #f2a541;
+  --fq-success: #2e9e5b;
+  --fq-warning: #b7791f;
+  --fq-danger: #c2413b;
+  --fq-bg: #f5f7fa;
+  --fq-surface: #ffffff;
+  --fq-border: #e3e8ef;
+  --fq-text: #1b2430;
+  --fq-muted: #5b6776;
+
+  /* text-safe variants and light backgrounds (contrast table in docs/design.md) */
+  --fq-teal-text: #0e7c7c;
+  --fq-success-text: #237a46;
+  --fq-warning-text: #8f5e14;
+  --fq-primary-bg: #e8f0fa;
+  --fq-success-bg: #e6f4ec;
+  --fq-warning-bg: #fbf1e2;
+  --fq-danger-bg: #fbefee;
+  --fq-teal-bg: #eef9f9;
+  --fq-footer-muted: #c9d6e5;
+  --fq-input-border: #8a96a5;
+
+  --fq-radius-sm: 8px;
+  --fq-radius-md: 12px;
+  --fq-shadow-1: 0 1px 2px rgba(15, 42, 68, 0.06), 0 1px 3px rgba(15, 42, 68, 0.08);
+  --fq-shadow-2: 0 4px 12px rgba(15, 42, 68, 0.1), 0 2px 4px rgba(15, 42, 68, 0.06);
+  --fq-max-width: 1200px;
+  --fq-ease: cubic-bezier(0.2, 0, 0, 1);
+  --fq-fast: 150ms;
+  --fq-normal: 250ms;
+  --fq-header-height: 64px;
+}
+
+/* Every animation and transition off when the visitor asks for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

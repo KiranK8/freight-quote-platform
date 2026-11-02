@@ -293,7 +293,7 @@ history: [docs/reports/phase-07-crosscheck.md](docs/reports/phase-07-crosscheck.
 | Re-price the history and compare | `python scripts\crosscheck_pricing.py` |
 
 ## API contract and acceptance tests
-The agreement between website and API is in `common/contracts/` (schema version 1.0):
+The agreement between website and API is in `common/contracts/` (schema version 1.6, changelog in the contract document):
 request body, login context, customer answer, analyst view, error answer, with JSON Schemas
 in [docs/contracts/](docs/contracts/) and examples in [docs/api_contract.md](docs/api_contract.md).
 The acceptance set (`tests/acceptance/`) plays 32 requests, 16 invalid requests and 4 flows
@@ -340,7 +340,9 @@ downloaded as PDF and Excel once the price is shown.
 `web/` (React + TypeScript, Vite, Mantine): customers request a quote in five steps, see
 and accept or decline their quotes; guests use a private link; analysts work the approval
 queue. The website only shows what the API returns - it never calculates a price. Plan,
-pages and screenshots: [docs/website.md](docs/website.md).
+pages and screenshots: [docs/website.md](docs/website.md); colours, type, spacing and the
+contrast table: [docs/design.md](docs/design.md). The font (Inter) is served from our own
+server, there are no external fonts, maps or trackers.
 
 | Task | Command |
 |---|---|
@@ -348,6 +350,7 @@ pages and screenshots: [docs/website.md](docs/website.md).
 | Development server | `cd web; npm ci; npm run dev` -> <http://localhost:5173> (login and API from the stack) |
 | All website checks | `cd web; npm run check` |
 | End-to-end tests | see [docs/runbook.md](docs/runbook.md), "Website" |
+| Lighthouse (stack in test mode) | `cd web; npm run lighthouse` (phone profile) or `npm run lighthouse -- --desktop` |
 
 "Anmelden" leads to Keycloak's login page (test users in the runbook); guests request
 quotes without an account.
@@ -356,3 +359,7 @@ quotes without an account.
 Postcode data © GeoNames (https://www.geonames.org), licensed under CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/). Changes: one centroid per postcode and
 per postcode area, zones and distances derived. Details: [docs/sources/geonames.md](docs/sources/geonames.md).
+
+The outline of Germany on the website's route map is derived from Natural Earth
+(https://www.naturalearthdata.com, public domain): admin 0 countries 1:50m, projected and
+simplified by `scripts/make_germany_outline.py`.

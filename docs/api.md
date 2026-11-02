@@ -56,7 +56,10 @@ quotes only through the private link (token, compared in constant time).
 | `GET /health` (through Caddy: `/api/health`) | anyone | 200 | the process is alive (Docker health check) |
 | `GET /ready` (through Caddy: `/api/ready`) | anyone | 200 / 503 | database and reference data reachable |
 | `GET /api/v1/postcodes/{plz}` | anyone | 200 | town and state of a postcode (60/minute per IP) |
-| `GET /api/v1/reference/form-options` | anyone | 200 | service levels, packaging, extras, decline reasons, earliest and latest pickup date |
+| `GET /api/v1/reference/form-options` | anyone | 200 | service levels (with transit days), packaging, extras, decline reasons, earliest and latest pickup date, shipment-type limits, quote validity days, review target hours (1.6) |
+| `GET /api/v1/locations/search?q=&lang=&limit=` | anyone (60 per minute per IP) | 200, 422 | suggestions of the "Postcode or city" field: at most 8 postcodes/places in Germany plus the total; 1.7 |
+| `GET /api/v1/locations/postcodes?place=&state=` | anyone (60 per minute per IP) | 200 | all postcodes of one place ("show all N postcodes"); 1.7 |
+| `POST /api/v1/preview/measures` | anyone (60 per minute per IP) | 200, 422 | loading metres, chargeable weight, shipment type and route of goods being entered - never a price; 1.6 |
 | `GET /api/v1/reference/pickup-dates?plz=` | anyone (60 per minute per IP) | 200, 404, 422 | every allowed pickup day (working days of the postcode's state, lead days, 90-day window); 1.2 |
 | `GET /api/v1/reference/company` | anyone | 200 | public company profile (name, address, register, VAT id; never bank details); 1.2 |
 | `GET /api/v1/reference/terms?lang=de\|en` | anyone | 200, 422 | quote terms in German or English; 1.2 |
@@ -73,6 +76,7 @@ quotes only through the private link (token, compared in constant time).
 | `GET /api/v1/guest/quotes/{token}` | older per-option link | 200 | one option (before 1.5); `guest_request_link` names the request's link |
 | `POST /api/v1/guest/quotes/{token}/accept` / `decline` | guest link | 200 | as for customers |
 | `GET /api/v1/analyst/queue?limit=&offset=` | analyst, admin | 200 | quotes waiting for approval, oldest first |
+| `GET /api/v1/analyst/summary` | analyst, admin | 200 | KPI tiles: waiting, oldest waiting (working hours), approved today, average margin of the waiting quotes; 1.6 |
 | `GET /api/v1/analyst/quotes/{quote_no}` | analyst, admin | 200 | quote with cost, margin, history, reasons, events, versions |
 | `GET /api/v1/analyst/requests/{request_id}` | analyst, admin | 200 | the request as priced at submission, also without any price (NEEDS_APPROVAL) |
 | `POST /api/v1/analyst/quotes/{quote_no}/approve` | analyst, admin | 200 | approve a quote waiting for approval |
@@ -183,8 +187,11 @@ Decline reasons: `PRICE`, `TRANSIT_TIME`, `SERVICE`, `OTHER` (stored in
 ### Analyst
 
 - `GET /api/v1/analyst/queue`: `{"items": [{"quote_number": "Q-2026-000095", "customer_id": "2250", "gross_eur": "523.21", "margin_pct": "10.53", "decision_reasons": ["MARGIN_BELOW_FLOOR"], ...}], "total": 126, ...}`
+- `GET /api/v1/analyst/summary` (1.6): `{"waiting": 3, "oldest_waiting_working_hours": "5.2",
+  "review_target_hours": "4", "approved_today": 1, "average_margin_pct_waiting": "10.53"}` -
+  the latest version of each quote, "today" in the office time zone.
 - `GET /api/v1/analyst/quotes/{quote_no}`: `AnalystQuoteDetail` = `QuoteDetail` + customer,
-  service type, contract, tariff, zone, km, cost, margin, history (verdict, scope,
+  service type, contract, tariff, zone, km, cost, margin, minimum margin of the policy (1.6), history (verdict, scope,
   compared, band, value, p10/median/p90), decision reasons, approval, events, versions.
 - `POST .../approve` `{"note": "..."}` (body optional): PENDING_APPROVAL -> APPROVED;
   `valid_until` = approval date + 14 days (`validity_days`), but not after the pickup date;
@@ -200,7 +207,26 @@ Decline reasons: `PRICE`, `TRANSIT_TIME`, `SERVICE`, `OTHER` (stored in
   422 `POSTCODE_INVALID` (not 5 digits), 404 `POSTCODE_UNKNOWN`.
 - `GET /api/v1/reference/form-options` -> today, earliest pickup (next working day),
   latest pickup (today + 90 days), service levels, packaging types with default sizes,
-  extras and decline reasons, each with German and English names.
+  extras and decline reasons, each with German and English names; 1.6 adds the
+  shipment-type limits (`service_types`), `quote_validity_days`, `review_target_hours` and
+  `transit_days` per service level - the website shows these numbers, it never knows them.
+- `GET /api/v1/locations/search?q=munich` (1.7) -> `{"results": [{"plz": "80335", "city": "München",
+  "place": null, "state": "Bayern", "label": "80335 München", "matched_by": "EXONYM", "exonym": "Munich",
+  "postcode_count": 75}], "total": 1, "outside_germany": false}`. Order: exact postcode (5 digits, every
+  German postcode; without a located place the area's main city), postcode prefix (2-4 digits), place
+  names starting with the text ("münchen", "muenchen", "munchen" all match; one suggestion per place and
+  state with its central postcode; exact names first, then places with more postcodes), English names
+  (`ref.city_exonym`), and only when nothing matched and 4+ letters were typed, similar names for typing
+  errors (pg_trgm, "Dresdn"). A known place outside Germany typed exactly (`ref.foreign_place`, "Wien")
+  gives no suggestion and `outside_germany: true`. Only located GeoNames places, never organisation names.
+- `POST /api/v1/preview/measures` (1.6) with `{"lines": [{"quantity": 4, "packaging": "EUP",
+  "height_cm": "150", "total_weight_kg": "1450", "stackable": false}], "pickup_plz": "20457",
+  "delivery_plz": "80331"}` -> loading metres per line, the chargeable weight with its German
+  and English sentence, `service_type` GROUPAGE, `truck_ldm` 13.6 and the route (coordinates of
+  both postcodes, 764 road km). The engine's own steps 3 and 4 with today's rules, so the
+  website's truck graphic and map show what the quote will be based on. Goods are checked like
+  a request (422, same codes); without lines only the route is answered; an unknown postcode
+  gives `route: null` (the form shows its own message). No amount, ever.
 
 ## The quote state machine
 
@@ -269,7 +295,7 @@ a request through the logs).
 |---|---|---|---|
 | Guests | 10 per hour | client IP | submit, guest link endpoints |
 | Customers | 120 per hour | user | submit, my quotes, accept, decline |
-| Everyone | 60 per minute | client IP | postcode lookup |
+| Everyone | 60 per minute | client IP | postcode lookup, location search (the website asks 250 ms after the last key), pickup dates, measures preview (the website asks 500 ms after the last change) |
 
 Above the limit: 429 with `Retry-After`. The client IP is the one Caddy writes into
 `X-Forwarded-For` (believed only from the Caddy container, decision 121). Test

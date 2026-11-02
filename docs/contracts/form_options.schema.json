@@ -94,6 +94,79 @@
       ],
       "title": "PackagingOption",
       "type": "object"
+    },
+    "ServiceLevelOption": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "name_de": {
+          "title": "Name De",
+          "type": "string"
+        },
+        "name_en": {
+          "title": "Name En",
+          "type": "string"
+        },
+        "transit_days": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "1.6: planned transit time in working days (ref.service_level)",
+          "title": "Transit Days"
+        }
+      },
+      "required": [
+        "code",
+        "name_de",
+        "name_en",
+        "transit_days"
+      ],
+      "title": "ServiceLevelOption",
+      "type": "object"
+    },
+    "ServiceTypeLimit": {
+      "additionalProperties": false,
+      "description": "1.6: the first service type (by priority) whose limits the shipment fits is used.",
+      "properties": {
+        "max_chargeable_kg": {
+          "title": "Max Chargeable Kg",
+          "type": "string"
+        },
+        "max_ldm": {
+          "title": "Max Ldm",
+          "type": "string"
+        },
+        "priority": {
+          "title": "Priority",
+          "type": "integer"
+        },
+        "service_type": {
+          "enum": [
+            "GROUPAGE",
+            "PART_LOAD",
+            "FTL"
+          ],
+          "title": "Service Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "service_type",
+        "max_chargeable_kg",
+        "max_ldm",
+        "priority"
+      ],
+      "title": "ServiceTypeLimit",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -129,17 +202,51 @@
       "title": "Packaging",
       "type": "array"
     },
+    "quote_validity_days": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "1.6: days a quote stays valid (rule setting validity_days)",
+      "title": "Quote Validity Days"
+    },
+    "review_target_hours": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "1.6: working hours in which a checked quote is answered",
+      "title": "Review Target Hours"
+    },
     "schema_version": {
-      "const": "1.5",
-      "default": "1.5",
+      "const": "1.7",
+      "default": "1.7",
       "title": "Schema Version",
       "type": "string"
     },
     "service_levels": {
       "items": {
-        "$ref": "#/$defs/CodeName"
+        "$ref": "#/$defs/ServiceLevelOption"
       },
       "title": "Service Levels",
+      "type": "array"
+    },
+    "service_types": {
+      "description": "1.6: how the shipment type is chosen (ref.service_type_rule valid today)",
+      "items": {
+        "$ref": "#/$defs/ServiceTypeLimit"
+      },
+      "title": "Service Types",
       "type": "array"
     },
     "today": {
@@ -156,7 +263,10 @@
     "service_levels",
     "packaging",
     "extras",
-    "decline_reasons"
+    "decline_reasons",
+    "service_types",
+    "quote_validity_days",
+    "review_target_hours"
   ],
   "title": "FormOptions",
   "type": "object"

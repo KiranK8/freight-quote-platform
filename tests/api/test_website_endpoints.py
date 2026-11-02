@@ -16,7 +16,7 @@ def test_company_profile_is_public_and_has_no_bank_details(client):
     r = client.get("/api/v1/reference/company")
     assert r.status_code == 200
     data = r.json()
-    assert data["name"] and data["schema_version"] == "1.5"
+    assert data["name"] and data["schema_version"] == "1.7"
     assert not {"iban", "bic", "bank_name", "logo_path"} & set(data)
 
 

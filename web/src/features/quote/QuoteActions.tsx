@@ -49,7 +49,7 @@ export function QuoteActions({
   };
   return (
     <>
-      <Group gap="xs">
+      <Group gap="xs" className="no-print">
         {allowed.includes('ACCEPT') && (
           <Button onClick={() => setConfirm(true)} data-testid={`accept-${option.service_level}`}>
             {t('quote.accept')}
@@ -90,6 +90,9 @@ export function QuoteActions({
               level: levelName,
               gross: formatMoney(option.gross_eur, lang),
             })}
+          </Text>
+          <Text size="sm" c="dimmed">
+            {t('quote.acceptNote')}
           </Text>
           <Group justify="flex-end">
             <Button variant="default" onClick={() => setConfirm(false)}>

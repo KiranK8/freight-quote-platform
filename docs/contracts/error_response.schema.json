@@ -72,8 +72,8 @@
       "title": "Request Id"
     },
     "schema_version": {
-      "const": "1.5",
-      "default": "1.5",
+      "const": "1.7",
+      "default": "1.7",
       "title": "Schema Version",
       "type": "string"
     }

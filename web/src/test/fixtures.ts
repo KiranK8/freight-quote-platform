@@ -1,17 +1,27 @@
-// Test data in the shape of the API's answers (contract 1.5). Amounts as the API sends
+// Test data in the shape of the API's answers (contract 1.7). Amounts as the API sends
 // them for the worked example (customer 4711, 4 Euro pallets Hamburg -> Munich).
 import type { FormOptions, Me, PickupDates, PostcodeInfo, QuoteDetail } from '../api/types';
 
 export const formOptions: FormOptions = {
-  schema_version: '1.5',
+  schema_version: '1.7',
   today: '2026-11-02',
   earliest_pickup_date: '2026-11-03',
   latest_pickup_date: '2027-01-31',
   service_levels: [
-    { code: 'STANDARD', name_de: 'Standard', name_en: 'Standard' },
-    { code: 'EXPRESS', name_de: 'Express', name_en: 'Express' },
-    { code: 'FIXED_DAY', name_de: 'Fixtermin (Tag)', name_en: 'Fixed delivery day' },
-    { code: 'FIXED_TIME', name_de: 'Fixtermin (Uhrzeit)', name_en: 'Fixed delivery time' },
+    { code: 'STANDARD', name_de: 'Standard', name_en: 'Standard', transit_days: 2 },
+    { code: 'EXPRESS', name_de: 'Express', name_en: 'Express', transit_days: 1 },
+    {
+      code: 'FIXED_DAY',
+      name_de: 'Fixtermin (Tag)',
+      name_en: 'Fixed delivery day',
+      transit_days: 2,
+    },
+    {
+      code: 'FIXED_TIME',
+      name_de: 'Fixtermin (Uhrzeit)',
+      name_en: 'Fixed delivery time',
+      transit_days: 2,
+    },
   ],
   packaging: [
     {
@@ -47,10 +57,17 @@ export const formOptions: FormOptions = {
     { code: 'PRICE', name_de: 'Preis', name_en: 'Price' },
     { code: 'OTHER', name_de: 'Sonstiges', name_en: 'Other' },
   ],
+  service_types: [
+    { service_type: 'GROUPAGE', max_chargeable_kg: '3000.000', max_ldm: '6.000', priority: 1 },
+    { service_type: 'PART_LOAD', max_chargeable_kg: '15000.000', max_ldm: '11.000', priority: 2 },
+    { service_type: 'FTL', max_chargeable_kg: '24000.000', max_ldm: '13.600', priority: 3 },
+  ],
+  quote_validity_days: 14,
+  review_target_hours: '4',
 };
 
 export const pickupDates: PickupDates = {
-  schema_version: '1.5',
+  schema_version: '1.7',
   today: '2026-11-02',
   plz: '20457',
   state: 'Hamburg',
@@ -68,7 +85,7 @@ export const postcode = (plz: string): PostcodeInfo => ({
 });
 
 export const me4711: Me = {
-  schema_version: '1.5',
+  schema_version: '1.7',
   user_id: 'dev-customer-4711',
   name: 'Lena Brandt',
   role: 'CUSTOMER',
@@ -103,7 +120,7 @@ const lines = [
 
 export function quote(changes: Partial<QuoteDetail> = {}): QuoteDetail {
   return {
-    schema_version: '1.5',
+    schema_version: '1.7',
     quote_number: 'Q-2026-000905',
     version: 1,
     status: 'SHOWN',

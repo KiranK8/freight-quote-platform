@@ -1,0 +1,22 @@
+name,country,value_status,note
+Wien,AT,CONFIRMED,Vienna
+Vienna,AT,CONFIRMED,English name of Wien
+Innsbruck,AT,CONFIRMED,
+Graz,AT,CONFIRMED,
+Zürich,CH,CONFIRMED,
+Zurich,CH,CONFIRMED,English spelling
+Genf,CH,CONFIRMED,
+Paris,FR,CONFIRMED,
+Amsterdam,NL,CONFIRMED,
+Brüssel,BE,CONFIRMED,
+Brussels,BE,CONFIRMED,English name
+Prag,CZ,CONFIRMED,
+Prague,CZ,CONFIRMED,English name
+Warschau,PL,CONFIRMED,
+Warsaw,PL,CONFIRMED,English name
+Kopenhagen,DK,CONFIRMED,
+Copenhagen,DK,CONFIRMED,English name
+Luxemburg,LU,CONFIRMED,
+Luxembourg,LU,CONFIRMED,English and French name
+Mailand,IT,CONFIRMED,
+Milan,IT,CONFIRMED,English name

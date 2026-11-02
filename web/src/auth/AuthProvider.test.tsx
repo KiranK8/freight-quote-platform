@@ -11,7 +11,8 @@ import { useAuth } from './context';
 import { authHeaders } from './session';
 
 function Probe() {
-  const { role, pending, logout } = useAuth();
+  const { ready, role, pending, logout } = useAuth();
+  if (!ready) return <p>checking</p>;
   return (
     <button type="button" onClick={logout}>
       {role}
@@ -47,6 +48,11 @@ describe('login', () => {
     expect(await authHeaders()).toEqual({});
   });
 
+  it('renders public content at once, as a guest, while the login is checked', () => {
+    renderAuth();
+    expect(screen.getByText('checking')).toBeInTheDocument();
+  });
+
   it('shows a pending account', async () => {
     server.use(http.get(api('/v1/me'), () => HttpResponse.json({ ...me4711, status: 'PENDING' })));
     renderAuth();
@@ -69,7 +75,7 @@ describe('login', () => {
       http.get(api('/v1/quotes'), () =>
         HttpResponse.json(
           {
-            schema_version: '1.5',
+            schema_version: '1.7',
             request_id: null,
             error_id: null,
             errors: [{ field: null, code: 'TOKEN_EXPIRED', message_de: '', message_en: '' }],

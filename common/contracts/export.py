@@ -17,6 +17,7 @@ from common.contracts.messages import (
     AnalystQueue,
     AnalystQuoteDetail,
     AnalystQuoteView,
+    AnalystSummary,
     ApproveBody,
     AuthContext,
     CompanyProfile,
@@ -25,9 +26,12 @@ from common.contracts.messages import (
     FormOptions,
     GuestRequest,
     LinkCustomerBody,
+    LocationSearch,
     Me,
     PickupDates,
     PostcodeInfo,
+    PreviewMeasures,
+    PreviewMeasuresBody,
     QuoteDetail,
     QuoteList,
     QuoteRequestBody,
@@ -67,6 +71,11 @@ MODELS = {
     "set_role_body": SetRoleBody,
     # one guest link per request (1.5)
     "guest_request": GuestRequest,
+    # measures preview and analyst summary (1.6)
+    "preview_measures_body": PreviewMeasuresBody,
+    "preview_measures": PreviewMeasures,
+    "analyst_summary": AnalystSummary,
+    "location_search": LocationSearch,
 }
 # Bodies the client sends are described as the API reads them; answers as it writes them.
 REQUEST_MODELS = (
@@ -78,6 +87,7 @@ REQUEST_MODELS = (
     RejectBody,
     LinkCustomerBody,
     SetRoleBody,
+    PreviewMeasuresBody,
 )
 
 

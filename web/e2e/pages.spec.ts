@@ -9,6 +9,7 @@ import {
   grossOf,
   loginAs,
   nextToReviewAndSubmit,
+  openLines,
   screenshot,
   withDraft,
 } from './helpers';
@@ -56,7 +57,9 @@ test('English texts', async ({ page }) => {
   await loginAs(page, 'dev-customer-4711');
   await page.goto('/');
   await page.getByText('EN', { exact: true }).click(); // the visible label of the switch
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Freight quotes for Germany');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'Freight prices for Germany in under a minute',
+  );
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
 
@@ -66,6 +69,7 @@ test('price lines in the page language (German, then English)', async ({ page })
   await page.goto('/request');
   await nextToReviewAndSubmit(page);
   await expect(page).toHaveURL(/\/quotes\/Q-\d{4}-\d{6}$/);
+  await openLines(page, 'STANDARD');
   const lines = page.getByTestId('option-STANDARD').getByRole('table');
   await expect(lines).toContainText('Grundfracht (Zone 7');
   await expect(lines).toContainText('Dieselzuschlag');

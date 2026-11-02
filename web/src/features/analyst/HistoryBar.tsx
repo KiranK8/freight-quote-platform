@@ -1,12 +1,20 @@
-import { Text } from '@mantine/core';
+import { Badge, Group, Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import type { AnalystHistory } from '../../api/types';
 import { formatNumber } from '../../lib/money';
 
+const VERDICT_COLOR: Record<string, string> = { WITHIN: 'green', BELOW: 'orange', ABOVE: 'orange' };
+
 /** Price comparison bar: the band p10-p90 of past shipments, the median and this quote's
  *  value - all numbers as the API returns them. Only the drawing scale is computed here
  *  (the range of these numbers plus some space), no price. */
-export function HistoryBar({ history }: { history: AnalystHistory }) {
+export function HistoryBar({
+  history,
+  testId = 'history-bar',
+}: {
+  history: AnalystHistory;
+  testId?: string;
+}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const values = [history.p10, history.median, history.p90, history.value].map((v) =>
@@ -29,7 +37,7 @@ export function HistoryBar({ history }: { history: AnalystHistory }) {
   const pad = (hi - lo) * 0.15 || 1;
   const min = lo - pad;
   const max = hi + pad;
-  const x = (v: number) => ((v - min) / (max - min)) * 100;
+  const x = (v: number) => 4 + ((v - min) / (max - min)) * 192;
   const label = t('analyst.historyLegend', {
     p10: formatNumber(history.p10, lang, 2),
     median: formatNumber(history.median, lang, 2),
@@ -37,32 +45,51 @@ export function HistoryBar({ history }: { history: AnalystHistory }) {
     value: formatNumber(history.value, lang, 2),
     n: history.n,
   });
+  const small = { fontSize: 7, fill: '#5b6776' };
   return (
-    <figure style={{ margin: 0 }} data-testid="history-bar">
-      <svg
-        viewBox="0 0 100 24"
-        width="100%"
-        height="48"
-        role="img"
-        aria-label={label}
-        preserveAspectRatio="none"
-      >
-        <line x1="0" y1="12" x2="100" y2="12" stroke="#adb5bd" strokeWidth="0.5" />
-        <rect x={x(p10)} y="6" width={x(p90) - x(p10)} height="12" fill="#a5d8ff" />
-        <line x1={x(median)} y1="4" x2={x(median)} y2="20" stroke="#1864ab" strokeWidth="0.8" />
+    <figure style={{ margin: 0 }} data-testid={testId}>
+      <svg viewBox="0 0 200 48" width="100%" role="img" aria-label={label}>
+        <line x1="4" y1="24" x2="196" y2="24" stroke="#8a96a5" strokeWidth="1" />
+        <rect
+          x={x(p10)}
+          y="16"
+          width={x(p90) - x(p10)}
+          height="16"
+          rx="3"
+          fill="#e8f0fa"
+          stroke="#1f5fad"
+          strokeWidth="1"
+        />
+        <line x1={x(median)} y1="13" x2={x(median)} y2="35" stroke="#0f2a44" strokeWidth="2" />
+        <text x={x(p10)} y="44" textAnchor="middle" {...small}>
+          p10
+        </text>
+        <text x={x(median)} y="44" textAnchor="middle" {...small}>
+          {t('analyst.median')}
+        </text>
+        <text x={x(p90)} y="44" textAnchor="middle" {...small}>
+          p90
+        </text>
         {value !== null && value !== undefined && (
-          <polygon
-            points={`${x(value) - 1.5},0 ${x(value) + 1.5},0 ${x(value)},5`}
-            fill="#c92a2a"
-          />
+          <g>
+            <polygon points={`${x(value) - 5},2 ${x(value) + 5},2 ${x(value)},11`} fill="#c2413b" />
+            <line x1={x(value)} y1="11" x2={x(value)} y2="36" stroke="#c2413b" strokeWidth="1.5" />
+          </g>
         )}
       </svg>
-      <figcaption>
+      <Group component="figcaption" gap="xs" wrap="wrap">
+        <Badge
+          variant="light"
+          radius="sm"
+          color={VERDICT_COLOR[history.verdict ?? ''] ?? 'gray'}
+          styles={{ label: { textTransform: 'none' } }}
+        >
+          {history.verdict}
+        </Badge>
         <Text size="xs">
-          {label} · {history.verdict}{' '}
-          {history.scope ? `(${history.scope}, ${history.compared})` : ''}
+          {label} {history.scope ? `· ${history.scope}, ${history.compared}` : ''}
         </Text>
-      </figcaption>
+      </Group>
     </figure>
   );
 }

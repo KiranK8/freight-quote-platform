@@ -1,5 +1,6 @@
 import {
   Badge,
+  Box,
   Button,
   Group,
   NativeSelect,
@@ -13,12 +14,14 @@ import {
 import { notifications } from '@mantine/notifications';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import { UsersRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { apiGet, apiPost } from '../../api/client';
 import type { AdminUser, AdminUserList } from '../../api/types';
 import { ErrorAlert } from '../../components/ErrorAlert';
 import { Loading } from '../../components/Loading';
 import { usePageTitle } from '../../components/usePageTitle';
+import { EmptyQueueIllustration } from '../../graphics/Illustrations';
 
 type Filter = 'PENDING' | 'ACTIVE' | 'BLOCKED' | 'ALL';
 const FILTERS: Filter[] = ['PENDING', 'ACTIVE', 'BLOCKED', 'ALL'];
@@ -49,9 +52,16 @@ export default function UsersPage() {
     },
   });
   return (
-    <Stack>
-      <Title order={1}>{t('admin.title')}</Title>
-      <Text>{t('admin.lead')}</Text>
+    <Stack gap="lg">
+      <Group gap="sm" wrap="nowrap" align="flex-start">
+        <span className="icon-tile">
+          <UsersRound size={22} aria-hidden />
+        </span>
+        <Stack gap={2}>
+          <Title order={1}>{t('admin.title')}</Title>
+          <Text c="dimmed">{t('admin.lead')}</Text>
+        </Stack>
+      </Group>
       <SegmentedControl
         aria-label={t('admin.filter')}
         value={filter}
@@ -65,31 +75,38 @@ export default function UsersPage() {
       ) : users.error ? (
         <ErrorAlert error={users.error} onRetry={() => void users.refetch()} />
       ) : users.data.items.length === 0 ? (
-        <Text data-testid="admin-empty">{t('admin.empty')}</Text>
+        <Stack align="center" gap="sm" py="xl" className="surface">
+          <EmptyQueueIllustration />
+          <Text data-testid="admin-empty" fw={600}>
+            {t('admin.empty')}
+          </Text>
+        </Stack>
       ) : (
-        <Table.ScrollContainer minWidth={900}>
-          <Table aria-label={t('admin.title')} verticalSpacing="sm">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>{t('admin.email')}</Table.Th>
-                <Table.Th>{t('admin.statusLabel')}</Table.Th>
-                <Table.Th>{t('admin.customer')}</Table.Th>
-                <Table.Th>{t('admin.role')}</Table.Th>
-                <Table.Th>{t('admin.actions')}</Table.Th>
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {users.data.items.map((u) => (
-                <UserRow
-                  key={u.user_id}
-                  user={u}
-                  busy={change.isPending}
-                  onChange={(path, body) => change.mutate({ path, body })}
-                />
-              ))}
-            </Table.Tbody>
-          </Table>
-        </Table.ScrollContainer>
+        <Box className="surface" style={{ overflow: 'hidden' }}>
+          <Table.ScrollContainer minWidth={900}>
+            <Table aria-label={t('admin.title')} verticalSpacing="sm" highlightOnHover>
+              <Table.Thead bg="var(--fq-bg)">
+                <Table.Tr>
+                  <Table.Th>{t('admin.email')}</Table.Th>
+                  <Table.Th>{t('admin.statusLabel')}</Table.Th>
+                  <Table.Th>{t('admin.customer')}</Table.Th>
+                  <Table.Th>{t('admin.role')}</Table.Th>
+                  <Table.Th>{t('admin.actions')}</Table.Th>
+                </Table.Tr>
+              </Table.Thead>
+              <Table.Tbody>
+                {users.data.items.map((u) => (
+                  <UserRow
+                    key={u.user_id}
+                    user={u}
+                    busy={change.isPending}
+                    onChange={(path, body) => change.mutate({ path, body })}
+                  />
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+        </Box>
       )}
     </Stack>
   );
@@ -125,7 +142,7 @@ function UserRow({
         </Text>
       </Table.Td>
       <Table.Td>
-        <Badge variant="light" c="dark.9">
+        <Badge variant="light" color="navy" radius="sm">
           {t(`admin.status.${user.status}`)}
         </Badge>
       </Table.Td>

@@ -19,6 +19,7 @@ from common.contracts.messages import (
     AnalystQueue,
     AnalystQuoteDetail,
     AnalystQuoteView,
+    AnalystSummary,
     ApproveBody,
     AuthContext,
     RejectBody,
@@ -33,6 +34,35 @@ from quote_api.services.worktime import working_hours
 
 router = APIRouter(prefix="/api/v1/analyst", tags=["analyst"])
 QuoteNo = Path(pattern=QUOTE_NO)
+
+
+@router.get(
+    "/summary",
+    response_model=AnalystSummary,
+    responses=ERRORS,
+    summary="1.6: key figures of the approval queue",
+)
+def get_summary(
+    request: Request,
+    auth: AuthContext = Depends(require_analyst),
+    conn: psycopg.Connection = Depends(get_db, scope="function"),
+    today=Depends(get_clock_today),
+) -> AnalystSummary:
+    lifecycle.expire_due(conn, today)
+    api = request.app.state.settings.api
+    s = views.analyst_summary(conn, today, api.time_zone)
+    oldest = None
+    if s["oldest"] is not None:
+        oldest = working_hours(
+            s["oldest"], datetime.now(UTC), api.office_start, api.office_end, api.time_zone
+        )
+    return AnalystSummary(
+        waiting=s["waiting"],
+        oldest_waiting_working_hours=oldest,
+        review_target_hours=Decimal(str(api.review_target_hours)),
+        approved_today=s["approved_today"],
+        average_margin_pct_waiting=s["avg_margin"],
+    )
 
 
 @router.get("/queue", response_model=AnalystQueue, responses=ERRORS, summary="Quotes to approve")

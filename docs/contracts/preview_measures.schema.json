@@ -1,0 +1,250 @@
+{
+  "$defs": {
+    "ChargeableWeight": {
+      "additionalProperties": false,
+      "description": "1.2: the three weights the engine compared and the highest one, with a text.",
+      "properties": {
+        "actual_kg": {
+          "title": "Actual Kg",
+          "type": "string"
+        },
+        "basis": {
+          "enum": [
+            "ACTUAL",
+            "VOLUME",
+            "LDM"
+          ],
+          "title": "Basis",
+          "type": "string"
+        },
+        "chargeable_kg": {
+          "title": "Chargeable Kg",
+          "type": "string"
+        },
+        "explanation": {
+          "$ref": "#/$defs/Text"
+        },
+        "ldm": {
+          "title": "Ldm",
+          "type": "string"
+        },
+        "ldm_weight_kg": {
+          "title": "Ldm Weight Kg",
+          "type": "string"
+        },
+        "volume_m3": {
+          "title": "Volume M3",
+          "type": "string"
+        },
+        "volume_weight_kg": {
+          "title": "Volume Weight Kg",
+          "type": "string"
+        }
+      },
+      "required": [
+        "actual_kg",
+        "volume_m3",
+        "volume_weight_kg",
+        "ldm",
+        "ldm_weight_kg",
+        "chargeable_kg",
+        "basis",
+        "explanation"
+      ],
+      "title": "ChargeableWeight",
+      "type": "object"
+    },
+    "PreviewLine": {
+      "additionalProperties": false,
+      "properties": {
+        "ldm": {
+          "description": "Loading metres of this line (stackable factor applied)",
+          "title": "Ldm",
+          "type": "string"
+        },
+        "length_cm": {
+          "title": "Length Cm",
+          "type": "string"
+        },
+        "packaging": {
+          "title": "Packaging",
+          "type": "string"
+        },
+        "quantity": {
+          "title": "Quantity",
+          "type": "integer"
+        },
+        "stackable": {
+          "title": "Stackable",
+          "type": "boolean"
+        },
+        "width_cm": {
+          "title": "Width Cm",
+          "type": "string"
+        }
+      },
+      "required": [
+        "quantity",
+        "packaging",
+        "length_cm",
+        "width_cm",
+        "stackable",
+        "ldm"
+      ],
+      "title": "PreviewLine",
+      "type": "object"
+    },
+    "PreviewRoute": {
+      "additionalProperties": false,
+      "properties": {
+        "delivery": {
+          "$ref": "#/$defs/RoutePoint"
+        },
+        "pickup": {
+          "$ref": "#/$defs/RoutePoint"
+        },
+        "road_km": {
+          "description": "Road km as the pricing engine uses it",
+          "title": "Road Km",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pickup",
+        "delivery",
+        "road_km"
+      ],
+      "title": "PreviewRoute",
+      "type": "object"
+    },
+    "RoutePoint": {
+      "additionalProperties": false,
+      "properties": {
+        "city": {
+          "title": "City",
+          "type": "string"
+        },
+        "lat": {
+          "title": "Lat",
+          "type": "string"
+        },
+        "location_accuracy": {
+          "title": "Location Accuracy",
+          "type": "string"
+        },
+        "lon": {
+          "title": "Lon",
+          "type": "string"
+        },
+        "plz": {
+          "title": "Plz",
+          "type": "string"
+        }
+      },
+      "required": [
+        "plz",
+        "city",
+        "lat",
+        "lon",
+        "location_accuracy"
+      ],
+      "title": "RoutePoint",
+      "type": "object"
+    },
+    "Text": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message_de": {
+          "title": "Message De",
+          "type": "string"
+        },
+        "message_en": {
+          "title": "Message En",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message_de",
+        "message_en"
+      ],
+      "title": "Text",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "chargeable_weight": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ChargeableWeight"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Empty when no goods lines were sent (route only)"
+    },
+    "lines": {
+      "items": {
+        "$ref": "#/$defs/PreviewLine"
+      },
+      "title": "Lines",
+      "type": "array"
+    },
+    "route": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PreviewRoute"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Only when both postcodes are known"
+    },
+    "schema_version": {
+      "const": "1.7",
+      "default": "1.7",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "service_type": {
+      "anyOf": [
+        {
+          "enum": [
+            "GROUPAGE",
+            "PART_LOAD",
+            "FTL"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Empty: no goods lines, or more than one full truck",
+      "title": "Service Type"
+    },
+    "truck_ldm": {
+      "description": "Loading metres of a full truck (rule TRUCK_LDM)",
+      "title": "Truck Ldm",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "lines",
+    "chargeable_weight",
+    "service_type",
+    "truck_ldm",
+    "route"
+  ],
+  "title": "PreviewMeasures",
+  "type": "object"
+}

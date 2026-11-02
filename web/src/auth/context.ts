@@ -3,6 +3,8 @@ import type { Me } from '../api/types';
 import type { Role } from './session';
 
 export interface AuthState {
+  /** the login check at start is done (until then everybody is a GUEST) */
+  ready: boolean;
   /** GUEST when nobody is logged in */
   role: Role;
   me: Me | null;

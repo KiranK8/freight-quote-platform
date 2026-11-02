@@ -1,5 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Group, Stack, Stepper, Text, Title } from '@mantine/core';
+import {
+  Accordion,
+  Box,
+  Button,
+  Grid,
+  Group,
+  Progress,
+  Stack,
+  Stepper,
+  Text,
+  Title,
+} from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import { ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { FormProvider, useForm, useWatch, type FieldErrors } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +22,7 @@ import { errorMessage } from '../../api/errors';
 import { useQuoteRequest, useSubmitQuote } from '../../api/hooks';
 import { useAuth } from '../../auth/context';
 import { ErrorAlert } from '../../components/ErrorAlert';
+import { offeredLevels } from '../../siteConfig';
 import { Loading } from '../../components/Loading';
 import { usePageTitle } from '../../components/usePageTitle';
 import { apiText } from '../../i18n';
@@ -26,7 +40,10 @@ import {
   type FormValues,
   type StepKey,
   toBody,
+  withQuickStart,
 } from './model';
+import { RequestSummary } from './RequestSummary';
+import { useRequestPreview } from './usePreview';
 import { StepGoods } from './StepGoods';
 import { StepReview } from './StepReview';
 import { StepRoute } from './StepRoute';
@@ -34,6 +51,13 @@ import { StepService } from './StepService';
 import { StepWho } from './StepWho';
 
 export function RequestPage() {
+  const { ready } = useAuth();
+  // the form's defaults depend on the role (guest or customer): wait for the login check
+  if (!ready) return <Loading />;
+  return <RequestForm />;
+}
+
+function RequestForm() {
   const { t, i18n } = useTranslation();
   const { role } = useAuth();
   const navigate = useNavigate();
@@ -47,10 +71,15 @@ export function RequestPage() {
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: source ? defaultValues(isGuest) : loadDraft(defaultValues(isGuest)),
+    // the home page's quick start (?pickup=&delivery=&date=) wins over a saved draft
+    defaultValues: source
+      ? defaultValues(isGuest)
+      : withQuickStart(onlyOffered(loadDraft(defaultValues(isGuest))), params),
     mode: 'onTouched',
   });
   const [step, setStep] = useState(0);
+  const [reached, setReached] = useState(0);
+  const wide = useMediaQuery('(min-width: 62em)', true);
   const [summary, setSummary] = useState<SummaryItem[]>([]);
   const [failure, setFailure] = useState<unknown>(null);
   // One request id per form session: kept when the same request is sent again after a
@@ -88,7 +117,10 @@ export function RequestPage() {
       return;
     }
     setSummary([]);
-    setStep((s) => Math.min(s + 1, STEPS.length - 1));
+    const target = Math.min(step + 1, STEPS.length - 1);
+    setStep(target);
+    setReached((r) => Math.max(r, target));
+    window.scrollTo({ top: 0 });
   };
 
   const onValid = async (values: FormValues) => {
@@ -173,47 +205,106 @@ export function RequestPage() {
           {failure !== null && <ErrorAlert error={failure} />}
           <Stepper
             active={step}
-            onStepClick={setStep}
+            onStepClick={(i) => i <= reached && setStep(i)}
             allowNextStepsSelect={false}
             size="sm"
-            visibleFrom="sm"
+            className="request-stepper"
+            data-testid="stepper"
           >
-            {STEPS.map((key) => (
-              <Stepper.Step key={key} label={t(`request.steps.${key}`)} />
+            {STEPS.map((key, i) => (
+              <Stepper.Step
+                key={key}
+                label={t(`request.steps.${key}`)}
+                data-testid={`stepper-${key}`}
+                data-done={i < step || undefined}
+              />
             ))}
           </Stepper>
-          <Text hiddenFrom="sm" fw={600} aria-live="polite">
-            {t('request.stepOf', { step: step + 1, total: STEPS.length })}:{' '}
-            {t(`request.steps.${STEPS[step]}`)}
-          </Text>
-          <div data-testid={`step-${STEPS[step]}`}>{stepComponents[STEPS[step] as StepKey]}</div>
-          <Group justify="space-between">
-            <Button
-              variant="default"
-              onClick={() => setStep((s) => Math.max(s - 1, 0))}
-              disabled={step === 0}
-            >
-              {t('common.back')}
-            </Button>
-            {last ? (
-              <Button
-                type="submit"
-                loading={submit.isPending}
-                disabled={submit.isPending}
-                data-testid="submit"
-              >
-                {submit.isPending ? t('request.sending') : t('request.submit')}
-              </Button>
-            ) : (
-              <Button onClick={() => void next()} data-testid="next">
-                {t('common.next')}
-              </Button>
+          <Box hiddenFrom="sm">
+            <Text fw={600} aria-live="polite">
+              {t('request.stepOf', { step: step + 1, total: STEPS.length })}:{' '}
+              {t(`request.steps.${STEPS[step]}`)}
+            </Text>
+            <Progress value={((step + 1) / STEPS.length) * 100} size="sm" mt={6} aria-hidden />
+          </Box>
+          <Grid gap="lg" align="flex-start">
+            <Grid.Col span={{ base: 12, md: 8 }}>
+              {!wide && <MobileSummary />}
+              <Box className="surface" p={{ base: 'md', sm: 'lg' }}>
+                <div data-testid={`step-${STEPS[step]}`}>
+                  {stepComponents[STEPS[step] as StepKey]}
+                </div>
+                <Group justify="space-between" mt="lg" className="no-print">
+                  <Button
+                    variant="default"
+                    onClick={() => setStep((s) => Math.max(s - 1, 0))}
+                    disabled={step === 0}
+                  >
+                    {t('common.back')}
+                  </Button>
+                  {last ? (
+                    <Button
+                      type="submit"
+                      size="md"
+                      loading={submit.isPending}
+                      disabled={submit.isPending}
+                      data-testid="submit"
+                    >
+                      {submit.isPending ? t('request.sending') : t('request.submit')}
+                    </Button>
+                  ) : (
+                    <Button onClick={() => void next()} data-testid="next">
+                      {t('common.next')}
+                    </Button>
+                  )}
+                </Group>
+                {last && (
+                  <Group gap={6} justify="flex-end" mt="xs" wrap="nowrap">
+                    <ShieldCheck size={16} color="var(--fq-success-text)" aria-hidden />
+                    <Text size="sm" c="dimmed" data-testid="non-binding">
+                      {t('request.nonBinding')}
+                    </Text>
+                  </Group>
+                )}
+              </Box>
+            </Grid.Col>
+            {wide && (
+              <Grid.Col span={4}>
+                <Box className="surface sticky-summary" p="md">
+                  <SummaryWithPreview />
+                </Box>
+              </Grid.Col>
             )}
-          </Group>
+          </Grid>
         </Stack>
       </form>
     </FormProvider>
   );
+}
+
+function SummaryWithPreview() {
+  const preview = useRequestPreview();
+  return <RequestSummary preview={preview} />;
+}
+
+/** Phones and tablets: the summary folds away above the form. */
+function MobileSummary() {
+  const { t } = useTranslation();
+  return (
+    <Accordion variant="separated" radius="md" mb="md" data-testid="summary-toggle">
+      <Accordion.Item value="summary">
+        <Accordion.Control>{t('request.summary.show')}</Accordion.Control>
+        <Accordion.Panel>
+          <SummaryWithPreview />
+        </Accordion.Panel>
+      </Accordion.Item>
+    </Accordion>
+  );
+}
+
+/** A saved draft may still hold a level the website no longer offers. */
+function onlyOffered(values: FormValues): FormValues {
+  return { ...values, serviceLevels: offeredLevels(values.serviceLevels, (c) => c) };
 }
 
 /** Field names under the given roots, e.g. "lines" -> lines.0.quantity, lines.0.weight. */

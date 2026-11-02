@@ -996,3 +996,37 @@ models:
         data_type: date
         description: "First day after the window"
         data_tests: [not_null]
+
+  - name: ref_location_search
+    description: >
+      Search list of the website's "Postcode or city" field (contract 1.7, decision 132): one
+      row per postcode and located GeoNames place (never organisation names, decision 39),
+      with the name normalised two ways for prefix and typing-error search (pg_trgm GIN
+      indexes), the central postcode of each city (city_rank 1) and the number of its
+      postcodes. Source: GeoNames (CC BY 4.0).
+    columns:
+      - name: plz
+        description: Postcode (5 digits)
+        data_tests: [not_null]
+      - name: place
+        description: Located place name (a town or a district of it); unique with plz (test)
+        data_tests: [not_null]
+      - name: city
+        description: Main place of the postcode (ref.postal_code.primary_city)
+        data_tests: [not_null]
+      - name: state
+        description: Federal state of the postcode (empty for 87491 Jungholz)
+      - name: name_ae
+        description: Place name normalised, umlauts as ae/oe/ue, ß as ss (macro normalize_place)
+        data_tests: [not_null]
+      - name: name_a
+        description: Place name normalised, umlauts as a/o/u, ß as ss
+        data_tests: [not_null]
+      - name: is_main_place
+        description: The place is the postcode's main place
+      - name: city_postcodes
+        description: Postcodes of this place name in this state
+        data_tests: [not_null]
+      - name: city_rank
+        description: 1 = the postcode nearest the centre of all postcodes of the place
+        data_tests: [not_null]

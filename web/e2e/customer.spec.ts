@@ -6,6 +6,7 @@ import {
   expectLine,
   grossOf,
   loginAs,
+  logout,
   readDocument,
   screenshot,
 } from './helpers';
@@ -60,7 +61,7 @@ test('(1) worked example as 4711: three options, PDF/Excel, accept Standard, log
   await expect(page).toHaveURL(/\/quotes$/);
   await expect(page.getByTestId('quote-list')).toBeVisible();
 
-  await page.getByTestId('logout').click();
+  await logout(page);
   await expect(page.getByTestId('login')).toBeVisible();
   await page.goto('/quotes');
   await expect(page.getByTestId('login-needed')).toBeVisible(); // nothing left behind

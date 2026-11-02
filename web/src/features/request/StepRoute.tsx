@@ -1,66 +1,41 @@
-import { Fieldset, Loader, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
+import { Fieldset, SimpleGrid, Stack, Text, TextInput } from '@mantine/core';
 import { DatePickerInput } from '@mantine/dates';
-import { useEffect, useMemo } from 'react';
-import { Controller, useFormContext } from 'react-hook-form';
+import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { usePickupDates, usePostcode } from '../../api/hooks';
+import { usePickupDates } from '../../api/hooks';
+import { LocationField } from '../../components/LocationField';
 import { datePickerA11y } from './datePickerA11y';
 import type { FormValues } from './model';
 import { useFieldError } from './formTools';
 
-/** Postcode with town lookup: the town is filled from the API; a postcode with several
- *  places offers them as a choice. */
+/** "Postcode or city" (one combobox, decision 132) fills postcode and place together;
+ *  company and street are optional. */
 function PlaceFields({ prefix }: { prefix: 'pickup' | 'delivery' }) {
   const { t } = useTranslation();
-  const { register, watch, setValue, control } = useFormContext<FormValues>();
+  const { register, setValue, control } = useFormContext<FormValues>();
   const error = useFieldError();
-  const plz = watch(`${prefix}.plz`);
-  const city = watch(`${prefix}.city`);
-  const lookup = usePostcode(plz);
-  const places = useMemo(() => lookup.data?.places ?? [], [lookup.data]);
-  useEffect(() => {
-    if (lookup.data && !places.includes(city)) {
-      setValue(`${prefix}.city`, lookup.data.city, { shouldDirty: true });
-    }
-  }, [lookup.data, city, places, prefix, setValue]);
-  const unknown = lookup.isError ? t('request.route.unknownPlz') : undefined;
+  const city = useWatch({ control, name: `${prefix}.city` });
   return (
     <SimpleGrid cols={{ base: 1, sm: 2 }}>
-      <TextInput
-        label={t('request.route.plz')}
-        required
-        inputMode="numeric"
-        maxLength={5}
-        autoComplete="postal-code"
-        {...register(`${prefix}.plz`)}
-        error={error(`${prefix}.plz`) ?? unknown}
-        rightSection={
-          lookup.isFetching ? <Loader size="xs" aria-label={t('request.route.lookup')} /> : null
-        }
-        data-testid={`${prefix}-plz`}
+      <Controller
+        control={control}
+        name={`${prefix}.plz`}
+        render={({ field }) => (
+          <LocationField
+            ref={field.ref}
+            label={t('location.label')}
+            required
+            value={field.value ? { plz: field.value, city } : null}
+            onChange={(chosen) => {
+              setValue(`${prefix}.city`, chosen?.city ?? '', { shouldDirty: true });
+              field.onChange(chosen?.plz ?? '');
+            }}
+            onBlur={field.onBlur}
+            error={error(`${prefix}.plz`)}
+            testId={prefix}
+          />
+        )}
       />
-      {places.length > 1 ? (
-        <Controller
-          control={control}
-          name={`${prefix}.city`}
-          render={({ field }) => (
-            <Select
-              label={t('request.route.place')}
-              data={places}
-              value={field.value || null}
-              onChange={(v) => field.onChange(v ?? '')}
-              allowDeselect={false}
-              data-testid={`${prefix}-city`}
-            />
-          )}
-        />
-      ) : (
-        <TextInput
-          label={t('request.route.place')}
-          {...register(`${prefix}.city`)}
-          data-testid={`${prefix}-city`}
-        />
-      )}
       <TextInput
         label={t('request.route.company')}
         description={t('common.optional')}
