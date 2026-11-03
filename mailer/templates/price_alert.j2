@@ -1,0 +1,25 @@
+{# To sales and admin (yearly_price_check, 1 Nov - 1 Dec): next year's prices are incomplete. #}
+{% block subject %}
+{% if lang == "en" %}Prices for {{ year }} incomplete: {{ problems | length }} item(s){% else %}Preise für {{ year }} unvollständig: {{ problems | length }} Punkt(e){% endif %}
+{% endblock %}
+
+{% block text %}
+{% if lang == "en" %}Quotes for pickups from 1 January {{ year }} need these prices before then:{% else %}Für Abholungen ab 1. Januar {{ year }} fehlen noch diese Preise:{% endif %}
+
+{% for p in problems %}
+- {{ p }}
+{% endfor %}
+
+{% if lang == "en" %}How to load them: docs/runbook.md, "Yearly price update".{% else %}So werden sie geladen: docs/runbook.md, "Yearly price update".{% endif %}
+{% include "_signature.txt.j2" %}
+{% endblock %}
+
+{% block html %}
+<p>{% if lang == "en" %}Quotes for pickups from 1 January {{ year }} need these prices before then:{% else %}Für Abholungen ab 1. Januar {{ year }} fehlen noch diese Preise:{% endif %}</p>
+<ul>
+{% for p in problems %}
+<li>{{ p }}</li>
+{% endfor %}
+</ul>
+<p style="color:#5b6776;font-size:13px;">{% if lang == "en" %}How to load them: docs/runbook.md, "Yearly price update".{% else %}So werden sie geladen: docs/runbook.md, "Yearly price update".{% endif %}</p>
+{% endblock %}

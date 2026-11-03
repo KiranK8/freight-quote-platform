@@ -350,6 +350,7 @@ tables:
     sent_at: "timestamp with time zone, null"
     attempts: "integer, not null"
     last_error: "text, null"
+    next_attempt_at: "timestamp with time zone, not null"
   ops.extraction_log:
     extraction_id: "uuid, not null"
     load_id: "uuid, not null"
@@ -538,6 +539,8 @@ tables:
     response_status: "smallint, null"
     analyst_view: "jsonb, null"
     guest_token: "text, null"
+    language: "text, not null"
+    anonymised_at: "timestamp with time zone, null"
   quote.rfq_line:
     rfq_id: "bigint, not null"
     line_no: "smallint, not null"

@@ -1,7 +1,7 @@
 # Quote API container (phase 9).
 # Build:  docker compose build api        Start: docker compose up -d api
-# The image holds only the code the API runs (common, pricing_engine, quote_api) and
-# config/api.yaml; settings and secrets come from the environment (.env via compose).
+# The image holds only the code the API and the mailer run (common, pricing_engine,
+# quote_api, mailer) and config/api.yaml; settings and secrets come from the environment (.env via compose).
 
 FROM python:3.12.10-slim-bookworm
 
@@ -27,6 +27,8 @@ RUN groupadd --system app && useradd --system --gid app --no-log-init --home-dir
 COPY common/ common/
 COPY pricing_engine/ pricing_engine/
 COPY quote_api/ quote_api/
+# the e-mail sender (phase 12) runs from the same image in its own container
+COPY mailer/ mailer/
 COPY config/api.yaml config/api.yaml
 
 # generated quote documents (a folder of the host is mounted here, see docker-compose.yml)

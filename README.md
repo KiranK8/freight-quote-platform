@@ -9,6 +9,31 @@ feeds reporting.
 The company used in all documents is a placeholder whose name and data are defined
 only in `config/company.yaml`.
 
+**Version 1.0.0** - all 12 phases done ([CHANGELOG.md](CHANGELOG.md)). Start here:
+
+| I want to ... | Read |
+|---|---|
+| set it up on my computer | [Quick start](#quick-start) (one command) |
+| understand how it is built | [docs/architecture.md](docs/architecture.md) |
+| run and maintain it | [docs/runbook.md](docs/runbook.md) |
+| take it over | [docs/handover.md](docs/handover.md) |
+| build the Power BI report | [docs/powerbi_guide.md](docs/powerbi_guide.md) |
+| learn how it works, phase by phase | [docs/learning/index.md](docs/learning/index.md) |
+
+## Quick start
+Prerequisites: Windows 11, Docker Desktop (running), Python 3.12 (`py` launcher), Git,
+about 20 GB free disk space.
+```powershell
+git clone https://github.com/<user>/freight-quote-platform.git
+cd freight-quote-platform
+powershell -ExecutionPolicy Bypass -File scripts\bootstrap.ps1
+```
+About 15 minutes the first time. Then open https://localhost:8443 (trust the local
+certificate once: [runbook](docs/runbook.md#start-the-stack-phase-11)), log in as
+`kunde4711` (password `KEYCLOAK_TEST_PASSWORD` in the generated `.env`). E-mails:
+http://127.0.0.1:8025 (Mailpit). Scheduled jobs: http://127.0.0.1:8081 (Airflow).
+`scripts\smoke_test.ps1` checks everything again at any time.
+
 ## What the system does
 1. A customer enters a freight request (RFQ): pickup and delivery postcode, goods,
    weight, pallets or loading metres, and extras such as tail-lift or Avis.
@@ -16,8 +41,11 @@ only in `config/company.yaml`.
 3. The pricing engine determines zone and distance, the chargeable weight, the base
    rate and all surcharges (diesel floater, toll, extras), adds margin and VAT, and
    rounds every amount half-up to cents.
-4. The quote is stored, shown on the website and offered as PDF and Excel.
-5. Quotes and shipments flow into reporting tables for analysis in Power BI.
+4. The quote is stored, shown on the website and offered as PDF and Excel; unusual
+   quotes wait for an analyst first.
+5. E-mails go out for every step (received, ready, accepted -> sales with the PDF).
+6. Every night the reference data is rebuilt and tested; quotes and shipments flow into
+   the gold star schema for Power BI.
 
 ## Architecture in short
 ```
@@ -31,7 +59,8 @@ sources -> bronze -> silver -> ref -> pricing engine -> quote API -> website / P
 - **Python** loaders write source data unchanged into `bronze`.
 - **dbt** transforms `bronze` into cleaned `silver`, reference data in `ref`, and
   reporting tables in `gold`.
-- **Airflow** schedules the pipelines.
+- **Airflow** schedules the nightly build, quote maintenance, backups and checks.
+- A **mailer** sends the e-mails the API orders (Mailpit catches them locally).
 - The **pricing engine** (Python) is the only place where prices are calculated; the
   browser only displays results.
 
@@ -44,7 +73,8 @@ Details: [docs/architecture.md](docs/architecture.md)
 | Database | PostgreSQL 16 (Docker image `postgres:16.15-bookworm`), driver psycopg 3 | open source |
 | Transformations | dbt Core 1.12 with dbt-postgres | open source |
 | Configuration validation | Pydantic 2 | open source |
-| Scheduling | Apache Airflow | open source |
+| Scheduling | Apache Airflow 3.3 (LocalExecutor) | open source |
+| E-mail (local) | Mailpit | open source |
 | API | FastAPI | open source |
 | Website | React + TypeScript | open source |
 | Login | Keycloak | open source |
@@ -67,11 +97,13 @@ Details: [docs/architecture.md](docs/architecture.md)
 | 9 | Quote API (FastAPI, lifecycle, outbox, Docker, acceptance over HTTP) | ✅ done |
 | 10 | Website (React + TypeScript: request form, quotes, guest links, analyst screens) | ✅ done |
 | 11 | Login (Keycloak), PDF/Excel quotes, HTTPS (Caddy), security review | ✅ done |
-| 12 | Automation, email, reporting | planned |
+| 12 | Automation (Airflow), e-mails (outbox, mailer), gold reporting, Power BI guide, one-command setup, handover | ✅ done |
 
 Details per phase: [docs/phases.md](docs/phases.md)
 
-## Prerequisites
+## Prerequisites (manual setup)
+The one-command setup above does all of this. By hand:
+
 - Windows 11 with PowerShell (other systems work with equivalent commands)
 - Git
 - Python 3.12 (via the `py` launcher on Windows)
@@ -185,7 +217,9 @@ Design and diagrams: [docs/data_dictionary.md](docs/data_dictionary.md),
 [docs/data_model.md](docs/data_model.md), daily operation and troubleshooting:
 [docs/runbook.md](docs/runbook.md).
 
-![ER diagram of schema quote](docs/images/erd_quote.png)
+Entity-relationship diagrams (interactive, open in the browser):
+[all schemas](docs/erd/database_erd.html), [ref only](docs/erd/ref_erd.html)
+(`python scripts\generate_erd.py` rebuilds them, see [docs/erd/README.md](docs/erd/README.md)).
 
 ## Folder overview
 | Folder | Content | Phase |
@@ -197,12 +231,14 @@ Design and diagrams: [docs/data_dictionary.md](docs/data_dictionary.md),
 | `data_generator/` | synthetic data generator, its settings and expected manifest | 5 |
 | `ground_truth/` | hand-checked reference quotes (the generated ground truth lives in `data/ground_truth/`) | 8 |
 | `ingestion/` | load framework, readers and layout extractors (files -> `bronze`) | 4, 6 |
-| `dbt_project/` | dbt project: seeds, macros, snapshot, silver and ref models, tests (gold in phase 12) | 3, 4, 6, 12 |
+| `dbt_project/` | dbt project: seeds, macros, snapshot, silver, ref and gold models, tests, exposure | 3, 4, 6, 12 |
 | `pricing_engine/` | price calculation | 7 |
 | `quote_api/` | FastAPI application | 9, 11 |
 | `common/` | shared code, e.g. configuration loader | 1+ |
 | `web/` | React + TypeScript website | 10, 11 |
-| `airflow/dags/` | scheduled workflows | 12 |
+| `airflow/` | Airflow image and the six DAGs (`dags/`) | 12 |
+| `jobs/` | scheduled jobs: maintenance, backups, checks, retention, alerts | 12 |
+| `mailer/` | e-mail sender and templates (German and English) | 12 |
 | `quotes/` | created PDF and Excel quotes (not in Git) | 11 |
 | `scripts/` | helper scripts | 1+ |
 | `tests/` | automated tests | 1+ |
@@ -363,3 +399,18 @@ per postcode area, zones and distances derived. Details: [docs/sources/geonames.
 The outline of Germany on the website's route map is derived from Natural Earth
 (https://www.naturalearthdata.com, public domain): admin 0 countries 1:50m, projected and
 simplified by `scripts/make_germany_outline.py`.
+
+## Automation, e-mails and reporting (phase 12)
+
+| Task | Command |
+|---|---|
+| Everything from scratch | `powershell -File scripts\bootstrap.ps1` |
+| Health check and worked example | `powershell -File scripts\smoke_test.ps1` |
+| Airflow UI | http://127.0.0.1:8081 (login from `.env`) |
+| E-mails (local) | http://127.0.0.1:8025 |
+| Build the reporting layer now | `python scripts\run_pipeline.py --only gold` |
+| Power BI | [docs/powerbi_guide.md](docs/powerbi_guide.md) (user `report_reader`) |
+| Tests | `pytest -m mail`, `pytest -m airflow`, `pytest -m gold`, `pytest tests\jobs` |
+
+Details: [docs/runbook.md](docs/runbook.md) (Airflow, Mailer, Backups, Rotating secrets,
+Incidents), [docs/learning/phase-12.md](docs/learning/phase-12.md).

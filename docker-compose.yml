@@ -1,5 +1,14 @@
 # Local infrastructure. Values come from .env (see .env.example).
 # Start: docker compose up -d     Stop: docker compose stop
+#
+# Profiles (COMPOSE_PROFILES in .env):
+#   core  db, api, web (Caddy), keycloak, mailpit, mailer   - the website and its services
+#   ops   airflow-init, airflow-apiserver, airflow-scheduler, airflow-dag-processor
+#         (scheduled jobs; phase 12)
+# .env sets COMPOSE_PROFILES=core,ops; "docker compose --profile core up -d" starts the core only.
+#
+# Every container, volume and host port name can be changed (STACK_NAME, *_PORT): a second
+# stack (fresh-clone test) runs next to this one without clashing.
 
 name: freight-quote-platform
 
@@ -7,7 +16,8 @@ services:
   db:
     # Pinned to an exact version: upgrades are a deliberate change of this line.
     image: postgres:16.15-bookworm
-    container_name: freight-db
+    container_name: ${STACK_NAME:-freight}-db
+    profiles: [core, ops]
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER missing in .env}
@@ -21,7 +31,7 @@ services:
       # Bound to 127.0.0.1: reachable only from this computer, not from the network.
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - freight_pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data
     shm_size: 256mb
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
@@ -33,8 +43,9 @@ services:
   api:
     # Quote API (phase 9). Build: docker compose build api   Start: docker compose up -d api
     build: .
-    image: freight-quote-api:0.11.0
-    container_name: freight-api
+    image: freight-quote-api:0.12.0
+    container_name: ${STACK_NAME:-freight}-api
+    profiles: [core, ops]
     restart: unless-stopped
     depends_on:
       db:
@@ -48,6 +59,8 @@ services:
       #   $env:API_POSTGRES_DB = "freight_test"; docker compose up -d api
       POSTGRES_DB: ${API_POSTGRES_DB:-freight}
       API__FIXED_TODAY: ${API_FIXED_TODAY:-}
+      # tokens name the public Keycloak address as issuer (another port for a second stack)
+      API__AUTH__ISSUER: ${KEYCLOAK_HOSTNAME}/realms/freight
       API__RATE_LIMITS__GUEST: ${API_RATE_LIMIT_GUEST:-10/hour}
       API__RATE_LIMITS__CUSTOMER: ${API_RATE_LIMIT_CUSTOMER:-120/hour}
       API__RATE_LIMITS__POSTCODE: ${API_RATE_LIMIT_POSTCODE:-60/minute}
@@ -57,12 +70,66 @@ services:
       # generated quote documents (PDF, Excel); the folder is git-ignored
       - ./quotes:/app/quotes
 
+  mailpit:
+    # Catches every e-mail locally (phase 12): web UI http://127.0.0.1:8025, SMTP 1025.
+    # A real mail server replaces it before go-live (docs/runbook.md, "Mailer").
+    image: axllent/mailpit:v1.31.5
+    container_name: ${STACK_NAME:-freight}-mailpit
+    profiles: [core, ops]
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: "5000"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      TZ: Europe/Berlin
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mailer:
+    # Sends the e-mail orders of ops.email_outbox every MAILER_INTERVAL_SECONDS (phase 12):
+    # same image as the API, its own process and container.
+    image: freight-quote-api:0.12.0
+    container_name: ${STACK_NAME:-freight}-mailer
+    profiles: [core, ops]
+    restart: unless-stopped
+    command: ["python", "-m", "mailer"]
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${API_POSTGRES_DB:-freight}
+      API__FIXED_TODAY: ${API_FIXED_TODAY:-}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+    volumes:
+      # the quote PDFs attached to the sales e-mail
+      - ./quotes:/app/quotes
+    healthcheck:
+      # the mailer touches this file after every round
+      test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(stat -c %Y /tmp/mailer-heartbeat) )) -lt 180"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
   keycloak:
     # Login server (phase 11, decision 118). Admin console: https://localhost:8443/auth/admin
     # Realm "freight" is imported at the first start from infra/keycloak/realm-freight.json;
     # development users come from scripts/keycloak_dev_import.py (never in that file).
     image: quay.io/keycloak/keycloak:26.8.0
-    container_name: freight-keycloak
+    container_name: ${STACK_NAME:-freight}-keycloak
+    profiles: [core, ops]
     restart: unless-stopped
     command: ["start", "--import-realm"]
     depends_on:
@@ -105,8 +172,9 @@ services:
     # Build: docker compose build web   Start: docker compose up -d web
     build:
       context: ./web
-    image: freight-quote-web:0.11.0
-    container_name: freight-web
+    image: freight-quote-web:0.12.0
+    container_name: ${STACK_NAME:-freight}-web
+    profiles: [core, ops]
     restart: unless-stopped
     depends_on:
       api:
@@ -116,15 +184,114 @@ services:
     ports:
       # Only reachable from this computer: https://localhost:8443, and 8080 which only
       # redirects to HTTPS.
-      - "127.0.0.1:8443:8443"
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${WEB_HTTPS_PORT:-8443}:8443"
+      - "127.0.0.1:${WEB_HTTP_PORT:-8080}:8080"
     volumes:
       # Caddy's local certificate authority: kept, so a trusted root stays trusted
-      - freight_caddy_data:/data
+      - caddy_data:/data
+
+  # --- Airflow (phase 12, profile "ops") ------------------------------------------------
+  # LocalExecutor (no Celery, no Redis); metadata in the database "airflow" of our Postgres
+  # (scripts/create_airflow_db.py). UI: http://127.0.0.1:8081, login from .env.
+  airflow-init: &airflow
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    image: freight-airflow:0.12.0
+    container_name: ${STACK_NAME:-freight}-airflow-init
+    profiles: [ops]
+    restart: "no"
+    command: ["airflow", "db", "migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD}@db:5432/airflow
+      AIRFLOW__CORE__FERNET_KEY: ${AIRFLOW_FERNET_KEY}
+      AIRFLOW__API__SECRET_KEY: ${AIRFLOW_SECRET_KEY}
+      AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_SECRET_KEY}
+      AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: Europe/Berlin
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__SCHEDULER__CATCHUP_BY_DEFAULT: "false"
+      AIRFLOW__CORE__MAX_ACTIVE_RUNS_PER_DAG: "1"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_USERS: ${AIRFLOW_ADMIN_USER}:admin
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_PASSWORDS_FILE: /opt/airflow/auth/passwords.json
+      AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+      # test mode sets false: no scheduled runs, only the runs a test starts itself
+      AIRFLOW__SCHEDULER__USE_JOB_SCHEDULE: ${AIRFLOW_USE_JOB_SCHEDULE:-true}
+      # our jobs: the project database inside the compose network
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${API_POSTGRES_DB:-freight}
+      API__FIXED_TODAY: ${API_FIXED_TODAY:-}
+      TZ: Europe/Berlin
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - airflow_logs:/opt/airflow/logs
+      - ./data:/opt/project/data
+      # the reconciliation report (no timestamp: unchanged data, unchanged file)
+      - ./docs/reports:/opt/project/docs/reports
+      - backups:/backups
+
+  airflow-apiserver:
+    <<: *airflow
+    container_name: ${STACK_NAME:-freight}-airflow-apiserver
+    restart: unless-stopped
+    command: ["bash", "-c", "python /opt/airflow/write_auth.py && exec airflow api-server"]
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${AIRFLOW_PORT:-8081}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/api/v2/version"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  airflow-scheduler:
+    <<: *airflow
+    container_name: ${STACK_NAME:-freight}-airflow-scheduler
+    restart: unless-stopped
+    command: ["airflow", "scheduler"]
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8974/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  airflow-dag-processor:
+    <<: *airflow
+    container_name: ${STACK_NAME:-freight}-airflow-dag-processor
+    restart: unless-stopped
+    command: ["airflow", "dag-processor"]
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "airflow jobs check --job-type DagProcessorJob --hostname $${HOSTNAME}"]
+      interval: 60s
+      timeout: 30s
+      retries: 5
+      start_period: 60s
 
 volumes:
-  freight_pgdata:
+  pgdata:
     # Fixed name, so the volume is not prefixed with the project name.
-    name: freight_pgdata
-  freight_caddy_data:
-    name: freight_caddy_data
+    name: ${STACK_NAME:-freight}_pgdata
+  caddy_data:
+    name: ${STACK_NAME:-freight}_caddy_data
+  backups:
+    # database_backup job: 7 daily + 4 weekly dumps (phase 12)
+    name: ${STACK_NAME:-freight}_backups
+  airflow_logs:
+    name: ${STACK_NAME:-freight}_airflow_logs

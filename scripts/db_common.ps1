@@ -5,7 +5,9 @@
 # available as $POSTGRES_USER / $POSTGRES_DB, so no password is needed here.
 
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
-$Container = "freight-db"
+# the database container of this stack (STACK_NAME in .env, see docker-compose.yml)
+$stack = (Get-Content (Join-Path $ProjectRoot ".env") -ErrorAction SilentlyContinue | Where-Object { $_ -match '^STACK_NAME=' } | Select-Object -First 1)
+$Container = if ($stack) { "$($stack.Split('=')[1].Trim())-db" } else { "freight-db" }
 $BackupDir = Join-Path $ProjectRoot "backups"
 $Python = Join-Path $ProjectRoot ".venv\Scripts\python.exe"
 

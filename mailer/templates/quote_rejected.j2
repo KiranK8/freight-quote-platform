@@ -1,0 +1,45 @@
+{# To the requester when the pricing team could not offer the checked price. #}
+{% block subject %}
+{% if lang == "en" %}About your request {{ quote_no }}{% else %}Zu Ihrer Anfrage {{ quote_no }}{% endif %}
+{% endblock %}
+
+{% block text %}
+{% if lang == "en" %}
+Hello,
+
+unfortunately we cannot offer a price for your request {{ quote_no }} ({{ route }}) at the moment.
+
+Message from our pricing team:
+{{ customer_message }}
+
+You can send a new or changed request at any time:
+{{ base_url }}/request
+{% else %}
+Guten Tag,
+
+leider können wir für Ihre Anfrage {{ quote_no }} ({{ route }}) derzeit keinen Preis anbieten.
+
+Nachricht unseres Preisteams:
+{{ customer_message }}
+
+Eine neue oder geänderte Anfrage können Sie jederzeit senden:
+{{ base_url }}/request
+{% endif %}
+{% include "_signature.txt.j2" %}
+{% endblock %}
+
+{% block html %}
+{% if lang == "en" %}
+<p>Hello,</p>
+<p>unfortunately we cannot offer a price for your request <strong>{{ quote_no }}</strong> ({{ route }}) at the moment.</p>
+<p><strong>Message from our pricing team:</strong></p>
+<blockquote style="margin:0 0 16px;padding:10px 14px;border-left:4px solid #14a3a3;background:#eef9f9;">{{ customer_message }}</blockquote>
+<p><a href="{{ base_url }}/request" style="color:#1f5fad;">Send a new request</a></p>
+{% else %}
+<p>Guten Tag,</p>
+<p>leider können wir für Ihre Anfrage <strong>{{ quote_no }}</strong> ({{ route }}) derzeit keinen Preis anbieten.</p>
+<p><strong>Nachricht unseres Preisteams:</strong></p>
+<blockquote style="margin:0 0 16px;padding:10px 14px;border-left:4px solid #14a3a3;background:#eef9f9;">{{ customer_message }}</blockquote>
+<p><a href="{{ base_url }}/request" style="color:#1f5fad;">Neue Anfrage senden</a></p>
+{% endif %}
+{% endblock %}

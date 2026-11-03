@@ -210,7 +210,3 @@ def grid_tables(sheet: Sheet) -> list[dict[str, Any]]:
                     table["prices"][(bi, zi)] = cell
         tables.append(table)
     return sorted(tables, key=lambda t: t["header_row"])
-
-
-def last_row(table: dict[str, Any]) -> int:
-    return max(c.row for c in table["prices"].values())

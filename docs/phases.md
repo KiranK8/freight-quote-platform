@@ -157,3 +157,12 @@ updated documentation, including study notes in `docs/learning/`.
   models, Power BI report.
 - **Done when:** the pipelines run on schedule, quotes are emailed, and the Power BI
   report shows current figures from `gold`.
+- **Status:** done (2026-11-02). Mailpit and a mailer container send the outbox (8
+  templates, de/en, retries, PDF for sales); Keycloak password reset and e-mail
+  verification; Airflow 3.3.2 with six DAGs (nightly build with gold and morning summary,
+  quote maintenance, backups with restore check, yearly price check, guest data retention,
+  postcode refresh); gold star schema (7 dimensions, 6 facts, 7 KPI views) with tests,
+  `report_reader` reads gold only; Power BI guide, measures, theme and check queries (the
+  report itself is built by hand); one-command setup and smoke test; fresh-clone test;
+  handover documents. Migrations V029-V030, decisions 134-140,
+  [completeness.md](completeness.md).

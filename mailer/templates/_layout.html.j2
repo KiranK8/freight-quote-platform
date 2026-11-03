@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ subject }}</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa;font-family:Arial,Helvetica,sans-serif;color:#1b2430;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa;">
+<tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border:1px solid #e3e8ef;border-radius:12px;">
+<tr><td style="background:#0f2a44;color:#ffffff;padding:18px 24px;border-radius:12px 12px 0 0;font-size:18px;font-weight:bold;">{{ company.name }}</td></tr>
+<tr><td style="padding:24px;font-size:15px;line-height:1.55;">
+{{ body | safe }}
+</td></tr>
+<tr><td style="padding:16px 24px;border-top:1px solid #e3e8ef;font-size:12px;color:#5b6776;line-height:1.5;">
+{{ company.name }}{% if company.street %} · {{ company.street }}{% endif %}{% if company.city %} · {{ company.plz }} {{ company.city }}{% endif %}<br>
+{% if company.email %}{{ company.email }}{% endif %}{% if company.phone %} · {{ company.phone }}{% endif %}<br>
+{% if lang == "en" %}This e-mail was sent automatically.{% else %}Diese E-Mail wurde automatisch versendet.{% endif %}
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>

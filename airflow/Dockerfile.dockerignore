@@ -1,0 +1,19 @@
+# Build context of the Airflow image (the project root): only the code the jobs run.
+*
+!requirements.txt
+!common/
+!pricing_engine/
+!quote_api/
+!ingestion/
+!jobs/
+!scripts/
+!config/
+!dbt_project/
+!airflow/write_auth.py
+# never: secrets, caches, dbt output, local files
+.env
+**/__pycache__/
+**/*.py[cod]
+dbt_project/target/
+dbt_project/logs/
+dbt_project/.user.yml

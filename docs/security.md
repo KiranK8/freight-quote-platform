@@ -103,3 +103,56 @@ What is protected, how, which risks remain. Decisions 94, 98, 100 and 118-122 in
 - Legal texts (Impressum, Datenschutz, AGB) are placeholders; the privacy text must name
   Keycloak's session cookies.
 - Whether a captcha is needed after all if guest spam appears.
+
+## Phase 12: e-mails, jobs, retention, backups
+
+### Guest data retention (job `guest_data_retention`, Mondays 04:00)
+- Guest requests older than **`GUEST_RETENTION_DAYS` (default 365) days** whose quotes were
+  **not accepted** lose their personal data: company, e-mail (replaced by
+  `anonymised@example.invalid`), phone, pickup/delivery company and street, reference,
+  remarks, the guest link token, and the raw request body in `bronze.raw_rfq_request`
+  (body, raw payload, user agent, IP hash).
+- Kept for reporting: postcodes, dates, goods, all amounts and statuses. The request gets
+  `anonymised_at`, each quote an `ANONYMISED` event; gold shows `is_anonymised`.
+- Accepted quotes are kept complete: they are business records (commercial retention
+  periods, open question for management and data protection).
+- Quote documents already generated for such guests stay in the `quotes/` folder; deleting
+  them with the data is an open question (they are not reachable without the link).
+- Runs as the admin user (bronze is otherwise append-only). Code: `jobs/retention.py`,
+  test `tests/jobs/test_jobs.py`.
+
+### E-mails
+- E-mails are orders in `ops.email_outbox` (no addresses stored: user id, request id or a
+  team name); the mailer looks up the address when sending.
+- Logs and `last_error` never contain addresses (replaced by `<address>`); only the order id,
+  template and outcome are logged.
+- Locally all e-mail ends in Mailpit (nothing leaves the computer). A real mail server needs
+  TLS and credentials in `.env` (`SMTP_HOST`, `SMTP_PORT`) before go-live.
+
+### Scheduled jobs
+- Airflow listens on 127.0.0.1:8081 only, login from `.env` (`AIRFLOW_ADMIN_USER`,
+  `AIRFLOW_ADMIN_PASSWORD`); its connections are encrypted with `AIRFLOW_FERNET_KEY`.
+- Jobs connect with the least privileged user that works: `api_user` (expiry, reminders,
+  price check, summaries), `ingest_writer` / `dbt_runner` (pipeline), admin only for backups,
+  the restore check and the retention job.
+- A failed job sends a JOB_FAILURE e-mail with the error type and message (no data rows).
+
+### Backups
+- `database_backup` dumps `freight` and `keycloak` (custom format) into the Docker volume
+  `freight_backups`: 7 daily and 4 weekly files; Sundays a restore into a scratch database
+  proves the dump is complete (row counts of all 86 tables).
+- Backups contain all personal data and password hashes: they stay on this computer; a copy
+  elsewhere must be encrypted (runbook, "Backups").
+
+### Review results (2026-11-02, phase 12)
+- **gitleaks 8.30.1** (Docker) over the history (13 commits) and over exactly the files that
+  would be committed: no leaks; one false positive (the quoted container address in an
+  older version of `.gitleaksignore` itself) is listed there.
+- **pip-audit 2.10.1** over all requirements: pypdf 6.21.2 had known vulnerabilities ->
+  updated to 6.21.4; remaining: pycel 1.0b30 (accepted in decision 122, test tool only).
+- **npm audit**: production dependencies 0; development tools 15 moderate findings, all from
+  one ReDoS issue in `minimatch` used by ESLint and the API type generator on our own files.
+  npm offers only downgrades as a fix; accepted until the tools release a fixed version
+  (no effect on the website the browser loads).
+- Containers: the mailer runs as the API's unprivileged user; Airflow as user `airflow`;
+  all host ports on 127.0.0.1.

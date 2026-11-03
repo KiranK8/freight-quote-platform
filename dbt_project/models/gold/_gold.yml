@@ -1,0 +1,261 @@
+version: 2
+
+# Reporting layer (phase 12): a star schema for Power BI (report_reader reads gold only).
+# Every dimension has an "unknown" row with key -1, so every fact key finds its dimension.
+
+models:
+  - name: dim_date
+    description: Calendar 2024-2030; date_key = YYYYMMDD, -1 unknown. Mark as date table in Power BI.
+    columns:
+      - name: date_key
+        description: Key YYYYMMDD
+        data_tests: [unique, not_null]
+      - name: date
+        description: The day
+      - name: year_month
+        description: YYYY-MM
+
+  - name: dim_customer
+    description: >
+      Customer versions (SCD type 2 from the customer snapshot). Only number, name, group,
+      postcode area, city and status - no contact data. -1 = guest / unknown.
+    columns:
+      - name: customer_key
+        description: Surrogate key of one customer version
+        data_tests: [unique, not_null]
+      - name: customer_no
+        description: Customer number (empty for -1)
+      - name: valid_from
+        description: Version valid from
+        data_tests: [not_null]
+      - name: valid_to
+        description: Version valid until (empty = current)
+
+  - name: dim_lane
+    description: Lane = pickup postcode area -> delivery postcode area, typical km and zone.
+    columns:
+      - name: lane_key
+        description: Surrogate key
+        data_tests: [unique, not_null]
+      - name: lane
+        description: '"20 -> 80"'
+        data_tests: [not_null]
+
+  - name: dim_service
+    description: Service level x service type, with German and English names.
+    columns:
+      - name: service_key
+        description: Surrogate key
+        data_tests: [unique, not_null]
+
+  - name: dim_charge_type
+    description: Price line types (seed charge_type).
+    columns:
+      - name: charge_type_key
+        description: Surrogate key
+        data_tests: [unique, not_null]
+
+  - name: dim_status
+    description: Quote statuses with their outcome group (OPEN, WON, LOST).
+    columns:
+      - name: status_key
+        description: Key
+        data_tests: [unique, not_null]
+      - name: outcome_group
+        description: OPEN, WON or LOST
+        data_tests:
+          - accepted_values:
+              arguments: {values: [OPEN, WON, LOST]}
+
+  - name: dim_channel
+    description: CUSTOMER (logged in) or GUEST.
+    columns:
+      - name: channel_key
+        description: Key
+        data_tests: [unique, not_null]
+
+  - name: fact_quote
+    description: >
+      One row per quote version: amounts (as stored by the engine), cost, margin, history
+      check, approval, speed and outcome. Sum of gross_amount_eur equals quote.quote
+      (test assert_gold_totals_match_quotes).
+    data_tests:
+      - unique_pair:
+          arguments: {a: quote_id, b: version}
+    columns:
+      - name: date_key
+        description: Day of the event (dim_date, YYYYMMDD; -1 unknown)
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+      - name: customer_key
+        description: Customer version valid at the event (dim_customer; -1 guest / unknown)
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_key}
+      - name: lane_key
+        description: dim_lane
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_lane'), field: lane_key}
+      - name: service_key
+        description: dim_service
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_service'), field: service_key}
+      - name: status_key
+        description: dim_status
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_status'), field: status_key}
+      - name: channel_key
+        description: dim_channel
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_channel'), field: channel_key}
+      - name: outcome
+        description: WON, LOST or OPEN
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [WON, LOST, OPEN]}
+      - name: approval_result
+        description: APPROVED, REJECTED, PENDING or NOT_NEEDED
+        data_tests:
+          - accepted_values:
+              arguments: {values: [APPROVED, REJECTED, PENDING, NOT_NEEDED]}
+      - name: gross_amount_eur
+        description: Total incl. VAT (empty while waiting for approval)
+      - name: margin_pct
+        description: Margin in percent of net (engine)
+      - name: hours_to_quote
+        description: Request -> price shown (hours)
+      - name: hours_to_decision
+        description: Request -> analyst decision (hours), quotes that needed approval
+
+  - name: fact_rfq
+    description: One row per request; outcome WON / LOST / OPEN / NO_PRICE. No contact data.
+    columns:
+      - name: rfq_id
+        description: Request
+        data_tests: [unique, not_null]
+      - name: date_key
+        description: Day of the event (dim_date, YYYYMMDD; -1 unknown)
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+      - name: customer_key
+        description: Customer version valid at the event (dim_customer; -1 guest / unknown)
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_key}
+      - name: channel_key
+        description: dim_channel
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_channel'), field: channel_key}
+      - name: lane_key
+        description: dim_lane
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_lane'), field: lane_key}
+      - name: outcome
+        description: WON, LOST, OPEN or NO_PRICE
+        data_tests:
+          - accepted_values:
+              arguments: {values: [WON, LOST, OPEN, NO_PRICE]}
+
+  - name: fact_quote_line
+    description: One row per price line of a quote version.
+    columns:
+      - name: charge_type_key
+        description: dim_charge_type
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_charge_type'), field: charge_type_key}
+      - name: amount_eur
+        description: Line amount (net)
+        data_tests: [not_null]
+
+  - name: fact_review_item
+    description: One row per review item (kind, reason, timing; never its detail).
+    columns:
+      - name: item_id
+        description: ops.review_queue item
+        data_tests: [unique, not_null]
+      - name: created_date_key
+        description: dim_date
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+
+  - name: fact_shipment
+    description: One row per counted shipment of the history (silver.shipment).
+    columns:
+      - name: shipment_no
+        description: Shipment number
+        data_tests: [unique, not_null]
+      - name: date_key
+        description: Day of the event (dim_date, YYYYMMDD; -1 unknown)
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+      - name: customer_key
+        description: Customer version valid at the event (dim_customer; -1 guest / unknown)
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_key}
+      - name: lane_key
+        description: dim_lane
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_lane'), field: lane_key}
+      - name: service_key
+        description: dim_service
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_service'), field: service_key}
+
+  - name: fact_invoice
+    description: Invoice lines against the agreed price; difference = invoiced - agreed.
+    columns:
+      - name: date_key
+        description: Day of the event (dim_date, YYYYMMDD; -1 unknown)
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_date'), field: date_key}
+      - name: customer_key
+        description: Customer version valid at the event (dim_customer; -1 guest / unknown)
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_customer'), field: customer_key}
+      - name: difference
+        description: Invoiced minus agreed (EUR)
+
+  - name: kpi_daily_requests
+    description: Requests per day and the share shown at once.
+  - name: kpi_time_to_quote
+    description: p50 / p90 hours to the price and to the analyst decision, per month.
+  - name: kpi_approval_rate
+    description: Approved / decided quotes that needed an analyst, per month.
+  - name: kpi_win_rate
+    description: Requests won / decided, per month and channel.
+  - name: kpi_margin_by_lane_service
+    description: Margin of current quotes by lane and service.
+  - name: kpi_history_deviation
+    description: Share of quotes outside the lane's price history, per month.
+  - name: kpi_invoice_differences
+    description: Invoice lines with a difference to the agreed price, per month.

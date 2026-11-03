@@ -1,0 +1,51 @@
+{# To the requester when a checked quote was approved (or repriced and shown). #}
+{% block subject %}
+{% if lang == "en" %}Your quote {{ quote_no }} is ready{% else %}Ihr Angebot {{ quote_no }} ist fertig{% endif %}
+{% endblock %}
+
+{% block text %}
+{% if lang == "en" %}
+Hello,
+
+your quote {{ quote_no }} ({{ route }}) is ready.
+{% if gross %}Total: {{ gross | money(lang) }} incl. VAT{% endif %}
+
+{% if valid_until %}Valid until: {{ valid_until | day(lang) }}{% endif %}
+
+Open, download or accept the quote here:
+{{ link }}
+
+Nothing is booked until you accept the quote.
+{% else %}
+Guten Tag,
+
+Ihr Angebot {{ quote_no }} ({{ route }}) ist fertig.
+{% if gross %}Gesamtbetrag: {{ gross | money(lang) }} inkl. USt.{% endif %}
+
+{% if valid_until %}Gültig bis: {{ valid_until | day(lang) }}{% endif %}
+
+Hier können Sie das Angebot öffnen, herunterladen oder annehmen:
+{{ link }}
+
+Gebucht wird erst, wenn Sie das Angebot annehmen.
+{% endif %}
+{% include "_signature.txt.j2" %}
+{% endblock %}
+
+{% block html %}
+{% if lang == "en" %}
+<p>Hello,</p>
+<p>your quote <strong>{{ quote_no }}</strong> ({{ route }}) is ready.</p>
+{% if gross %}<p style="font-size:22px;font-weight:bold;color:#0f2a44;margin:8px 0;">{{ gross | money(lang) }} <span style="font-size:13px;font-weight:normal;color:#5b6776;">incl. VAT</span></p>{% endif %}
+{% if valid_until %}<p>Valid until: {{ valid_until | day(lang) }}</p>{% endif %}
+<p><a href="{{ link }}" style="display:inline-block;background:#1f5fad;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;">Open quote</a></p>
+<p style="color:#5b6776;font-size:13px;">Nothing is booked until you accept the quote.</p>
+{% else %}
+<p>Guten Tag,</p>
+<p>Ihr Angebot <strong>{{ quote_no }}</strong> ({{ route }}) ist fertig.</p>
+{% if gross %}<p style="font-size:22px;font-weight:bold;color:#0f2a44;margin:8px 0;">{{ gross | money(lang) }} <span style="font-size:13px;font-weight:normal;color:#5b6776;">inkl. USt.</span></p>{% endif %}
+{% if valid_until %}<p>Gültig bis: {{ valid_until | day(lang) }}</p>{% endif %}
+<p><a href="{{ link }}" style="display:inline-block;background:#1f5fad;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;">Angebot öffnen</a></p>
+<p style="color:#5b6776;font-size:13px;">Gebucht wird erst, wenn Sie das Angebot annehmen.</p>
+{% endif %}
+{% endblock %}

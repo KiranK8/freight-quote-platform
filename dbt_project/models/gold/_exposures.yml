@@ -1,0 +1,36 @@
+version: 2
+
+exposures:
+  - name: powerbi_freight_quote_report
+    label: Power BI - freight quote report
+    type: dashboard
+    maturity: medium
+    url: https://app.powerbi.com
+    description: >
+      Power BI Desktop report built on the gold star schema (docs/powerbi_guide.md): pages
+      Overview, Quote funnel, Pricing quality and Billing check. Connects as report_reader
+      (reads gold only), Import mode, refreshed after the nightly run.
+    depends_on:
+      - ref('dim_date')
+      - ref('dim_customer')
+      - ref('dim_lane')
+      - ref('dim_service')
+      - ref('dim_charge_type')
+      - ref('dim_status')
+      - ref('dim_channel')
+      - ref('fact_rfq')
+      - ref('fact_quote')
+      - ref('fact_quote_line')
+      - ref('fact_review_item')
+      - ref('fact_shipment')
+      - ref('fact_invoice')
+      - ref('kpi_daily_requests')
+      - ref('kpi_time_to_quote')
+      - ref('kpi_approval_rate')
+      - ref('kpi_win_rate')
+      - ref('kpi_margin_by_lane_service')
+      - ref('kpi_history_deviation')
+      - ref('kpi_invoice_differences')
+    owner:
+      name: Reporting
+      email: reporting@example.com

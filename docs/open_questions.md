@@ -168,6 +168,22 @@ consistent; each needs confirmation before phase 7 relies on it.
 | Website wording | design round texts (hero, FAQ, "how it works", service-level descriptions) written by us from the rules | Review by sales/marketing; FAQ answers must stay in line with the rules | Sales, marketing |
 | Who answers "Request an account" | Keycloak self-registration; the account waits as PENDING until an administrator links it | Is self-registration wanted, or a contact form / e-mail instead? | Sales, IT |
 
+## Automation, e-mails, reporting (phase 12)
+
+| Item | Current value | Question | Who |
+|---|---|---|---|
+| Real mail server | Mailpit (nothing leaves the computer) | Which server, sender address and domain (SPF/DKIM) for go-live; TLS and credentials | IT |
+| Team addresses | `sales@example.com`, `analysts@example.com`, `admin@example.com` | Real mailboxes or distribution lists | Sales, IT |
+| E-mail wording | own German/English texts (`mailer/templates/`) | Review by sales; legal footer (Impressum data) needed in e-mails? | Sales, legal |
+| Guest data retention | 365 days for non-accepted guest requests (`GUEST_RETENTION_DAYS`) | Confirm the period; retention of accepted quotes (commercial law: 6/10 years); delete generated documents of anonymised guests? | Data protection, management |
+| Backups off-site | dumps only in the Docker volume on this computer | Encrypted copy to another place (NAS, cloud) and how long | IT |
+| Analyst reminder | once per quote after the review target (4 working hours) | Second reminder or escalation to a team lead? | Pricing team |
+| Price alert recipients | sales and admin | Should pricing (analysts) get it too? | Pricing team |
+| Airflow login | one admin user from `.env` | Personal accounts for operators (Keycloak single sign-on)? | IT |
+| Power BI publishing | Desktop only (report built by hand) | Power BI Service, gateway, who may see margins | Management, IT |
+| GeoNames refresh | file of 2026-10-26 (hash 4b6ccb65...) | The file of 2026-11-02 names some states in English (Bavaria, Lower Saxony): map state names to German before adopting it (holidays, location search), then regenerate the synthetic data manifest | IT, data |
+| Hosting | everything on one Windows computer | Server or cloud, public host name and certificate, monitoring | IT, management |
+
 ## Decided (kept for reference)
 
 | Item | Decision | Date |

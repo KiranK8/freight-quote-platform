@@ -12,19 +12,30 @@ const ca = path.resolve(import.meta.dirname, '../../certs/caddy-root.crt');
 const args = process.argv.slice(2);
 
 // The tests commit requests: never against the development database (decision 102).
-if (args[0] === 'test') {
-    let database;
+// Airflow must not start its scheduled runs meanwhile: they would overlap with the runs
+// the tests start themselves.
+function containerEnv(service, name, fallback) {
     try {
-        database = execSync('docker compose exec -T api printenv POSTGRES_DB', {
+        return execSync(`docker compose exec -T ${service} printenv ${name}`, {
             cwd: path.resolve(import.meta.dirname, '../..'),
             encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'ignore'],
         }).trim();
     } catch {
-        database = '(api container not running)';
+        return fallback;
     }
-    if (database !== 'freight_test') {
+}
+if (args[0] === 'test') {
+    const database = containerEnv('api', 'POSTGRES_DB', '(api container not running)');
+    const schedule = containerEnv(
+        'airflow-scheduler',
+        'AIRFLOW__SCHEDULER__USE_JOB_SCHEDULE',
+        'false',
+    );
+    if (database !== 'freight_test' || schedule !== 'false') {
         console.error(
-            `The API container uses "${database}", not freight_test. Start it in test mode ` +
+            `The API container uses "${database}" (needs freight_test) and the Airflow schedule ` +
+                `is "${schedule}" (needs false). Start the stack in test mode ` +
                 '(docs/runbook.md, "Tests against the containers") and run again.',
         );
         process.exit(1);

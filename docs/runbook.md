@@ -294,7 +294,8 @@ certs\caddy-root.crt` (a private CA has no revocation list).
 | Suggest customers by e-mail domain | row in `app.customer_domain` (domain, customer, approved_by/at) |
 | Make someone an analyst or admin | BOTH: website "Konten" -> role; and Keycloak admin console -> realm freight -> Users -> the user -> Role mapping -> assign `analyst` / `admin`. The user logs in again. |
 | Block an account | website "Konten" -> "Sperren" (also disable the user in Keycloak to stop logins) |
-| Reset a password (no e-mail before phase 12) | admin console -> Users -> the user -> Credentials -> Reset password (temporary) |
+| Reset a password | the user clicks "Passwort vergessen?" on the login page and gets an e-mail (phase 12); or admin console -> Users -> the user -> Credentials -> Reset password (temporary) |
+| A new self-registered user | must confirm the e-mail address first (link in the e-mail, phase 12), then waits as PENDING until linked |
 | Locked out after wrong passwords | brute-force protection: wait (up to 15 min) or admin console -> Users -> the user -> unlock |
 | Test users (dev) | `kunde4711`, `kunde2250`, `gesperrt4711`, `analyst`, `admin`, `neukunde` (pending), `kunde<no>` for acceptance customers; password `KEYCLOAK_TEST_PASSWORD` |
 
@@ -338,13 +339,14 @@ python scripts\create_test_db.py                 # create or refresh freight_tes
 $env:API_POSTGRES_DB = "freight_test"; $env:API_FIXED_TODAY = "2026-11-02"
 $env:API_RATE_LIMIT_GUEST = "100000/hour"; $env:API_RATE_LIMIT_CUSTOMER = "100000/hour"
 $env:API_RATE_LIMIT_POSTCODE = "100000/minute"
+$env:AIRFLOW_USE_JOB_SCHEDULE = "false"          # Airflow: only the runs the tests start
 docker compose up -d                             # ALL services, in this window (see below)
 python scripts\keycloak_dev_import.py           # test users (skipped if there)
 pytest -m "api or live"                          # API tests (in-process + over HTTPS)
 python -m tests.acceptance.runner --driver http --base-url https://localhost:8443
 cd web; npm run e2e; cd ..                       # browser tests
 # back to the development database (new PowerShell window, or):
-Remove-Item Env:API_POSTGRES_DB, Env:API_FIXED_TODAY, Env:API_RATE_LIMIT_GUEST, Env:API_RATE_LIMIT_CUSTOMER, Env:API_RATE_LIMIT_POSTCODE
+Remove-Item Env:API_POSTGRES_DB, Env:API_FIXED_TODAY, Env:API_RATE_LIMIT_GUEST, Env:API_RATE_LIMIT_CUSTOMER, Env:API_RATE_LIMIT_POSTCODE, Env:AIRFLOW_USE_JOB_SCHEDULE
 docker compose up -d
 ```
 
@@ -381,6 +383,104 @@ test; a failed test shows the error, a screenshot of the moment it failed and a 
 (every step with the page before and after, network calls, console) - open the trace and
 click through the steps to see where it went wrong.
 
+## One-command setup (phase 12)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\bootstrap.ps1
+```
+Checks the tools, creates `.env` with random secrets (only if missing), installs the Python
+packages, starts the database, applies migrations, creates users and the Keycloak/Airflow
+databases, loads rules and postcodes, generates the synthetic data, starts every container,
+imports the test users, runs the pipeline and ends with the smoke test. Safe to run again.
+`-NoAirflow` starts only the core services; `-Instance <name> -PortShift <n>` creates a
+second, independent stack (new `.env` only). Such a second stack is meant for setup tests:
+API, tokens, mail and Airflow work, but browser login is refused there, because the realm
+allows redirects only to `https://localhost:8443` (`infra/keycloak/realm-freight.json`).
+
+Smoke test alone: `powershell -File scripts\smoke_test.ps1` (every container healthy, every
+service answers, the worked example through the API = 592.76 EUR; the API runs in test
+mode for that moment and is switched back).
+
+## Daily operations
+
+| When | What | Where |
+|---|---|---|
+| Every morning | read the morning summary e-mail ("Morgenbericht"): status SUCCESS? failed e-mails 0? | Mailpit / the admin mailbox |
+| Every morning | approval queue: quotes waiting, oldest wait (KPI tiles) | website "Freigaben" |
+| Every morning | Airflow: all DAGs green, no failed task | http://127.0.0.1:8081 |
+| Daily | open review items of the pipeline (data quality) | `ops.review_queue` / Power BI page 3 |
+| New accounts | link pending accounts to their customer | website "Konten" |
+| Mondays | backups present (7 daily, 4 weekly) | `docker run --rm -v freight_backups:/b alpine ls -l /b/daily /b/weekly` |
+| November | yearly price alert e-mails -> load next year's prices before 1 December | "Yearly price update" |
+
+## Airflow
+
+| Task | How |
+|---|---|
+| UI | http://127.0.0.1:8081, user `AIRFLOW_ADMIN_USER`, password `AIRFLOW_ADMIN_PASSWORD` (`.env`) |
+| Start / stop only Airflow | `docker compose --profile ops up -d` / `docker compose stop airflow-apiserver airflow-scheduler airflow-dag-processor` |
+| Run a DAG now | UI -> DAG -> Trigger; or `docker exec freight-airflow-scheduler airflow dags trigger <dag>` |
+| Run a DAG once on the test database | `docker exec -e POSTGRES_DB=freight_test -e API__FIXED_TODAY=2026-11-02 freight-airflow-scheduler airflow dags test <dag>` |
+| Pause a DAG | UI toggle, or `airflow dags pause <dag>` |
+| Logs of a task | UI -> run -> task -> Logs (volume `freight_airflow_logs`) |
+| After a code change in jobs/, scripts/, dbt_project/ | `docker compose build airflow-init; docker compose up -d` (the code is copied into the image; the DAG files are mounted) |
+| DAG import errors | `docker exec freight-airflow-scheduler airflow dags list-import-errors`; `pytest -m airflow` |
+
+Run status of the pipeline: `SELECT * FROM ops.run_summary ORDER BY started DESC LIMIT 5;`
+A failed task retries twice (2, then 4 minutes); after that the admin gets a JOB_FAILURE
+e-mail and the run is FAILED in `ops.run_summary`. Fix the cause, then "Clear" the failed
+task in the UI (it runs again with the same run id).
+
+## Mailer
+
+| Task | How |
+|---|---|
+| See e-mails (local) | http://127.0.0.1:8025 (Mailpit) |
+| Mailer state | `docker compose ps mailer` (healthy = a round in the last 3 minutes); `docker logs freight-mailer --tail 50` |
+| Waiting / failed orders | `SELECT template, status, attempts, last_error, next_attempt_at FROM ops.email_outbox WHERE status <> 'SENT' ORDER BY id DESC;` |
+| Send a FAILED order again | `UPDATE ops.email_outbox SET status = 'PENDING', attempts = 0, next_attempt_at = now() WHERE id = <id>;` |
+| Real mail server (go-live) | `.env`: `SMTP_HOST`, `SMTP_PORT` (and TLS/credentials in `mailer/config.py` if the server needs them), `MAIL_FROM`; `docker compose up -d mailer`; `python scripts\keycloak_realm_settings.py` for Keycloak |
+| Team addresses | `SALES_EMAIL`, `ANALYST_EMAIL`, `ADMIN_EMAIL` in `.env`, then `docker compose up -d mailer` |
+
+## Backups and restore (phase 12)
+
+- Automatic: `database_backup` at 03:00 writes `freight-<date>.dump` and
+  `keycloak-<date>.dump` into the volume `freight_backups` (7 daily, 4 weekly). Sundays the
+  newest dump is restored into `freight_restore_check` and compared table by table.
+- By hand: `.\scripts\backup_db.ps1` (into `backups\`), or
+  `docker exec freight-airflow-scheduler /opt/project-venv/bin/python -m jobs.backup dump`.
+- Copy a dump out: `docker run --rm -v freight_backups:/b -v ${PWD}\backups:/out alpine cp /b/daily/<file> /out/`
+- Restore check now: `docker exec freight-airflow-scheduler /opt/project-venv/bin/python -m jobs.backup restore-check --force-restore`
+- Restore for real (data loss of everything after the dump!): stop api, mailer and Airflow,
+  then `.\scripts\restore_db.ps1 -BackupFile backups\<file>` (tests into a copy first, see
+  "Database"), then start again. Keycloak: restore `keycloak-*.dump` the same way into the
+  database `keycloak` with Keycloak stopped.
+
+## Rotating secrets
+
+| Secret | Steps |
+|---|---|
+| Database user passwords (`INGEST_PASSWORD`, `DBT_PASSWORD`, `API_PASSWORD`, `REPORT_PASSWORD`) | new value in `.env` -> `python scripts\create_db_users.py` -> `docker compose up -d` (api, mailer, airflow read it at start) -> update Power BI credentials |
+| `KEYCLOAK_DB_PASSWORD` / `AIRFLOW_DB_PASSWORD` | `.env` -> `python scripts\create_keycloak_db.py` / `create_airflow_db.py` -> `docker compose up -d` |
+| `KEYCLOAK_ADMIN_PASSWORD` | change it in the admin console (master realm -> user) and in `.env` (the bootstrap value is used only for a new database) |
+| `AIRFLOW_ADMIN_PASSWORD` | `.env` -> `docker compose up -d airflow-apiserver` (the password file is written at start) |
+| `AIRFLOW_FERNET_KEY` | only with Airflow's key rotation (`airflow rotate-fernet-key` with old and new key); we store no connections in Airflow, so a new key is safe |
+| `API_LOG_SALT` | `.env` -> `docker compose up -d api` (older log hashes can no longer be compared) |
+| Admin database password (`POSTGRES_PASSWORD`) | `ALTER ROLE <admin> PASSWORD '...'` in psql, then `.env` |
+
+Never put a secret into a file under Git; `bootstrap.ps1` never overwrites `.env`.
+
+## Incidents
+
+| Situation | First steps |
+|---|---|
+| Website down | `docker compose ps`; restart the unhealthy container (`docker compose up -d <service>`); `docker logs freight-web --tail 50` |
+| Quotes wrong after the nightly run | Airflow: which step ran; `ops.run_summary`; `python scripts\crosscheck_pricing.py`; the API keeps its snapshot until `ref.build_info` changes - rerun `--only dbt` after a fix |
+| JOB_FAILURE e-mail | Airflow UI -> task log; fix; "Clear" the task |
+| No e-mails arrive | mailer healthy? `ops.email_outbox` pending with `last_error`? mail server reachable? |
+| Database full or broken | stop api/mailer/Airflow, check `docker system df`, restore the newest checked dump |
+| Suspected data leak | stop the web container (`docker compose stop web`), rotate secrets (above), keep the logs, inform data protection |
+
 ## Troubleshooting
 
 | Symptom | Likely cause | Fix |
@@ -398,6 +498,7 @@ click through the steps to see where it went wrong.
 | `verify` reports `different:` files | settings, generator code or the postcode load changed | find the cause; if intended, `update-manifest` (see Synthetic data) |
 | `error during connect` from any docker command | Docker Desktop not running | Start Docker Desktop, wait for "Engine running" |
 | `port is already allocated` on start | another PostgreSQL uses the port | set `POSTGRES_PORT=5433` in `.env`, `docker compose up -d`, use 5433 in DBeaver |
+| bootstrap: `STOPPED: port WEB_HTTP_PORT=... is used by ...`, or `ports are not available ... bind` | another program (e.g. an audio or VPN service) listens on that host port | choose a free port for that key in `.env` (`Get-NetTCPConnection -LocalPort <n>` shows the owner) and run bootstrap again |
 | Status `unhealthy` or restarting | database cannot start | `docker compose logs db --tail 100`; disk full? volume damaged? |
 | `Cannot connect to PostgreSQL at 127.0.0.1:5432` | container stopped | `docker compose up -d` |
 | Connections take about 10 seconds | host is `localhost` (Windows tries IPv6 first) | use `127.0.0.1` in `.env` and DBeaver |
@@ -443,6 +544,13 @@ click through the steps to see where it went wrong.
 | `UnknownPostcode` for a real postcode | postcode area missing in GeoNames | check the download date; new areas appear after a refresh |
 | `permission denied for table distance_cache` (DELETE) | api_user may read, insert and update, not delete | not needed: stale rows are overwritten automatically; delete as admin only to clean up |
 | `ref.postal_code_source names no postcode load` | dbt models not built after a load | `.\scripts\dbt.ps1 build` |
+| Mailer `unhealthy` | no round for 3 minutes: database down or the process hangs | `docker logs freight-mailer --tail 50`; `docker compose restart mailer` |
+| E-mail order FAILED, `last_error` "no recipient address" | guest data anonymised, or the user has no e-mail | expected; nothing to send |
+| Airflow UI login refused | password file written from `.env` at start | check `AIRFLOW_ADMIN_USER`/`_PASSWORD`, `docker compose up -d airflow-apiserver` |
+| Airflow task: `permission denied` writing a folder | the folder is not mounted or owned by root | only `data/`, `docs/reports`, the backups volume are writable for jobs |
+| DAG run FAILED at "gold" | a gold test failed (e.g. totals) | `python scripts\run_pipeline.py --only gold` locally shows the failing test |
+| Backup restore check reports differences | rows changed between dump and count (busy system) or a broken dump | run `restore-check --force-restore` again at a quiet time; if it repeats, dump again |
+| Keycloak e-mail not sent | realm SMTP not set (new Keycloak database) | `python scripts\keycloak_realm_settings.py` |
 
 ## Safety rules
 - `docker compose down -v` deletes all database data. Use `reset_db.ps1` instead; it asks

@@ -1,0 +1,135 @@
+// Measures of the freight quote report (docs/powerbi_guide.md, step 5).
+// Create a table "_Measures" (Enter data, one empty column) and add every measure there:
+// Modeling > New measure, paste ONE block (name = expression). Tables are named without the
+// "gold " prefix (fact_quote, dim_date, ...), as described in the guide, step 3.
+// Check each number with docs/powerbi/check_queries.sql.
+
+// ---------------------------------------------------------------------------------------
+// Requests (fact_rfq: one row per request)
+// ---------------------------------------------------------------------------------------
+
+// All requests sent through the website.
+Requests = COUNTROWS ( fact_rfq )
+
+// Requests that got at least one priced option (not rejected input, not unpriceable).
+Priced Requests = CALCULATE ( [Requests], fact_rfq[options] > 0 )
+
+// Requests whose price was shown at once, without an analyst.
+Instant Requests = CALCULATE ( [Requests], fact_rfq[shown_instantly] = TRUE () )
+
+// Share of priced requests shown at once. Format: Percentage, 1 decimal.
+Instant Share % = DIVIDE ( [Instant Requests], [Priced Requests] )
+
+// Priced requests that needed an analyst before the customer saw a price.
+Checked Requests = [Priced Requests] - [Instant Requests]
+
+// Requests with an accepted option.
+Won Requests = CALCULATE ( [Requests], fact_rfq[outcome] = "WON" )
+
+// Requests where every option was declined, expired or withdrawn.
+Lost Requests = CALCULATE ( [Requests], fact_rfq[outcome] = "LOST" )
+
+// Requests still running (options shown or being checked).
+Open Requests = CALCULATE ( [Requests], fact_rfq[outcome] = "OPEN" )
+
+// Requests without any price (rejected input or not priceable as one truck).
+Requests Without Price = CALCULATE ( [Requests], fact_rfq[outcome] = "NO_PRICE" )
+
+// Win rate = won / decided. Open requests do not count. Format: Percentage, 1 decimal.
+Win Rate % = DIVIDE ( [Won Requests], [Won Requests] + [Lost Requests] )
+
+// ---------------------------------------------------------------------------------------
+// Quotes (fact_quote: one row per quote version; "current" = latest version)
+// ---------------------------------------------------------------------------------------
+
+// Current quote versions (a repriced quote counts once).
+Quotes = CALCULATE ( COUNTROWS ( fact_quote ), fact_quote[is_latest_version] = TRUE () )
+
+// Net amount of the current versions (EUR, excl. VAT). Format: Currency EUR, 2 decimals.
+Net EUR = CALCULATE ( SUM ( fact_quote[net_amount_eur] ), fact_quote[is_latest_version] = TRUE () )
+
+// Gross amount of the current versions (EUR, incl. VAT).
+Gross EUR = CALCULATE ( SUM ( fact_quote[gross_amount_eur] ), fact_quote[is_latest_version] = TRUE () )
+
+// Estimated cost of the current versions (the engine's cost model).
+Cost EUR = CALCULATE ( SUM ( fact_quote[cost_estimate_eur] ), fact_quote[is_latest_version] = TRUE () )
+
+// Net minus cost.
+Margin EUR = [Net EUR] - [Cost EUR]
+
+// Margin in percent of net, weighted by amount (not the average of percentages).
+Margin % = DIVIDE ( [Margin EUR], [Net EUR] )
+
+// Value of accepted quotes (gross).
+Accepted EUR = CALCULATE ( SUM ( fact_quote[gross_amount_eur] ), fact_quote[status] = "ACCEPTED" )
+
+// Current quotes by end state (for the funnel page).
+Quotes Accepted = CALCULATE ( [Quotes], fact_quote[status] = "ACCEPTED" )
+Quotes Declined = CALCULATE ( [Quotes], fact_quote[status] = "DECLINED" )
+Quotes Expired = CALCULATE ( [Quotes], fact_quote[status] = "EXPIRED" )
+Quotes Waiting = CALCULATE ( [Quotes], fact_quote[status] = "PENDING_APPROVAL" )
+
+// ---------------------------------------------------------------------------------------
+// Speed (first versions only: the time the customer waited for the first price)
+// ---------------------------------------------------------------------------------------
+
+// Median hours from request to price shown. Format: decimal number, 2 decimals.
+Hours To Quote p50 =
+PERCENTILEX.INC (
+    FILTER ( fact_quote, fact_quote[version] = 1 && NOT ISBLANK ( fact_quote[hours_to_quote] ) ),
+    fact_quote[hours_to_quote], 0.5 )
+
+// 90th percentile: 9 of 10 customers had their price within this time.
+Hours To Quote p90 =
+PERCENTILEX.INC (
+    FILTER ( fact_quote, fact_quote[version] = 1 && NOT ISBLANK ( fact_quote[hours_to_quote] ) ),
+    fact_quote[hours_to_quote], 0.9 )
+
+// Median hours from request to the analyst's decision (quotes that needed approval).
+Hours To Decision p50 =
+PERCENTILEX.INC (
+    FILTER ( fact_quote, NOT ISBLANK ( fact_quote[hours_to_decision] ) ),
+    fact_quote[hours_to_decision], 0.5 )
+
+Hours To Decision p90 =
+PERCENTILEX.INC (
+    FILTER ( fact_quote, NOT ISBLANK ( fact_quote[hours_to_decision] ) ),
+    fact_quote[hours_to_decision], 0.9 )
+
+// ---------------------------------------------------------------------------------------
+// Approvals and pricing quality
+// ---------------------------------------------------------------------------------------
+
+Needed Approval = CALCULATE ( COUNTROWS ( fact_quote ), fact_quote[version] = 1, fact_quote[needed_approval] = TRUE () )
+Approved = CALCULATE ( COUNTROWS ( fact_quote ), fact_quote[version] = 1, fact_quote[approval_result] = "APPROVED" )
+Rejected = CALCULATE ( COUNTROWS ( fact_quote ), fact_quote[version] = 1, fact_quote[approval_result] = "REJECTED" )
+
+// Approved / decided. Format: Percentage.
+Approval Rate % = DIVIDE ( [Approved], [Approved] + [Rejected] )
+
+// Quotes compared with the lane's price history (first versions).
+Quotes With History = CALCULATE ( COUNTROWS ( fact_quote ), fact_quote[version] = 1, fact_quote[hist_check] IN { "WITHIN", "BELOW", "ABOVE" } )
+Quotes Outside History = CALCULATE ( COUNTROWS ( fact_quote ), fact_quote[version] = 1, fact_quote[hist_check] IN { "BELOW", "ABOVE" } )
+
+// Share of quotes outside the p10-p90 band of comparable shipments.
+History Deviation % = DIVIDE ( [Quotes Outside History], [Quotes With History] )
+
+// Review items still open (data quality and approvals).
+Open Review Items = CALCULATE ( COUNTROWS ( fact_review_item ), fact_review_item[is_open] = TRUE () )
+
+// ---------------------------------------------------------------------------------------
+// Billing check (fact_invoice) and history (fact_shipment)
+// ---------------------------------------------------------------------------------------
+
+Invoice Lines = COUNTROWS ( fact_invoice )
+Invoice Lines With Difference = CALCULATE ( [Invoice Lines], fact_invoice[has_difference] = TRUE () )
+Invoice Difference Share % = DIVIDE ( [Invoice Lines With Difference], [Invoice Lines] )
+
+// invoiced - agreed: positive = the customer was invoiced too much.
+Invoice Difference EUR = SUM ( fact_invoice[difference] )
+Invoiced Too Much EUR = CALCULATE ( [Invoice Difference EUR], fact_invoice[difference] > 0 )
+Invoiced Too Little EUR = CALCULATE ( [Invoice Difference EUR], fact_invoice[difference] < 0 )
+
+Shipments = COUNTROWS ( fact_shipment )
+Shipment Net EUR = SUM ( fact_shipment[net_total] )
+Shipment Margin % = DIVIDE ( SUM ( fact_shipment[margin_eur] ), [Shipment Net EUR] )

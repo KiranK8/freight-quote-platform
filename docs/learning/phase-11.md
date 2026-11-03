@@ -358,3 +358,18 @@ npm run lighthouse; npm run lighthouse -- --desktop
 - The suggestion list opened upwards over the label; it now always opens below.
 - The highlighted option was dark with grey text (contrast 1.1:1); it is light primary now
   (5.0:1).
+
+## 10 questions to answer about phase 11
+1. Why does the API trust the role from its own account table and not only the token? *(The
+   token proves who you are; what you may do and which customer you belong to is the
+   company's decision, kept in `app.web_user`.)*
+2. What is the difference between authentication and authorisation in this platform?
+3. Why is Caddy the single entry, and why has the API no port of its own on the host?
+4. Why is a new self-registered account PENDING, and who changes that?
+5. Why are page, PDF and Excel guaranteed to show the same amounts?
+6. Why does every option of a guest request share one private link, and why is it never
+   shown as plain text?
+7. Why is Inter served from our own server instead of Google Fonts?
+8. Why is "Cheapest" only shown when exactly one option is the cheapest?
+9. How does the "Postcode or city" field avoid organisation names from GeoNames?
+10. Why did a click on the extras card toggle the switch twice, and how was it fixed?

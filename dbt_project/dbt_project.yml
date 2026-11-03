@@ -61,6 +61,9 @@ models:
       +schema: silver
     ref:
       +schema: ref
+    gold:
+      # reporting star schema (phase 12): Power BI reads it as report_reader
+      +schema: gold
 
 # Seeds (phase 3): reference lists from CSV files, all in schema ref.
 seeds:

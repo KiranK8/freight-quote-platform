@@ -1,0 +1,8 @@
+
+--
+{{ company.name }}
+{% if company.street %}{{ company.street }}, {{ company.plz }} {{ company.city }}
+{% endif %}
+{% if company.email %}{{ company.email }}{% endif %}{% if company.phone %} · {{ company.phone }}{% endif %}
+
+{% if lang == "en" %}This e-mail was sent automatically.{% else %}Diese E-Mail wurde automatisch versendet.{% endif %}

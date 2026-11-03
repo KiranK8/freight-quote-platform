@@ -181,8 +181,8 @@ Run logs, load audit, the migration history and items that need a human decision
 | Column | Type | Null | Default | Rule | Meaning |
 |---|---|---|---|---|---|
 | id | bigint identity | no | generated | | Running number |
-| template | text | no | | `REQUEST_RECEIVED`, `QUOTE_READY`, `QUOTE_REJECTED`, `QUOTE_ACCEPTED_SALES` | Which e-mail |
-| recipient_type | text | no | | `USER`, `GUEST_REQUEST`, `SALES` | Kind of recipient |
+| template | text | no | | `REQUEST_RECEIVED`, `QUOTE_READY`, `QUOTE_REJECTED`, `QUOTE_ACCEPTED_SALES`; since V029 also `ANALYST_REMINDER`, `MORNING_SUMMARY`, `JOB_FAILURE`, `PRICE_ALERT` | Which e-mail |
+| recipient_type | text | no | | `USER`, `GUEST_REQUEST`, `SALES`; since V029 also `ANALYST`, `ADMIN` | Kind of recipient |
 | recipient_ref | text | no | | | `user_id`, request id or `SALES` - never an e-mail address |
 | quote_no | text | yes | | `Q-YYYY-NNNNNN` | Quote the e-mail is about |
 | payload | jsonb | no | `'{}'` | no personal data | Values for the template (versions, amounts, customer message) |
@@ -190,9 +190,11 @@ Run logs, load audit, the migration history and items that need a human decision
 | created_at | timestamptz | no | `now()` | | When the order was written |
 | sent_at | timestamptz | yes | | set exactly when SENT | When it was sent |
 | attempts | integer | no | `0` | `>= 0` | Sending attempts |
-| last_error | text | yes | | | Error of the last failed attempt |
+| last_error | text | yes | | | Error of the last failed attempt (e-mail addresses removed) |
+| next_attempt_at | timestamptz | no | `now()` | | Earliest time of the next attempt: retries wait 1, 2, 4, 8 minutes; FAILED after 5 attempts (V029); index `ix_email_outbox_due` |
 
-Rights: `role_api` SELECT, INSERT (the phase 12 sender will get UPDATE).
+Rights: `role_api` SELECT, INSERT, UPDATE of `status, sent_at, attempts, last_error,
+next_attempt_at` (the mailer, V029); `role_transform` SELECT (gold, V029).
 
 ### Function ops.resolve_quote_review (V022)
 `ops.resolve_quote_review(p_quote text, p_resolution text, p_user text) returns integer`:
@@ -1125,6 +1127,8 @@ Price history per lane group: n, p10, median, p90 (percentile_cont) of the measu
 | response_status | smallint | yes | | 200-599 | HTTP status of that answer (201 or 422) (V023) |
 | analyst_view | jsonb | yes | | | AnalystQuoteView calculated at submission (cost, margin, history, reasons, trace summary); analysts only, `GET /api/v1/analyst/requests/{request_id}` (V025) |
 | guest_token | text | yes | | unique, 32-100 characters (V028) | Private guest link of the whole request (`/guest/<token>`, decision 123); the older per-option links (`quote.quote.public_token`) lead here |
+| language | text | no | `'de'` | `de`, `en` | Language of the requester (website language at submission); e-mails to a guest use it (V029) |
+| anonymised_at | timestamptz | yes | | | When the guest contact data was removed by the retention job (`guest_data_retention`, V029); event ANONYMISED |
 
 ### quote.rfq_line
 - **Owner:** SQL migrations · **Phase:** 2 (filled from phase 7 by `pricing_engine/store.py`)
@@ -1312,5 +1316,55 @@ V026 also created `app.captcha_used` for a guest captcha; V027 removed it again 
 | `customer_snapshot (snapshot)` | one customer version (SCD2) | customer master columns + dbt_valid_from, dbt_valid_to, dbt_scd_id |
 
 ## Schema `gold`: reporting
-- **Owner:** dbt models · **Phase:** 12
-- All tables are defined in phase 12: facts and dimensions for Power BI (quotes, conversion, margins, lanes).
+- **Owner:** dbt models (`dbt_project/models/gold/`, built by `role_transform`) · **Phase:** 12
+- **Read by:** `report_reader` (Power BI) - and only gold (V002 default privileges; tested in
+  `tests/integration/test_gold.py`). Guide: [powerbi_guide.md](powerbi_guide.md).
+- A star schema: every fact key points to a dimension; every dimension has an "unknown"
+  row with key -1 (guests, missing lanes, ...). Rebuilt completely by the nightly run
+  (`reference_data_nightly`, step gold) with its dbt tests. No contact data (test
+  `assert_gold_no_personal_data`); money equals the quote tables (`assert_gold_totals_match_quotes`,
+  `assert_gold_line_totals_match`).
+
+### Dimensions
+
+| Table | One row per | Key | Columns |
+|---|---|---|---|
+| gold.dim_date | day 2024-2030 | `date_key` int YYYYMMDD | `date`, `year`, `quarter`, `month`, `year_month` (YYYY-MM), `month_name_de`, `month_name_en`, `iso_year`, `iso_week`, `weekday` (1 = Monday), `is_weekend` |
+| gold.dim_customer | customer version (SCD type 2, from the customer snapshot via `ref.customer`) | `customer_key` int | `customer_no`, `customer_name`, `customer_group`, `plz2`, `city`, `status`, `valid_from`, `valid_to` (empty = current), `is_current`; -1 = guest / unknown |
+| gold.dim_lane | pickup area -> delivery area (PLZ2 pair) | `lane_key` int | `from_plz2`, `to_plz2`, `lane` ("20 -> 80"), `km` (median road km of its quotes), `zone` (most frequent zone) |
+| gold.dim_service | service level x service type | `service_key` int | `service_level`, `service_level_de`, `service_level_en`, `service_type`, `service_type_de`, `transit_days` |
+| gold.dim_charge_type | price line type | `charge_type_key` int | `charge_code`, `name_de`, `name_en`, `category`, `sort_order` |
+| gold.dim_status | quote status | `status_key` int | `status`, `status_de`, `status_en`, `outcome_group` (OPEN, WON, LOST), `is_decided` |
+| gold.dim_channel | channel | `channel_key` int | `channel` (CUSTOMER, GUEST), `channel_de`, `channel_en` |
+
+### Facts
+
+| Table | One row per | Keys | Measures and attributes |
+|---|---|---|---|
+| gold.fact_rfq | request (`quote.rfq`) | `rfq_id`; `date_key` (submitted), `pickup_date_key`, `customer_key`, `channel_key`, `lane_key` | `request_status`, `language`, `service_levels_requested`, `lines`, `packages`, `weight_kg`, `options`, `shown_instantly`, `outcome` (WON, LOST, OPEN, NO_PRICE), `is_anonymised`, `submitted_at` |
+| gold.fact_quote | quote version (`quote.quote`) | `quote_id` + `version`; `date_key` (created), `customer_key`, `lane_key`, `service_key`, `status_key`, `channel_key` | `status`, `outcome` (WON, LOST, OPEN), `is_latest_version`, `price_source`, `hist_check`, `zone`, `distance_km`, `chargeable_weight_kg`, `ldm`, `net_amount_eur`, `vat_eur`, `gross_amount_eur`, `discount_eur`, `cost_estimate_eur`, `margin_eur`, `margin_pct`, `decision_reasons_count`, `needed_approval`, `approval_result` (APPROVED, REJECTED, PENDING, NOT_NEEDED), `shown_instantly`, `hours_to_quote`, `hours_to_decision`, `created_at`, `shown_at`, `accepted_at` |
+| gold.fact_quote_line | price line of a quote version | `quote_id` + `version` + `line_no`; keys of its quote, `charge_type_key` | `charge_code`, `basis`, `rate`, `quantity`, `unit`, `amount_eur`, `vat_rate`, `is_latest_version` |
+| gold.fact_review_item | review item (`ops.review_queue`) | `item_id`; `created_date_key`, `resolved_date_key` | `entity`, `reason_code`, `origin` (data_pipeline, quote_api), `is_open`, `resolution` (first word), `hours_open`, `created_at`, `resolved_at` - never the item's detail |
+| gold.fact_shipment | counted history shipment (`silver.shipment`) | `shipment_no`; `date_key`, `customer_key`, `lane_key`, `service_key` | `zone`, `pallets`, `actual_kg`, `chargeable_kg`, `ldm`, `base_freight`, `discount`, `net_freight`, `diesel`, `toll`, `net_total`, `cost`, `margin_eur`, `margin_pct`, `dq_status` |
+| gold.fact_invoice | invoice line checked against the agreed price (`silver.invoice_check`) | `invoice_no`, `shipment_no`; `date_key`, `customer_key` | `invoiced_net`, `agreed_net`, `difference` (invoiced - agreed), `difference_pct`, `has_difference`, `reason_guess`, `needs_review`, `dq_status` |
+
+### KPI views
+
+| View | Grain | Measures |
+|---|---|---|
+| gold.kpi_daily_requests | day | `requests`, `customer_requests`, `guest_requests`, `priced_requests`, `shown_instantly`, `instant_share_pct` |
+| gold.kpi_time_to_quote | month | `quotes_shown`, `hours_to_quote_p50`, `hours_to_quote_p90`, `decisions`, `hours_to_decision_p50`, `hours_to_decision_p90` |
+| gold.kpi_approval_rate | month | `needed_approval`, `approved`, `rejected`, `pending`, `approval_rate_pct` (approved / decided) |
+| gold.kpi_win_rate | month x channel | `requests`, `won`, `lost`, `open`, `no_price`, `win_rate_pct` (won / (won + lost)) |
+| gold.kpi_margin_by_lane_service | lane x service | `quotes`, `avg_margin_pct`, `margin_eur`, `net_eur` (current quote versions) |
+| gold.kpi_history_deviation | month | `quotes`, `within`, `below`, `above`, `no_history`, `deviation_share_pct` |
+| gold.kpi_invoice_differences | month | `invoice_lines`, `with_difference`, `difference_share_pct`, `difference_eur`, `invoiced_too_much_eur`, `invoiced_too_little_eur` |
+
+### Phase 12 changes to other schemas (V029, V030)
+
+| Table | Change |
+|---|---|
+| ops.email_outbox | templates `ANALYST_REMINDER`, `MORNING_SUMMARY`, `JOB_FAILURE`, `PRICE_ALERT`; recipients `ANALYST`, `ADMIN`; `next_attempt_at` timestamptz (retries with backoff); api_user may update status, sent_at, attempts, last_error, next_attempt_at |
+| quote.rfq | `language` text (de, en: e-mails to the requester), `anonymised_at` timestamptz (guest data retention) |
+| quote.quote_event | event `ANONYMISED` |
+| grants | role_transform reads quote, ops.review_queue, ops.email_outbox and some columns of app.web_user (gold models); role_api reads ops.run_summary and ops.load_log (job reports) |

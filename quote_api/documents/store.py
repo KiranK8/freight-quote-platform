@@ -66,6 +66,7 @@ def get(
     folder: Path,
     user_id: str | None,
     today: date,
+    record_event: bool = True,
 ) -> Document:
     if row["shown_at"] is None:
         raise ApiError(409, "DOCUMENT_NOT_AVAILABLE", detail=row["status"])
@@ -109,7 +110,8 @@ def get(
                 len(content),
             ),
         )
-    lifecycle.event(
-        conn, quote_no, version, event, user_id, {"language": lang, "generated": generated}
-    )
+    if record_event:  # not for the copy attached to the sales e-mail (phase 12)
+        lifecycle.event(
+            conn, quote_no, version, event, user_id, {"language": lang, "generated": generated}
+        )
     return Document(content, filename, media_type, generated)

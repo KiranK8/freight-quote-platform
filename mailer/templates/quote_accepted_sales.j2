@@ -1,0 +1,41 @@
+{# To the sales team when a customer or guest accepted a quote; the quote PDF is attached. #}
+{% block subject %}
+{% if lang == "en" %}Quote accepted: {{ quote_no }} ({{ gross | money(lang) }}){% else %}Angebot angenommen: {{ quote_no }} ({{ gross | money(lang) }}){% endif %}
+{% endblock %}
+
+{% block text %}
+{% if lang == "en" %}
+Quote {{ quote_no }} version {{ version }} was accepted.
+
+Customer: {{ customer_id or "guest" }}
+Service level: {{ service_level }}
+Route: {{ route }}
+Pickup date: {{ pickup_date | day(lang) }}
+Total: {{ gross | money(lang) }} incl. VAT
+
+The quote is attached as PDF. Analyst page: {{ base_url }}/analyst/quotes/{{ quote_no }}
+{% else %}
+Angebot {{ quote_no }} Version {{ version }} wurde angenommen.
+
+Kunde: {{ customer_id or "Gast" }}
+Servicestufe: {{ service_level }}
+Strecke: {{ route }}
+Abholtag: {{ pickup_date | day(lang) }}
+Gesamtbetrag: {{ gross | money(lang) }} inkl. USt.
+
+Das Angebot liegt als PDF bei. Seite für Analysten: {{ base_url }}/analyst/quotes/{{ quote_no }}
+{% endif %}
+{% include "_signature.txt.j2" %}
+{% endblock %}
+
+{% block html %}
+<p>{% if lang == "en" %}Quote <strong>{{ quote_no }}</strong> version {{ version }} was accepted.{% else %}Angebot <strong>{{ quote_no }}</strong> Version {{ version }} wurde angenommen.{% endif %}</p>
+<table role="presentation" cellpadding="4" cellspacing="0" style="font-size:14px;">
+<tr><td style="color:#5b6776;">{% if lang == "en" %}Customer{% else %}Kunde{% endif %}</td><td>{{ customer_id or ("guest" if lang == "en" else "Gast") }}</td></tr>
+<tr><td style="color:#5b6776;">{% if lang == "en" %}Service level{% else %}Servicestufe{% endif %}</td><td>{{ service_level }}</td></tr>
+<tr><td style="color:#5b6776;">{% if lang == "en" %}Route{% else %}Strecke{% endif %}</td><td>{{ route }}</td></tr>
+<tr><td style="color:#5b6776;">{% if lang == "en" %}Pickup date{% else %}Abholtag{% endif %}</td><td>{{ pickup_date | day(lang) }}</td></tr>
+<tr><td style="color:#5b6776;">{% if lang == "en" %}Total{% else %}Gesamtbetrag{% endif %}</td><td><strong>{{ gross | money(lang) }}</strong></td></tr>
+</table>
+<p>{% if lang == "en" %}The quote is attached as PDF.{% else %}Das Angebot liegt als PDF bei.{% endif %} <a href="{{ base_url }}/analyst/quotes/{{ quote_no }}" style="color:#1f5fad;">{% if lang == "en" %}Open in the analyst view{% else %}In der Analystenansicht öffnen{% endif %}</a></p>
+{% endblock %}

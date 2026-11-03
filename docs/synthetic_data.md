@@ -153,7 +153,8 @@ What changed after regeneration, and why:
   a workbook with only the 2027 sheet would also have kept 2025 and 2026 (a newer version
   replaces only the periods it contains).
 - **10 ground truth tables** gained 2027 rows (tariffs, tariff lines, rates, surcharges,
-  costs, contracts, toll); reconciliation: 2,954 of 2,954 reference rows (before 1,903).
+  costs, contracts, toll); reconciliation: 2,954 of 2,954 reference rows (before 1,903); 2,979 since phase 12,
+  when the toll rates of both years are compared (before only one year per key).
 - The worked example with pickup 2027-01-12: base 16.27 x 24 = 390.48, Avis 16.00, net
   511.68, gross 608.90, cost 403.03, margin 21.2 %, SHOWN, warning DIESEL_PROVISIONAL.
 

@@ -1,0 +1,27 @@
+{# To the admin when a scheduled job failed after its retries (Airflow failure callback). #}
+{% block subject %}
+{% if lang == "en" %}Job failed: {{ dag }} / {{ task }}{% else %}Job fehlgeschlagen: {{ dag }} / {{ task }}{% endif %}
+{% endblock %}
+
+{% block text %}
+{% if lang == "en" %}The scheduled job failed after all retries.{% else %}Der geplante Job ist nach allen Wiederholungen fehlgeschlagen.{% endif %}
+
+DAG: {{ dag }}
+Task: {{ task }}
+Run: {{ run_id }}
+{% if lang == "en" %}Error{% else %}Fehler{% endif %}: {{ error }}
+
+{% if lang == "en" %}Details in Airflow (runbook, "Incidents"){% else %}Details in Airflow (Runbook, "Incidents"){% endif %}.
+{% include "_signature.txt.j2" %}
+{% endblock %}
+
+{% block html %}
+<p style="color:#c2413b;font-weight:bold;">{% if lang == "en" %}The scheduled job failed after all retries.{% else %}Der geplante Job ist nach allen Wiederholungen fehlgeschlagen.{% endif %}</p>
+<table role="presentation" cellpadding="4" cellspacing="0" style="font-size:14px;">
+<tr><td style="color:#5b6776;">DAG</td><td>{{ dag }}</td></tr>
+<tr><td style="color:#5b6776;">Task</td><td>{{ task }}</td></tr>
+<tr><td style="color:#5b6776;">Run</td><td>{{ run_id }}</td></tr>
+<tr><td style="color:#5b6776;">{% if lang == "en" %}Error{% else %}Fehler{% endif %}</td><td><code>{{ error }}</code></td></tr>
+</table>
+<p style="color:#5b6776;font-size:13px;">{% if lang == "en" %}Details in Airflow (runbook, "Incidents").{% else %}Details in Airflow (Runbook, "Incidents").{% endif %}</p>
+{% endblock %}

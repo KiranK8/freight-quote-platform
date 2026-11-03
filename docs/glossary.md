@@ -31,3 +31,14 @@
 | **DAG** | Directed Acyclic Graph. In Airflow, a workflow definition: tasks and the order they run in, without loops. |
 | **API** | Application Programming Interface. Here: the HTTP endpoints of the quote service that the website calls. |
 | **Decimal rounding** | Money is calculated with Python's `Decimal` type, never `float` (in `float`, 0.1 + 0.2 is not exactly 0.3). Amounts are rounded with `ROUND_HALF_UP` to two decimals: 2.345 becomes 2.35. |
+| **Transactional outbox** | E-mails are written as order rows (`ops.email_outbox`) in the same database transaction as the change they report; a separate sender (the mailer) sends them. No change without its e-mail, no e-mail without its change. |
+| **Mailpit** | A mail server for development that keeps every e-mail and shows it in a web page instead of delivering it. |
+| **Backoff** | Waiting longer after each failed attempt (1, 2, 4, 8 minutes) before trying again. |
+| **LocalExecutor** | Airflow runs tasks as processes on the same machine, without extra queue servers. |
+| **Star schema** | Reporting model with facts (events with numbers: quotes, shipments) in the middle and dimensions (customer, lane, date, service) around them. |
+| **SCD type 2** | Slowly changing dimension: a changed record gets a new row with its own validity period; the old row is kept, so old facts show old values. |
+| **Surrogate key** | A plain number made for the report (customer_key) instead of the business key; -1 means "unknown". |
+| **KPI** | Key performance indicator: a number management follows, e.g. win rate or time to quote. |
+| **dbt exposure** | A note in dbt that something outside dbt (here the Power BI report) depends on certain models; shown at the end of the lineage. |
+| **Smoke test** | A short end-to-end check that the most important things work at all (services answer, the worked example gives 592.76 EUR). |
+| **Bootstrap** | Setting up everything from a fresh copy with one command (`scripts/bootstrap.ps1`). |

@@ -55,12 +55,6 @@ def np_rng(seed: int, name: str) -> np.random.Generator:
     return np.random.Generator(np.random.PCG64(derived_seed(seed, name)))
 
 
-def pick_weighted(rng: random.Random, weights: dict[str, float]) -> str:
-    """Choose a key by weight; keys are sorted so the result never depends on dict order."""
-    keys = sorted(weights)
-    return rng.choices(keys, weights=[weights[k] for k in keys], k=1)[0]
-
-
 # --- money and numbers -------------------------------------------------------------------
 
 

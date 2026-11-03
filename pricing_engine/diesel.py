@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from pricing_engine.models import EngineMessage, PriceLine
-from pricing_engine.reference import Contract, MissingReference, ReferenceSnapshot
+from pricing_engine.reference import MissingReference, ReferenceSnapshot
 from pricing_engine.rounding import fmt_number, percent_of
 
 
@@ -54,12 +54,6 @@ def floater(snap: ReferenceSnapshot) -> DieselRate:
                 warning,
             )
     raise MissingReference("diesel_floater_band", f"no band contains {row.price}")
-
-
-def rate_for(snap: ReferenceSnapshot, contract: Contract | None) -> DieselRate:
-    if contract is not None and contract.diesel_mode == "FIXED":
-        return DieselRate(contract.diesel_fixed_pct, contract.contract_id)  # type: ignore[arg-type]
-    return floater(snap)
 
 
 def line(snap: ReferenceSnapshot, net_base: Decimal, rate: DieselRate) -> PriceLine:

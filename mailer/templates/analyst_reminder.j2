@@ -1,0 +1,25 @@
+{# To the analysts (quote_maintenance job): quotes waiting longer than the review target. #}
+{% block subject %}
+{% if lang == "en" %}{{ items | length }} quote(s) waiting longer than {{ target_hours }} h{% else %}{{ items | length }} Angebot(e) warten länger als {{ target_hours }} Std.{% endif %}
+{% endblock %}
+
+{% block text %}
+{% if lang == "en" %}These quotes are waiting for approval longer than the review target of {{ target_hours }} working hours:{% else %}Diese Angebote warten länger als das Ziel von {{ target_hours }} Arbeitsstunden auf die Freigabe:{% endif %}
+
+{% for item in items %}
+- {{ item.quote_no }}: {{ item.hours }} h  {{ base_url }}/analyst/quotes/{{ item.quote_no }}
+{% endfor %}
+
+{% if lang == "en" %}Approval queue{% else %}Freigaben{% endif %}: {{ base_url }}/analyst
+{% include "_signature.txt.j2" %}
+{% endblock %}
+
+{% block html %}
+<p>{% if lang == "en" %}These quotes are waiting for approval longer than the review target of {{ target_hours }} working hours:{% else %}Diese Angebote warten länger als das Ziel von {{ target_hours }} Arbeitsstunden auf die Freigabe:{% endif %}</p>
+<ul>
+{% for item in items %}
+<li><a href="{{ base_url }}/analyst/quotes/{{ item.quote_no }}" style="color:#1f5fad;">{{ item.quote_no }}</a> - {{ item.hours }} h</li>
+{% endfor %}
+</ul>
+<p><a href="{{ base_url }}/analyst" style="display:inline-block;background:#1f5fad;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;">{% if lang == "en" %}Open approval queue{% else %}Freigaben öffnen{% endif %}</a></p>
+{% endblock %}

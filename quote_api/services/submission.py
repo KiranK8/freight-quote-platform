@@ -138,6 +138,7 @@ def submit(
     auth: AuthContext,
     today: date,
     cache: BuildAwareSnapshotCache,
+    language: str = "de",
 ) -> Answer:
     if auth.kind not in ("CUSTOMER", "GUEST"):
         raise ApiError(403, "FORBIDDEN")
@@ -165,6 +166,12 @@ def submit(
                     "UPDATE quote.rfq SET response = %s, response_status = %s, analyst_view = %s "
                     "WHERE request_id = %s AND response IS NULL",
                     (Jsonb(body), status, analyst, request_id),
+                )
+            if created and request_id:
+                # e-mails to the requester use the page language (phase 12)
+                conn.execute(
+                    "UPDATE quote.rfq SET language = %s WHERE request_id = %s",
+                    (language if language in ("de", "en") else "de", request_id),
                 )
             if created and outcome.saved is not None and outcome.result is not None:
                 kind, ref = (

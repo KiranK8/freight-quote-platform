@@ -1,0 +1,22 @@
+{# To the admin after the nightly reference data run (reference_data_nightly). #}
+{% block subject %}
+{% if lang == "en" %}Morning summary {{ day | day(lang) }}: {{ status }}{% else %}Morgenbericht {{ day | day(lang) }}: {{ status }}{% endif %}
+{% endblock %}
+
+{% block text %}
+{% if lang == "en" %}Nightly run {{ run_id }}: {{ status }}{% else %}Nachtlauf {{ run_id }}: {{ status }}{% endif %}
+
+{% for row in rows %}
+- {{ row.label }}: {{ row.value }}
+{% endfor %}
+{% include "_signature.txt.j2" %}
+{% endblock %}
+
+{% block html %}
+<p>{% if lang == "en" %}Nightly run{% else %}Nachtlauf{% endif %} <strong>{{ run_id }}</strong>: <strong style="color:{{ '#237a46' if status == 'SUCCESS' else '#c2413b' }};">{{ status }}</strong></p>
+<table role="presentation" cellpadding="4" cellspacing="0" style="font-size:14px;">
+{% for row in rows %}
+<tr><td style="color:#5b6776;">{{ row.label }}</td><td style="text-align:right;"><strong>{{ row.value }}</strong></td></tr>
+{% endfor %}
+</table>
+{% endblock %}

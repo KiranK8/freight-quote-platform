@@ -8,6 +8,7 @@ Every loader checks that the required values exist and stops with a clear
 message if something is missing, instead of failing later somewhere else.
 """
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +38,16 @@ REQUIRED_ENV_KEYS = (
     "KEYCLOAK_ADMIN_USER",
     "KEYCLOAK_ADMIN_PASSWORD",
     "KEYCLOAK_TEST_PASSWORD",
+    # e-mail and automation (phase 12)
+    "SALES_EMAIL",
+    "ANALYST_EMAIL",
+    "ADMIN_EMAIL",
+    "PUBLIC_BASE_URL",
+    "AIRFLOW_DB_PASSWORD",
+    "AIRFLOW_ADMIN_USER",
+    "AIRFLOW_ADMIN_PASSWORD",
+    "AIRFLOW_FERNET_KEY",
+    "AIRFLOW_SECRET_KEY",
 )
 
 # Dotted keys point into nested YAML sections, e.g. "address.city".
@@ -72,18 +83,28 @@ def _missing_keys(data: dict[str, Any], keys: tuple[str, ...]) -> list[str]:
 def load_env(env_file: Path = ENV_FILE) -> dict[str, str]:
     """Load the .env file and return the required values.
 
-    Raises ConfigError if the file or any required key is missing or empty.
+    Variables set in the process environment win over the file (phase 12: containers set
+    POSTGRES_HOST=db); without a file every required key must come from the environment.
+    Raises ConfigError if the file is missing and the environment is incomplete, or if any
+    required key is missing or empty.
     """
-    if not env_file.is_file():
+    from_environment = {k: os.environ[k] for k in REQUIRED_ENV_KEYS if os.environ.get(k)}
+    if not env_file.is_file() and len(from_environment) < len(REQUIRED_ENV_KEYS):
         raise ConfigError(
             f"Environment file not found: {env_file}\n"
             "Copy .env.example to .env and fill in your local values."
         )
-    values = dotenv_values(env_file)
+    values = {**(dotenv_values(env_file) if env_file.is_file() else {}), **from_environment}
     missing = _missing_keys(values, REQUIRED_ENV_KEYS)
     if missing:
         raise ConfigError(f"Missing values in {env_file.name}: {', '.join(missing)}")
     return {key: values[key] for key in REQUIRED_ENV_KEYS}
+
+
+def stack_name(env_file: Path = ENV_FILE) -> str:
+    """Prefix of the container names (STACK_NAME, see docker-compose.yml); default freight."""
+    file_value = dotenv_values(env_file).get("STACK_NAME") if env_file.is_file() else None
+    return os.environ.get("STACK_NAME") or file_value or "freight"
 
 
 def load_yaml(name: str, config_dir: Path = CONFIG_DIR) -> dict[str, Any]:

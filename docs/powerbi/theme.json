@@ -1,0 +1,48 @@
+{
+  "name": "Freight quote platform",
+  "dataColors": [
+    "#1F5FAD",
+    "#14A3A3",
+    "#F2A541",
+    "#0F2A44",
+    "#2E9E5B",
+    "#C2413B",
+    "#B7791F",
+    "#5B6776",
+    "#78A2DB",
+    "#6CCCCC"
+  ],
+  "foreground": "#1B2430",
+  "foregroundNeutralSecondary": "#5B6776",
+  "foregroundNeutralTertiary": "#8A96A5",
+  "background": "#FFFFFF",
+  "backgroundLight": "#F5F7FA",
+  "backgroundNeutral": "#E3E8EF",
+  "tableAccent": "#1F5FAD",
+  "good": "#2E9E5B",
+  "neutral": "#B7791F",
+  "bad": "#C2413B",
+  "maximum": "#1F5FAD",
+  "center": "#E8F0FA",
+  "minimum": "#FFFFFF",
+  "textClasses": {
+    "title": { "fontFace": "Segoe UI Semibold", "fontSize": 14, "color": "#0F2A44" },
+    "header": { "fontFace": "Segoe UI Semibold", "fontSize": 12, "color": "#1B2430" },
+    "label": { "fontFace": "Segoe UI", "fontSize": 10, "color": "#5B6776" },
+    "callout": { "fontFace": "Segoe UI Semibold", "fontSize": 28, "color": "#0F2A44" }
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [{ "show": true, "color": { "solid": { "color": "#FFFFFF" } }, "transparency": 0 }],
+        "border": [{ "show": true, "color": { "solid": { "color": "#E3E8EF" } }, "radius": 12 }],
+        "title": [{ "show": true, "fontColor": { "solid": { "color": "#0F2A44" } }, "fontSize": 12 }]
+      }
+    },
+    "page": {
+      "*": {
+        "background": [{ "color": { "solid": { "color": "#F5F7FA" } }, "transparency": 0 }]
+      }
+    }
+  }
+}

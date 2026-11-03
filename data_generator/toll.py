@@ -98,11 +98,3 @@ def _render_year(rows: list[dict[str, Any]], year: int, company: dict) -> bytes:
         ),
     ]
     return pdf_bytes(flow, company["name"], f"Mautsätze {year}")
-
-
-def anchor_rate(rows: list[dict[str, Any]]) -> Decimal:
-    return [
-        r["ct_per_km"]
-        for r in rows
-        if r["axles"] == "5 und mehr" and r["co2_class"] == 1 and r["valid_from"] == "2026-01-01"
-    ][0]

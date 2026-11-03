@@ -247,7 +247,11 @@ def test_dbt_runner_builds_in_silver_as_role_transform(user_db):
         "SELECT tableowner FROM pg_tables WHERE schemaname = 'silver' AND tablename = 'test_build'"
     ).fetchone()[0]
     assert owner == "role_transform"
-    expect_error(db, errors.InsufficientPrivilege, "SELECT * FROM quote.quote")
+    # since V029 it reads the quotes for gold (phase 12), but never changes them and never
+    # sees the contact data of web users
+    db.execute("SELECT count(*) FROM quote.quote")
+    expect_error(db, errors.InsufficientPrivilege, "DELETE FROM quote.quote")
+    expect_error(db, errors.InsufficientPrivilege, "SELECT email FROM app.web_user")
 
 
 # --- migrations ------------------------------------------------------------------

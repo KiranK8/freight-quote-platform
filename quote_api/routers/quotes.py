@@ -87,7 +87,7 @@ def create_quote(
         not auth.customer_id or getattr(request.state, "account_status", "ACTIVE") == "PENDING"
     ):
         raise ApiError(403, "ACCOUNT_PENDING")  # logged in, but not linked to a customer yet
-    answer = submission.submit(conn, body, auth, today, cache)
+    answer = submission.submit(conn, body, auth, today, cache, lang)
     for option in answer.body.get("options") or []:
         if option.get("lines"):
             option["lines"] = line_text.localize_lines(conn, option["lines"], lang)

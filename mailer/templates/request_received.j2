@@ -1,0 +1,49 @@
+{# To the requester (customer user or guest) after a request was sent. #}
+{% block subject %}
+{% if lang == "en" %}Your freight request {{ reference or "" }} has been received{% else %}Ihre Frachtanfrage {{ reference or "" }} ist eingegangen{% endif %}
+{% endblock %}
+
+{% block text %}
+{% if lang == "en" %}
+Hello,
+
+thank you for your freight request from {{ route }}.
+{% if priced %}
+Your prices are ready. You can see, download and accept them here:
+{% else %}
+Our pricing team is checking your request. You will receive the quote within {{ review_hours }} working hours. You can follow the status here:
+{% endif %}
+{{ link }}
+
+Request reference: {{ request_id }}
+{% else %}
+Guten Tag,
+
+vielen Dank für Ihre Frachtanfrage {{ route }}.
+{% if priced %}
+Ihre Preise stehen bereit. Sie können sie hier ansehen, herunterladen und annehmen:
+{% else %}
+Unser Preisteam prüft Ihre Anfrage. Sie erhalten das Angebot innerhalb von {{ review_hours }} Arbeitsstunden. Den Stand sehen Sie hier:
+{% endif %}
+{{ link }}
+
+Referenz der Anfrage: {{ request_id }}
+{% endif %}
+{% include "_signature.txt.j2" %}
+{% endblock %}
+
+{% block html %}
+{% if lang == "en" %}
+<p>Hello,</p>
+<p>thank you for your freight request from <strong>{{ route }}</strong>.</p>
+<p>{% if priced %}Your prices are ready. You can see, download and accept them online.{% else %}Our pricing team is checking your request. You will receive the quote within {{ review_hours }} working hours.{% endif %}</p>
+<p><a href="{{ link }}" style="display:inline-block;background:#1f5fad;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;">{% if priced %}Open quote{% else %}Show status{% endif %}</a></p>
+<p style="color:#5b6776;font-size:13px;">Request reference: {{ request_id }}</p>
+{% else %}
+<p>Guten Tag,</p>
+<p>vielen Dank für Ihre Frachtanfrage <strong>{{ route }}</strong>.</p>
+<p>{% if priced %}Ihre Preise stehen bereit. Sie können sie online ansehen, herunterladen und annehmen.{% else %}Unser Preisteam prüft Ihre Anfrage. Sie erhalten das Angebot innerhalb von {{ review_hours }} Arbeitsstunden.{% endif %}</p>
+<p><a href="{{ link }}" style="display:inline-block;background:#1f5fad;color:#ffffff;padding:10px 18px;border-radius:8px;text-decoration:none;">{% if priced %}Angebot öffnen{% else %}Stand ansehen{% endif %}</a></p>
+<p style="color:#5b6776;font-size:13px;">Referenz der Anfrage: {{ request_id }}</p>
+{% endif %}
+{% endblock %}

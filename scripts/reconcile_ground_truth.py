@@ -393,11 +393,14 @@ def reference_results(conn) -> list[TableResult]:
             },
         )
     )
+    # one table per year (2026, 2027): the start date belongs to the key, otherwise the
+    # row order of the query decides which year is compared
     gt = {
-        (r["weight_class"], r["axles"], int(r["co2_class"])): r for r in read_gt("toll_rates.csv")
+        (d(r["valid_from"]), r["weight_class"], r["axles"], int(r["co2_class"])): r
+        for r in read_gt("toll_rates.csv")
     }
     db = {
-        (r["weight_class"], r["axles"], r["co2_class"]): r
+        (r["valid_from"], r["weight_class"], r["axles"], r["co2_class"]): r
         for r in rows(conn, "SELECT * FROM ref.toll_rate")
     }
     out.append(

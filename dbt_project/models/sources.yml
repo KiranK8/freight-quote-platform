@@ -70,3 +70,27 @@ sources:
       - name: history_rule
       - name: history_weight_band
       - name: margin_policy
+
+  - name: quote
+    description: >
+      Requests and quotes written by the quote API (migration-owned tables, phase 7 + 9).
+      Read by the gold reporting models (phase 12; role_transform has SELECT, V029).
+    schema: quote
+    tables:
+      - name: rfq
+        description: One freight request (customer or guest)
+      - name: rfq_line
+        description: One goods line of a request
+      - name: quote
+        description: One quote version (one service level of a request)
+      - name: quote_line
+        description: One price line of a quote version
+      - name: quote_event
+        description: Everything that happened to a quote (shown, approved, accepted, ...)
+
+  - name: workflow
+    description: Review work of the analysts (ops.review_queue).
+    schema: ops
+    tables:
+      - name: review_queue
+        description: One item to check (data quality or a quote waiting for approval)
